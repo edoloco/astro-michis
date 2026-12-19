@@ -4,46 +4,51 @@ Un michi vive en un asteroide. Un día, por hambre, se pone a escarbar… y desc
 La nave funciona con energía solar y está estropeada: mientras se carga, el michi excava en busca de **hierro**
 para repararla y poder salir a explorar el universo en busca de comida y recursos.
 
-- **Jugar en el navegador:** https://edoloco.github.io/astro-michis/
 - **Descargar para Android (APK):** https://github.com/edoloco/astro-michis/releases/tag/apk
 
 ## Cómo se juega
 
 | Acción | Móvil | Teclado | Mando |
 |---|---|---|---|
-| Moverse / trepar | joystick (mitad izquierda) | flechas o WASD | stick / cruceta |
-| **Cavar** (mantener + dirección) | **A** | Z, J o Espacio | A |
-| Poner **viga** | **B** | X o K | B |
-| Explosivo | 💣 | C o L | X |
-| Make-o-matic (en la nave) | ☰ | E o Enter | Y |
+| Caminar / subir y bajar andamios | joystick (mitad izquierda) | flechas o WASD | stick / cruceta |
+| **Cavar** (mantener + dirección) | **A** | Z o J | A |
+| **Saltar** | **B** | Espacio, X o K | B |
+| Usar objeto (andamio, viga, explosivo) | **X** | C o L | X |
+| Mesa de trabajo / Make-o-matic / elegir objeto | ☰ | E o Enter | Y |
 | Pausa | II | Esc o P | Start |
 
 ## Reglas del mundo 1: el asteroide hogar
 
-1. Al empezar a cavar, el asteroide se ve **partido por la mitad** (vista de corte). El interior se va revelando a medida que excavas.
+1. Al empezar a cavar, el asteroide se ve **partido por la mitad** (vista de corte). La cámara sigue de cerca al michi y el interior se va revelando a medida que excavas.
 2. Cavas como en *Liero*: mantén **A** y apunta con el joystick.
-3. Los michis **trepan paredes**, así que siempre pueden salir de la mina… salvo que un derrumbe tape la salida.
-4. Las **rocas caen hacia el centro** del asteroide: si cavas debajo de ellas primero **vibran** y luego **caen**.
+3. Los michis de asteroide **no escalan paredes**: solo caminan y saltan (**B**). Para salir de un pozo hondo hacen falta **andamios**.
+4. En la superficie hay **ramas secas** (vuelven a crecer con el tiempo) y una **mesa de trabajo**:
+   - 2 ramas → 1 cuerda
+   - 2 ramas + 1 cuerda → 2 andamios de madera
+5. Los **andamios** se ponen con **X**, se apilan uno encima de otro y se suben con el joystick.
+6. Las **rocas caen hacia el centro** del asteroide: si cavas debajo de ellas primero **vibran** y luego **caen**.
    Si te caen encima, el michi muere y **pierde lo que lleva en la mochila** (lo encontrado en esa incursión).
-5. Las **vigas** (hechas con hierro) sostienen las rocas. Ponte debajo y pulsa **B**: la viga va del suelo al techo.
-6. Lo que llevas se guarda al volver a **casa** (la caja de la superficie) o a la **nave**.
-7. El **Make-o-matic** de la nave transmuta materiales:
-   - 1 hierro → 2 vigas
-   - 3 hierro → reparar el casco · 3 hierro → reparar el motor
-   - 1 pólvora + 1 hierro → 1 explosivo (las rocas solo se rompen con explosivos; la pólvora está en lo profundo)
-8. Con la nave reparada y la batería solar al 100 %, ¡a despegar!
+   Las rocas también rompen los andamios de madera.
+7. Las **vigas** de hierro sostienen las rocas: ponte debajo y usa la viga con **X** (va del suelo al techo).
+8. En el centro hay un **núcleo de obsidiana** morado oscuro: sirve de piso y es tan duro que ni los explosivos lo rompen.
+9. Lo que llevas se guarda al volver a **casa** (la caja de la superficie) o a la **nave**.
+10. El **Make-o-matic** de la nave transmuta materiales:
+    - 1 hierro → 2 vigas
+    - 3 hierro → reparar el casco · 3 hierro → reparar el motor
+    - 1 pólvora + 1 hierro → 1 explosivo (las rocas solo se rompen con explosivos; la pólvora está en lo profundo)
+11. Con la nave reparada y la batería solar al 100 %, ¡a despegar!
 
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene toda la lógica; `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal y a pantalla completa).
-- `.github/workflows/` — cada push a `main` compila el APK y publica la versión web.
+- `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.
 
 ## Desarrollo
 
 ```bash
-npm run jugar            # abre el juego en http://localhost:8080
+npm run jugar            # prueba rápida en el navegador del computador (http://localhost:8080)
 npm install && npx cap sync android && cd android && ./gradlew assembleDebug   # APK local (Node 24, Java 21, Android SDK)
 ```
 

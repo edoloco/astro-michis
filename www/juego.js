@@ -70,6 +70,8 @@ const SFX = {
   comprar: () => { tono(523, 0.07); setTimeout(() => tono(659, 0.07), 70); setTimeout(() => tono(784, 0.12), 140); },
   no: () => tono(150, 0.15, 'square', 0.06),
   bip: () => tono(880, 0.04, 'square', 0.03),
+  salto: () => tono(300, 0.12, 'square', 0.04, 600),
+  rama: () => { tono(500, 0.05, 'triangle', 0.08); setTimeout(() => tono(700, 0.08, 'triangle', 0.08), 50); },
   guardar: () => { tono(392, 0.07); setTimeout(() => tono(523, 0.1), 80); },
   motor: () => ruidoS(2.5, 0.2, 400),
 };
@@ -77,8 +79,9 @@ const SFX = {
 // ============================================================
 //  MUNDO
 // ============================================================
-const W = 340, H = 340, CX = 170, CY = 170, R = 155;
-const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8;
+const W = 360, H = 360, CX = 180, CY = 180, R = 155;
+const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8, NUCLEO = 9, ANDAMIO = 10;
+const R_NUCLEO = 30;
 const N = W * H;
 const T = new Uint8Array(N);      // tipo de celda
 const vis = new Uint8Array(N);    // ¿revelada?
@@ -104,7 +107,7 @@ const COL = {
 const idx = (x, y) => y * W + x;
 const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
-const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO;
 const solidoRoca = t => t >= TIERRA;
 const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA;
 
@@ -137,6 +140,15 @@ function quitarCelda(i) {
   pintar(i);
 }
 
+// último punto vacío sobre la superficie en el ángulo dado
+function superficie(ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  let d = R + 12;
+  while (d > 0 && tipo(Math.floor(CX + c * d), Math.floor(CY + s * d)) === VACIO) d -= 0.5;
+  return [CX + c * (d + 1), CY + s * (d + 1)];
+}
+const mesa = { x: CX + 26, y: 0 };
+let ramas = [], andamios = [];
 const nave = { x0: 0, y0: 0, w: 0, h: 0, descubierta: false, carga: 0, reparada: 0, spawn: null };
 const casa = { x: CX, y: 0 };
 
@@ -152,7 +164,12 @@ function generarMundo(semilla) {
     const reff = R + 2 * Math.sin(a * 7) + 1.5 * Math.sin(a * 13 + 1) + (rng() - 0.5) * 0.7;
     if (d > reff) continue;
     dentro[i] = 1;
-    if (d > reff - 5) {
+    const rn = R_NUCLEO + 1.5 * Math.sin(a * 5 + 2) + Math.sin(a * 11);
+    if (d < rn) {
+      T[i] = NUCLEO;
+      const s = Math.cos(a + Math.PI * 0.75), r = ruido[i];
+      colExtra[i] = rgb(r < 18 ? '#6a3d8c' : d > rn - 2 ? (s > 0.3 ? '#4d2a66' : '#2a1638') : r < 90 ? '#3b1f4f' : r < 200 ? '#2f1840' : '#1f0f2b');
+    } else if (d > reff - 5) {
       T[i] = CORTEZA;
       const s = Math.cos(a + Math.PI * 0.75); // luz desde arriba-izquierda
       colExtra[i] = s > 0.35 ? (ruido[i] < 40 ? med : luz) : s < -0.35 ? (ruido[i] < 40 ? med2 : osc) : (ruido[i] < 50 ? med2 : med);
@@ -174,7 +191,7 @@ function generarMundo(semilla) {
     mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.3 + rng() * 1.6, HIERRO);
   }
   for (let k = 0; k < 10; k++) {
-    const a = rng() * Math.PI * 2, d = 15 + rng() * 60;
+    const a = rng() * Math.PI * 2, d = R_NUCLEO + 8 + rng() * 50;
     mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.6 + rng() * 1.2, POLVORA);
   }
   // la nave enterrada
@@ -192,13 +209,27 @@ function generarMundo(semilla) {
   crearRoca(CX - 32, top + 31, 7, 5, rng, true);
   let intentos = 0;
   while (rocas.length < 20 && intentos++ < 400) {
-    const a = rng() * Math.PI * 2, d = 18 + rng() * (R - 34);
+    const a = rng() * Math.PI * 2, d = R_NUCLEO + 14 + rng() * (R - R_NUCLEO - 30);
     crearRoca(Math.round(CX + Math.cos(a) * d), Math.round(CY + Math.sin(a) * d), 4 + rng() * 6, 3 + rng() * 5, rng, false);
   }
   // superficie: casa del michi
   let ys = 0;
   while (T[idx(CX, ys)] === VACIO) ys++;
   casa.x = CX; casa.y = ys;
+  let ym = 0;
+  while (T[idx(mesa.x, ym)] === VACIO) ym++;
+  mesa.y = ym;
+  ramas = [];
+  let intentosR = 0;
+  while (ramas.length < 18 && intentosR++ < 300) {
+    const ang = -Math.PI / 2 + (rng() - 0.5) * Math.PI * 1.5;
+    const p = superficie(ang);
+    if (Math.abs(p[0] - (casa.x - 14)) < 12 && p[1] < CY - R + 20) continue;
+    if (Math.abs(p[0] - mesa.x) < 12 && p[1] < CY - R + 20) continue;
+    if (ramas.some(r => Math.hypot(r.x - p[0], r.y - p[1]) < 10)) continue;
+    ramas.push({ x: p[0], y: p[1], ang, activa: true, t: 0 });
+  }
+  andamios = [];
   for (let i = 0; i < N; i++) pintar(i);
   dibujarExterior(rng);
 }
@@ -213,7 +244,7 @@ function crearRoca(cx, cy, rx, ry, rng, forzada) {
     for (const [dx, dy] of celdas) {
       const x = cx + dx, y = cy + dy;
       if (!enMundo(x, y)) return;
-      if (Math.hypot(x - CX, y - CY) > R - 9) return;
+      if (Math.hypot(x - CX, y - CY) > R - 9 || Math.hypot(x - CX, y - CY) < R_NUCLEO + 4) return;
       if (Math.abs(x - CX) < 28 && y < CY - R + 55) return; // zona inicial sin rocas
       if (x > nave.x0 - 6 && x < nave.x0 + nave.w + 6 && y > nave.y0 - 6 && y < nave.y0 + nave.h + 6) return;
       for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (tipo(xx, yy) === ROCA) return;
@@ -261,7 +292,7 @@ function dirCaida(b) {
   if (l < 2.5) return null;
   return [Math.round(dx / l), Math.round(dy / l)];
 }
-const blando = t => t === TIERRA || t === HIERRO || t === POLVORA;
+const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO; // los andamios de madera se rompen
 // Mira lo que hay justo delante de la roca en la dirección d.
 // Devuelve { base, viga, duro, blandas: [índices] }
 function contactos(b, ox, oy, d, enSuelo) {
@@ -324,20 +355,20 @@ function dibujarExterior(rng) {
 // ============================================================
 let estado = 'portada';
 let tiempo = 0;
-const gato = { x: 0, y: 0, vx: 0, vy: 0, mira: [0, 1], agarrado: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
-const inv = { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, pxHierro: 0, pxPolvora: 0 };
+const gato = { x: 0, y: 0, vx: 0, vy: 0, vt: 0, vu: 0, mira: [0, 1], suelo: false, enEsc: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
+const inv = { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
 const camara = { x: CX, y: CY, z: 1, temblor: 0 };
 let particulas = [], bombas = [];
 let estrellas = [];
 let tCavar = 0, tSonidoCavar = 0, tRevisarRocas = 0, tAvisoRoca = 0, tPista = 0;
 let muerteT = 0, corteT = 0, despegue = null;
-let vistos = { hierro: false, polvora: false, temblor: false };
-const RAPIDEZ = 42, GRAV = 140;
+let vistos = {};
+const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2;
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, pxHierro: 0, pxPolvora: 0 });
-  vistos = { hierro: false, polvora: false, temblor: false };
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
+  vistos = {};
   particulas = []; bombas = []; despegue = null;
   aparecerEnCasa();
   estrellas = [];
@@ -346,17 +377,17 @@ function nuevaPartida() {
 }
 function aparecerEnCasa() {
   gato.x = casa.x + 0.5; gato.y = casa.y - 3;
-  gato.vx = gato.vy = 0; gato.vivo = true; gato.visible = true;
+  gato.vx = gato.vy = gato.vt = gato.vu = 0; gato.vivo = true; gato.visible = true;
 }
 
 // ============================================================
 //  ENTRADA (teclado, táctil, mando)
 // ============================================================
 const teclas = new Set();
-const tactil = { x: 0, y: 0, a: false, b: false, bomba: false, menu: false, pausa: false };
+const tactil = { x: 0, y: 0, a: false, b: false, usar: false, menu: false, pausa: false };
 let usaTactil = false;
-const ent = { x: 0, y: 0, a: false, b: false, bomba: false, menu: false, pausa: false };
-const prev = { a: false, b: false, bomba: false, menu: false, pausa: false, arriba: false, abajo: false };
+const ent = { x: 0, y: 0, a: false, b: false, usar: false, menu: false, pausa: false };
+const prev = { a: false, b: false, usar: false, menu: false, pausa: false, arriba: false, abajo: false };
 const pulsado = {};
 
 addEventListener('keydown', e => {
@@ -371,13 +402,13 @@ function leerEntrada() {
   const k = c => teclas.has(c);
   let x = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
   let y = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
-  let a = k('Space') || k('KeyZ') || k('KeyJ');
-  let b = k('KeyX') || k('KeyK');
-  let bomba = k('KeyC') || k('KeyL');
+  let a = k('KeyZ') || k('KeyJ');
+  let b = k('Space') || k('KeyX') || k('KeyK');
+  let usar = k('KeyC') || k('KeyL');
   let menu = k('KeyE') || k('Enter');
   let pausa = k('Escape') || k('KeyP');
   x += tactil.x; y += tactil.y;
-  a = a || tactil.a; b = b || tactil.b; bomba = bomba || tactil.bomba; menu = menu || tactil.menu; pausa = pausa || tactil.pausa;
+  a = a || tactil.a; b = b || tactil.b; usar = usar || tactil.usar; menu = menu || tactil.menu; pausa = pausa || tactil.pausa;
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const gp of gps) {
     if (!gp) continue;
@@ -386,13 +417,13 @@ function leerEntrada() {
     if (Math.abs(gp.axes[1]) > 0.25) y += gp.axes[1];
     x += (bt(15) ? 1 : 0) - (bt(14) ? 1 : 0);
     y += (bt(13) ? 1 : 0) - (bt(12) ? 1 : 0);
-    a = a || bt(0); b = b || bt(1); bomba = bomba || bt(2); menu = menu || bt(3); pausa = pausa || bt(9);
+    a = a || bt(0); b = b || bt(1); usar = usar || bt(2); menu = menu || bt(3); pausa = pausa || bt(9);
     break;
   }
   const l = Math.hypot(x, y);
   if (l > 1) { x /= l; y /= l; }
-  Object.assign(ent, { x, y, a, b, bomba, menu, pausa });
-  for (const n of ['a', 'b', 'bomba', 'menu', 'pausa']) { pulsado[n] = ent[n] && !prev[n]; prev[n] = ent[n]; }
+  Object.assign(ent, { x, y, a, b, usar, menu, pausa });
+  for (const n of ['a', 'b', 'usar', 'menu', 'pausa']) { pulsado[n] = ent[n] && !prev[n]; prev[n] = ent[n]; }
   const arr = y < -0.5, aba = y > 0.5;
   pulsado.arriba = arr && !prev.arriba; pulsado.abajo = aba && !prev.abajo;
   prev.arriba = arr; prev.abajo = aba;
@@ -433,7 +464,7 @@ const soltarStick = e => {
 };
 stickZona.addEventListener('pointerup', soltarStick);
 stickZona.addEventListener('pointercancel', soltarStick);
-for (const [id, n] of [['b-a', 'a'], ['b-b', 'b'], ['b-bomba', 'bomba'], ['b-menu', 'menu'], ['b-pausa', 'pausa']]) {
+for (const [id, n] of [['b-a', 'a'], ['b-b', 'b'], ['b-x', 'usar'], ['b-menu', 'menu'], ['b-pausa', 'pausa']]) {
   const el = $(id);
   el.addEventListener('pointerdown', e => { e.preventDefault(); activarAudio(); el.setPointerCapture(e.pointerId); tactil[n] = true; el.classList.add('activo'); });
   const up = () => { tactil[n] = false; el.classList.remove('activo'); };
@@ -447,8 +478,8 @@ $('dialogo').addEventListener('pointerdown', e => {
 $('otra-vez').addEventListener('click', () => { $('final').classList.add('oculto'); empezar(); });
 
 function tecla(b) {
-  if (usaTactil) return { A: 'A', B: 'B', bomba: '💣', menu: '☰' }[b];
-  return { A: 'Z/Espacio', B: 'X', bomba: 'C', menu: 'E' }[b];
+  if (usaTactil) return { A: 'A', B: 'B', X: 'X', menu: '☰' }[b];
+  return { A: 'Z', B: 'Espacio', X: 'C', menu: 'E' }[b];
 }
 
 // ============================================================
@@ -559,7 +590,7 @@ function abrirMakeomatic() {
       hacer: () => { inv.hierro -= 3; nave.reparada = 2; SFX.comprar(); $('dialogo-texto').textContent = nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'; } });
     ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
       motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo del asteroide.' : 'Necesito 1 hierro para la carcasa.',
-      hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); $('dialogo-texto').textContent = `¡Explosivo listo! Úsalo con ${tecla('bomba')} para romper rocas.`; } });
+      hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); $('dialogo-texto').textContent = `¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`; } });
     ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : nave.carga < 100 ? `carga ${Math.floor(nave.carga)}%` : '¡listo!',
       ok: () => nave.reparada >= 2 && nave.carga >= 100,
       motivo: () => nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : 'La batería solar aún no está llena. Sigue explorando mientras carga.',
@@ -568,6 +599,26 @@ function abrirMakeomatic() {
     return ops;
   });
   return op;
+}
+function abrirMesa() {
+  abrirLista('michi', 'Mesa de trabajo: aquí transformo ramas secas en cosas útiles.', () => [
+    { n: 'Hacer cuerda', coste: '2 ramas', ok: () => inv.ramas >= 2,
+      motivo: () => 'Necesito 2 ramas secas para trenzar una cuerda.',
+      hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); $('dialogo-texto').textContent = '¡Cuerda lista!'; } },
+    { n: 'Hacer 2 andamios de madera', coste: '2 ramas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
+      motivo: () => inv.cuerda < 1 ? 'Primero necesito una cuerda para atar la madera.' : 'Necesito 2 ramas secas más.',
+      hacer: () => { inv.ramas -= 2; inv.cuerda -= 1; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); $('dialogo-texto').textContent = `¡2 andamios! Ponlos con ${tecla('X')} y apílalos para subir.`; } },
+    { n: 'Salir', ok: () => true, hacer: () => cerrarLista() },
+  ]);
+}
+function abrirMochila() {
+  abrirLista('michi', `¿Qué objeto uso con ${tecla('X')}?`, () => [
+    ...Object.entries(OBJETOS).map(([k, o]) => ({
+      n: (inv.sel === k ? '► ' : '') + o.nombre, coste: 'tienes ' + o.cant(), ok: () => o.cant() > 0,
+      motivo: () => `No tienes: ${o.nombre.toLowerCase()}.`,
+      hacer: () => { inv.sel = k; cerrarLista(); } })),
+    { n: 'Salir', ok: () => true, hacer: () => cerrarLista() },
+  ]);
 }
 function abrirPausa() {
   abrirLista('michi', 'Pausa', () => [
@@ -583,6 +634,9 @@ function actualizarHud() {
   set('h-bolsa-hierro', inv.bolsa.hierro); set('h-bolsa-polvora', inv.bolsa.polvora);
   set('h-hierro', inv.hierro); set('h-polvora', inv.polvora);
   set('h-vigas', inv.vigas); set('h-bombas', inv.bombas);
+  set('h-ramas', inv.ramas); set('h-cuerda', inv.cuerda); set('h-andamios', inv.andamios);
+  for (const k of Object.keys(OBJETOS)) $('o-' + k).classList.toggle('sel', inv.sel === k);
+  set('x-nombre', OBJETOS[inv.sel].nombre.toLowerCase());
   $('hud-der').classList.toggle('oculto', !nave.descubierta);
   set('h-carga-txt', Math.floor(nave.carga) + '%');
   $('h-carga').style.width = nave.carga + '%';
@@ -597,66 +651,69 @@ function chocaGato(x, y) {
   for (let yy = y0; yy < y0 + 6; yy++) for (let xx = x0; xx < x0 + 6; xx++) if (solidoGato(tipo(xx, yy))) return true;
   return false;
 }
-function tocaAlgo(x, y) {
+function tocaAndamio(x, y) {
   const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
-  // Los michis se agarran a cualquier pared que tengan a 3 píxeles o menos
-  const m = 3;
-  for (let yy = y0 - m; yy < y0 + 6 + m; yy++) for (let xx = x0 - m; xx < x0 + 6 + m; xx++) {
-    const t = tipo(xx, yy);
-    if (t === VIGA || solidoGato(t)) return true; // las vigas sirven de escalera
-  }
+  for (let yy = y0; yy < y0 + 6; yy++) for (let xx = x0; xx < x0 + 6; xx++) if (tipo(xx, yy) === ANDAMIO) return true;
   return false;
 }
 function arribaLocal(x, y) {
   const dx = x - CX, dy = y - CY, l = Math.hypot(dx, dy) || 1;
   return [dx / l, dy / l];
 }
-function moverEje(eje, cant) {
-  const paso = Math.sign(cant);
+// Mueve al michi en la dirección d (vector unitario). Con escalon puede subir
+// pequeños desniveles de hasta 3 píxeles.
+function moverDir(d, cant, escalon, up) {
+  const signo = Math.sign(cant);
   let rest = Math.abs(cant);
   while (rest > 0) {
-    const d = Math.min(1, rest) * paso;
-    const nx = gato.x + (eje === 0 ? d : 0), ny = gato.y + (eje === 1 ? d : 0);
-    if (!chocaGato(nx, ny)) { gato.x = nx; gato.y = ny; rest -= 1; continue; }
-    // pequeño escalón: intenta rodear el obstáculo
-    let resuelto = false;
-    if (gato.agarrado) {
-      const up = arribaLocal(gato.x, gato.y);
-      const perp = eje === 0 ? [0, 1] : [1, 0];
-      const pref = eje === 0 ? (up[1] < 0 ? -1 : 1) : (up[0] < 0 ? -1 : 1);
-      for (const o of [pref, 2 * pref, -pref, -2 * pref]) {
-        const ox = nx + perp[0] * o, oy = ny + perp[1] * o;
-        if (!chocaGato(ox, oy) && !chocaGato(gato.x + perp[0] * o, gato.y + perp[1] * o)) {
-          gato.x = ox; gato.y = oy; resuelto = true; break;
-        }
-      }
-    }
-    if (!resuelto) { if (eje === 0) gato.vx = 0; else gato.vy = 0; return; }
+    const p = Math.min(1, rest) * signo;
+    const nx = gato.x + d[0] * p, ny = gato.y + d[1] * p;
     rest -= 1;
+    if (!chocaGato(nx, ny)) { gato.x = nx; gato.y = ny; continue; }
+    let ok = false;
+    if (escalon) for (let k = 1; k <= 3 && !ok; k++) {
+      const sx = nx + up[0] * k, sy = ny + up[1] * k;
+      if (!chocaGato(sx, sy) && !chocaGato(gato.x + up[0] * k, gato.y + up[1] * k)) { gato.x = sx; gato.y = sy; ok = true; }
+    }
+    if (!ok) return false;
   }
+  return true;
+}
+function enSuelo(up, bajar) {
+  if (chocaGato(gato.x - up[0] * 1.2, gato.y - up[1] * 1.2)) return true;
+  // la parte de arriba de un andamio sirve de piso (si no estás bajando)
+  if (!bajar && !tocaAndamio(gato.x, gato.y) && tocaAndamio(gato.x - up[0] * 1.5, gato.y - up[1] * 1.5)) return true;
+  return false;
 }
 
 function actualizarGato(dt) {
-  gato.agarrado = tocaAlgo(gato.x, gato.y);
-  let ix = ent.x, iy = ent.y;
+  const ix = ent.x, iy = ent.y;
   const hayEnt = Math.hypot(ix, iy) > 0.3;
   if (hayEnt) { const l = Math.hypot(ix, iy); gato.mira = [ix / l, iy / l]; }
   const cavando = ent.a;
   const vel = cavando ? RAPIDEZ * 0.7 : RAPIDEZ;
-  const up = arribaLocal(gato.x, gato.y);
-  if (gato.agarrado) {
-    gato.vx = hayEnt ? ix * vel : 0;
-    gato.vy = hayEnt ? iy * vel : 0;
+  const up = arribaLocal(gato.x, gato.y), der = [-up[1], up[0]];
+  // el joystick se proyecta sobre el "suelo" local del asteroide
+  const camina = ix * der[0] + iy * der[1], sube = ix * up[0] + iy * up[1];
+  gato.enEsc = tocaAndamio(gato.x, gato.y);
+  gato.suelo = enSuelo(up, sube < -0.4);
+  let vt = Math.abs(camina) > 0.3 ? Math.sign(camina) * vel * Math.min(1, Math.abs(camina) * 1.3) : 0;
+  let vu = gato.vu;
+  if (gato.enEsc) {
+    // en un andamio se sube y baja con el joystick
+    vu = Math.abs(sube) > 0.4 ? Math.sign(sube) * RAPIDEZ * 0.8 : 0;
   } else {
-    gato.vx += (-up[0] * GRAV + ix * 50) * dt;
-    gato.vy += (-up[1] * GRAV + iy * 50) * dt;
-    const v = Math.hypot(gato.vx, gato.vy);
-    if (v > 110) { gato.vx *= 110 / v; gato.vy *= 110 / v; }
+    vu -= GRAV * dt;
+    if (gato.suelo && vu < 0) vu = 0;
+    vu = Math.max(vu, -120);
   }
-  moverEje(0, gato.vx * dt);
-  moverEje(1, gato.vy * dt);
+  if (pulsado.b && (gato.suelo || gato.enEsc)) { vu = SALTO; SFX.salto(); }
+  moverDir(der, vt * dt, gato.suelo || gato.enEsc, up);
+  if (!moverDir(up, vu * dt, false, up)) vu = 0;
+  gato.vt = vt; gato.vu = vu;
+  gato.vx = der[0] * vt + up[0] * vu; gato.vy = der[1] * vt + up[1] * vu;
   gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4);
-  if (hayEnt || !gato.agarrado) gato.anim += dt;
+  if (vt || (gato.enEsc && vu)) gato.anim += dt;
   gato.rot = Math.round(Math.atan2(up[0], -up[1]) / (Math.PI / 2));
 
   // cavar
@@ -665,13 +722,81 @@ function actualizarGato(dt) {
   if (cavando && tCavar <= 0) {
     tCavar = 0.09;
     gato.cavando = 0.2;
-    const a = gato.mira;
+    const a = hayEnt ? gato.mira : [-up[0], -up[1]];
     morder(gato.x + a[0] * 5 + up[0] * 1.5, gato.y + a[1] * 5 + up[1] * 1.5, 5);
   }
-  if (pulsado.b) ponerViga();
-  if (pulsado.bomba) ponerBomba();
+  if (pulsado.usar) usarObjeto();
 
+  // ramas secas de la superficie
+  for (const r of ramas) {
+    if (r.activa && Math.hypot(r.x - gato.x, r.y - gato.y) < 7) {
+      r.activa = false; r.t = 60; inv.ramas++; SFX.rama();
+      aviso('+1 rama seca', 1.2);
+      if (!vistos.rama) { vistos.rama = true; setTimeout(() => aviso(`Lleva las ramas a la mesa de trabajo (${tecla('menu')})`, 3), 1300); }
+    }
+  }
   revelar(gato.x, gato.y, 18);
+}
+
+const OBJETOS = {
+  andamio: { nombre: 'Andamio', cant: () => inv.andamios, usar: () => ponerAndamio() },
+  viga: { nombre: 'Viga', cant: () => inv.vigas, usar: () => ponerViga() },
+  bomba: { nombre: 'Explosivo', cant: () => inv.bombas, usar: () => ponerBomba() },
+};
+function usarObjeto() {
+  if (OBJETOS[inv.sel].cant() <= 0) {
+    const otro = Object.keys(OBJETOS).find(k => OBJETOS[k].cant() > 0);
+    if (!otro) {
+      aviso(inv.ramas || inv.cuerda ? 'Fabrica andamios en la mesa de trabajo' : 'No tienes objetos: junta ramas secas en la superficie', 2.5);
+      SFX.no(); return;
+    }
+    inv.sel = otro;
+  }
+  OBJETOS[inv.sel].usar();
+}
+
+const ANCLA4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+function ponerAndamio() {
+  const rot = ((gato.rot % 4) + 4) % 4, up = ANCLA4[rot], der = [-up[1], up[0]];
+  const spr = SPRITES.andamio;
+  let B = null;
+  // ¿estoy en un andamio? entonces el nuevo va encima del último de la pila
+  let base = andamios.find(a => a.rot === rot && Math.hypot(a.B[0] + up[0] * 4.5 - gato.x, a.B[1] + up[1] * 4.5 - gato.y) < 9);
+  if (!base) base = andamios.find(a => a.rot === rot && Math.hypot(a.B[0] + up[0] * 10 - gato.x, a.B[1] + up[1] * 10 - gato.y) < 5);
+  if (base) {
+    for (let k = 0; k < 40; k++) {
+      const sig = andamios.find(a => a.rot === rot && a.B[0] === base.B[0] + up[0] * 10 && a.B[1] === base.B[1] + up[1] * 10);
+      if (!sig) break;
+      base = sig;
+    }
+    B = [base.B[0] + up[0] * 10, base.B[1] + up[1] * 10];
+  } else {
+    const x0 = Math.floor(gato.x), y0 = Math.floor(gato.y);
+    for (let s = 0; s <= 14; s++) {
+      if (solidoGato(tipo(x0 - up[0] * s, y0 - up[1] * s))) { if (s > 0) B = [x0 - up[0] * (s - 1), y0 - up[1] * (s - 1)]; break; }
+    }
+    if (!B) { aviso('Necesitas suelo firme para el andamio'); SFX.no(); return; }
+  }
+  // si el fondo del pozo es redondo, el andamio se acomoda un poco más arriba
+  let celdas = null;
+  for (let k = 0; k <= (base ? 0 : 5) && !celdas; k++) {
+    const b0 = [B[0] + up[0] * k, B[1] + up[1] * k], cs = [];
+    for (let sy = 0; sy < spr.length && cs; sy++) for (let sx = 0; sx < spr[sy].length; sx++) {
+      const ch = spr[sy][sx];
+      if (ch === '.') continue;
+      const x = b0[0] + der[0] * (sx - 3) + up[0] * (spr.length - 1 - sy), y = b0[1] + der[1] * (sx - 3) + up[1] * (spr.length - 1 - sy);
+      const t = tipo(x, y);
+      if (!enMundo(x, y) || (t !== TUNEL && t !== VACIO)) { cs.length = 0; cs.falla = true; break; }
+      cs.push([idx(x, y), ch]);
+    }
+    if (!cs.falla && cs.length) { celdas = cs; B = b0; }
+  }
+  if (!celdas) { aviso('No cabe el andamio: cava más espacio'); SFX.no(); return; }
+  for (const [i, ch] of celdas) { T[i] = ANDAMIO; vis[i] = 1; colExtra[i] = rgb(PALETA[ch]); pintar(i); }
+  andamios.push({ B, rot });
+  inv.andamios--;
+  SFX.viga();
+  if (!vistos.andamio) { vistos.andamio = true; aviso('Sube y baja por el andamio con el joystick', 2.5); }
 }
 
 function morder(bx, by, r) {
@@ -682,8 +807,8 @@ function morder(bx, by, r) {
     if (cavable(t)) {
       if (t === HIERRO) inv.pxHierro++;
       if (t === POLVORA) inv.pxPolvora++;
-      quitarCelda(i);
       vis[i] = 1;
+      quitarCelda(i);
       quitadas++;
       if (Math.random() < 0.08) particula(x, y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, t === HIERRO ? '#d98b5a' : '#8f553b', 0.4);
     } else if (t === ROCA && vis[i]) roca = true;
@@ -691,7 +816,7 @@ function morder(bx, by, r) {
   if (quitadas) despertarRocas(bx, by, r);
   if (quitadas && tSonidoCavar <= 0) { SFX.cavar(); tSonidoCavar = 0.13; }
   if (roca && tAvisoRoca <= 0) {
-    aviso(inv.bombas > 0 ? `Roca muy dura: usa un explosivo (${tecla('bomba')})` : 'Roca muy dura: necesitas explosivos');
+    aviso(inv.bombas > 0 ? `Roca muy dura: usa un explosivo (${tecla('X')})` : 'Roca muy dura: necesitas explosivos');
     tAvisoRoca = 3;
   }
   while (inv.pxHierro >= 9) {
@@ -779,7 +904,7 @@ function explotar(bx, by, r) {
     if (!enMundo(x, y) || Math.hypot(x - bx, y - by) > r) continue;
     const i = idx(x, y), t = T[i];
     vis[i] = 1;
-    if (t === NAVE) continue;
+    if (t === NAVE || t === NUCLEO) { pintar(i); continue; }
     if (t === ROCA) { rotas.add(bid[i]); continue; }
     if (t >= TIERRA) quitarCelda(i); else pintar(i);
   }
@@ -825,6 +950,7 @@ function aparecerEnBase() {
 function cercaNave() {
   return gato.x > nave.x0 - 9 && gato.x < nave.x0 + nave.w + 9 && gato.y > nave.y0 - 9 && gato.y < nave.y0 + nave.h + 9;
 }
+function cercaMesa() { return Math.hypot(gato.x - mesa.x, gato.y - (mesa.y - 4)) < 14; }
 function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
 
 function guardarMochila(donde) {
@@ -960,7 +1086,8 @@ function empezar() {
   decir([
     ['michi', 'Este es Michi. Vive solito en un asteroide perdido en el espacio.'],
     ['michi', 'Hoy tiene muchísima hambre... ¡y en la superficie no hay nada que comer!'],
-    ['michi', 'Quizás haya algo bajo tierra... ¡A escarbar!'],
+    ['michi', 'Quizás haya algo bajo tierra... pero los michis de asteroide no saben trepar paredes.'],
+    ['michi', 'Primero juntaré ramas secas y en mi mesa de trabajo haré andamios para poder salir de los pozos. ¡A escarbar!'],
   ], () => { estado = 'introEspera'; });
 }
 
@@ -992,7 +1119,7 @@ function actualizarDespegue(dt) {
       if (T[i] === ROCA) {
         const b = rocas[bid[i] - 1];
         if (b && b.estado !== 'rota') { for (const [dx, dy] of b.celdas) { const xx = b.ox + dx, yy = b.oy + dy; if (enMundo(xx, yy) && bid[idx(xx, yy)] === b.id) quitarCelda(idx(xx, yy)); } b.estado = 'rota'; }
-      } else if (T[i] >= TIERRA) quitarCelda(i); else pintar(i);
+      } else if (T[i] >= TIERRA && T[i] !== NUCLEO) quitarCelda(i); else pintar(i);
     }
   }
   camara.temblor = d.t < 4 ? 0.15 : 0;
@@ -1017,10 +1144,9 @@ function pintarMapa() {
 }
 
 function seguirCamara(dt, x, y) {
-  const k = Math.min(1, dt * 7);
+  // la cámara siempre sigue al michi
+  const k = Math.min(1, dt * 12);
   camara.x = lerp(camara.x, x, k); camara.y = lerp(camara.y, y, k);
-  camara.x = clamp(camara.x, VW / 2 - 30, W - VW / 2 + 30);
-  camara.y = clamp(camara.y, VH / 2 - 40, H - VH / 2 + 20);
 }
 let tactilVisible = null;
 function actualizar(dt) {
@@ -1031,7 +1157,7 @@ function actualizar(dt) {
   if (verTactil !== tactilVisible) {
     tactilVisible = verTactil;
     $('tactil').classList.toggle('oculto', !verTactil);
-    if (!verTactil) { for (const k of ['a', 'b', 'bomba', 'menu', 'pausa']) tactil[k] = false; tactil.x = tactil.y = 0; stickId = null; stickPomo.style.transform = ''; }
+    if (!verTactil) { for (const k of ['a', 'b', 'usar', 'menu', 'pausa']) tactil[k] = false; tactil.x = tactil.y = 0; stickId = null; stickPomo.style.transform = ''; }
   }
   if (pulsado.a || pulsado.menu) activarAudio();
   if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('aviso').classList.add('oculto'); }
@@ -1045,7 +1171,7 @@ function actualizar(dt) {
 
   switch (estado) {
     case 'portada':
-      if (pulsado.a || pulsado.menu) empezar();
+      if (pulsado.a || pulsado.b || pulsado.menu) empezar();
       return;
     case 'dialogo':
       if (pulsado.ok || pulsado.b) avanzarDialogo();
@@ -1063,23 +1189,24 @@ function actualizar(dt) {
     case 'corte': {
       corteT += dt;
       const k = clamp(corteT / 1.4, 0, 1), e = k * k * (3 - 2 * k);
-      camara.z = lerp(0.4, 1, e);
+      camara.z = lerp(0.4, ZOOM, e);
       camara.x = lerp(CX, gato.x, e); camara.y = lerp(CY + 40, gato.y, e);
       if (k >= 1) {
         estado = 'juego';
         $('hud').classList.remove('oculto');
-        aviso(`Mantén ${tecla('A')} + dirección para cavar`, 3.5);
+        aviso(`Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`, 3.5);
       }
       return;
     }
     case 'muerto':
       muerteT -= dt;
+      seguirCamara(dt, gato.x, gato.y);
       actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt);
       if (muerteT <= 0) { aparecerEnBase(); estado = 'juego'; }
       break;
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
-      camara.z = lerp(camara.z, 0.6, Math.min(1, dt * 1.5));
+      camara.z = lerp(camara.z, 1, Math.min(1, dt * 1.5));
       camara.x = lerp(camara.x, despegue.x, Math.min(1, dt * 3));
       camara.y = lerp(camara.y, Math.max(despegue.y, CY - 120), Math.min(1, dt * 3));
       return;
@@ -1090,20 +1217,21 @@ function actualizar(dt) {
       if (pulsado.pausa) { abrirPausa(); return; }
       actualizarGato(dt);
       seguirCamara(dt, gato.x, gato.y);
+      for (const r of ramas) if (!r.activa && (r.t -= dt) <= 0) r.activa = true; // vuelven a crecer
       actualizarRocas(dt);
       actualizarBombas(dt);
       actualizarParticulas(dt);
       const enNave = nave.descubierta && cercaNave();
       if (!nave.descubierta && cercaNave() && estado === 'juego') { descubrirNave(); break; }
       if (enNave) {
-        if (gato.agarrado && !chocaGato(gato.x, gato.y)) nave.spawn = [gato.x, gato.y];
+        if (gato.suelo && !chocaGato(gato.x, gato.y)) nave.spawn = [gato.x, gato.y];
         guardarMochila('la nave');
       }
       if (cercaCasa()) guardarMochila('casa');
       if (pulsado.menu) {
         if (enNave) abrirMakeomatic();
-        else if (nave.descubierta) aviso('El Make-o-matic está en la nave');
-        else aviso('Aún no tienes con quién hablar...');
+        else if (cercaMesa()) abrirMesa();
+        else abrirMochila();
       }
       tPista -= dt;
       if (tPista <= 0 && estado === 'juego') { tPista = 0.25; pista(textoPista(enNave)); }
@@ -1114,9 +1242,11 @@ function actualizar(dt) {
 }
 function textoPista(enNave) {
   if (enNave) return `${tecla('menu')}: hablar con el Make-o-matic`;
+  if (cercaMesa()) return `${tecla('menu')}: mesa de trabajo`;
   const temblando = rocas.find(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga debajo con ${tecla('B')} o aléjate!` : '¡Aléjate de la roca!';
-  if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar`;
+  if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramas secas por la superficie';
+  if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`;
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Vuelve para despegar';
   return '';
 }
@@ -1139,16 +1269,12 @@ function dibujarGato() {
   let spr = 'quieto', fx = 1, fy = 1;
   const f = Math.floor(gato.anim * 8) % 2;
   const rot = gato.rot * Math.PI / 2;
-  // velocidad en el marco local del michi
   const c = Math.cos(-rot), s = Math.sin(-rot);
-  const lvx = gato.vx * c - gato.vy * s, lvy = gato.vx * s + gato.vy * c;
   const lmx = gato.mira[0] * c - gato.mira[1] * s;
-  if (estado === 'intro' || estado === 'introEspera') spr = 'quieto';
+  if (estado === 'intro' || estado === 'introEspera' || (estado === 'dialogo' && corteT === 0)) spr = 'quieto';
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
-  else if (gato.agarrado && Math.hypot(lvx, lvy) > 5) {
-    if (Math.abs(lvy) > Math.abs(lvx)) { spr = f ? 'trepaA' : 'trepaB'; if (lvy < 0) fy = -1; }
-    else { spr = f ? 'caminaA' : 'caminaB'; if (lvx > 0) fx = -1; }
-  }
+  else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
+  else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
   const im = SPR[spr], w = im.width, h = im.height;
   ctx.save();
   ctx.translate(Math.round(gato.x), Math.round(gato.y));
@@ -1156,6 +1282,15 @@ function dibujarGato() {
   ctx.translate(0, 3 - h / 2);
   ctx.scale(fx, fy);
   ctx.drawImage(im, -Math.floor(w / 2), -Math.floor(h / 2));
+  ctx.restore();
+}
+function dibujarEnSuperficie(im, x, y) {
+  // dibuja un objeto "de pie" sobre la superficie del asteroide
+  const up = arribaLocal(x, y);
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(Math.atan2(up[0], -up[1]));
+  ctx.drawImage(im, -Math.floor(im.width / 2), -im.height + 1);
   ctx.restore();
 }
 function dibujar() {
@@ -1173,6 +1308,8 @@ function dibujar() {
   ctx.drawImage(mundoCv, 0, 0);
   // casa y panel solar
   ctx.drawImage(SPR.caja, casa.x - 20, casa.y - 6);
+  ctx.drawImage(SPR.mesa, mesa.x - 6, mesa.y - SPR.mesa.height);
+  for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
   if (nave.descubierta) {
     const px0 = nave.x0 + nave.w / 2;
     let ys = 0; while (ys < H && tipo(Math.floor(px0), ys) === VACIO) ys++;
@@ -1220,4 +1357,4 @@ irAPortada();
 requestAnimationFrame(bucle);
 
 // Exponer para pruebas
-window.AM = { gato, inv, nave, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };
+window.AM = { gato, inv, nave, mesa, get ramas() { return ramas; }, get andamios() { return andamios; }, usarObjeto, abrirMesa, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };

@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="img/icono.png">
 <title>Astro Michis</title>
-<meta name="claude:search" content="Videojuego de pixel art donde un gato negro excava su asteroide al estilo Liero, sostiene rocas que caen con vigas, junta hierro y repara una nave espacial solar para escapar. Vista de corte del asteroide, controles táctiles, teclado o mando. Juego de excavación y exploración espacial.">
+<meta name="claude:search" content="Videojuego de pixel art donde un gato negro excava su asteroide al estilo Liero, salta, sube por andamios de madera, sostiene rocas que caen con vigas, junta hierro y repara una nave espacial solar para escapar. Vista de corte del asteroide, controles táctiles, teclado o mando. Juego de excavación y exploración espacial.">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -27,8 +27,13 @@
         <span class="ico polvora"></span><b id="h-polvora">0</b>
       </div>
       <div class="fila">
-        <span class="ico viga"></span><b id="h-vigas">0</b>
-        <span class="ico bomba"></span><b id="h-bombas">0</b>
+        <span class="ico rama"></span><b id="h-ramas">0</b>
+        <span class="ico cuerda"></span><b id="h-cuerda">0</b>
+      </div>
+      <div class="fila">
+        <span id="o-andamio" class="obj"><span class="ico andamio"></span><b id="h-andamios">0</b></span>
+        <span id="o-viga" class="obj"><span class="ico viga"></span><b id="h-vigas">0</b></span>
+        <span id="o-bomba" class="obj"><span class="ico bomba"></span><b id="h-bombas">0</b></span>
       </div>
     </div>
     <div id="hud-der" class="oculto">
@@ -68,8 +73,8 @@
     <button id="b-pausa" class="bt peq">II</button>
     <div id="botones">
       <button id="b-menu" class="bt med">☰</button>
-      <button id="b-bomba" class="bt med">💣</button>
-      <button id="b-b" class="bt med">B<small>viga</small></button>
+      <button id="b-x" class="bt med">X<small id="x-nombre">andamio</small></button>
+      <button id="b-b" class="bt med">B<small>saltar</small></button>
       <button id="b-a" class="bt grande">A<small>cavar</small></button>
     </div>
   </div>
