@@ -148,6 +148,7 @@ function superficie(ang) {
   return [CX + c * (d + 1), CY + s * (d + 1)];
 }
 const mesa = { x: CX + 26, y: 0 };
+const robot = { x: 0, y: 0, panel: [0, 0] }; // el Make-o-matic vive junto al panel solar
 let ramas = [], andamios = [];
 const nave = { x0: 0, y0: 0, w: 0, h: 0, descubierta: false, carga: 0, reparada: 0, spawn: null };
 const casa = { x: CX, y: 0 };
@@ -355,9 +356,9 @@ function dibujarExterior(rng) {
 // ============================================================
 let estado = 'portada';
 let tiempo = 0;
-const gato = { x: 0, y: 0, vx: 0, vy: 0, vt: 0, vu: 0, mira: [0, 1], suelo: false, enEsc: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
+const gato = { x: 0, y: 0, vx: 0, vy: 0, vt: 0, vu: 0, mira: [0, 1], miraLocal: [0, 1], ang: 0, suelo: false, enEsc: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
 const inv = { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
-const camara = { x: CX, y: CY, z: 1, temblor: 0 };
+const camara = { x: CX, y: CY, z: 1, ang: 0, temblor: 0 };
 let particulas = [], bombas = [];
 let estrellas = [];
 let tCavar = 0, tSonidoCavar = 0, tRevisarRocas = 0, tAvisoRoca = 0, tPista = 0;
@@ -623,7 +624,7 @@ function abrirMochila() {
 function abrirPausa() {
   abrirLista('michi', 'Pausa', () => [
     { n: 'Continuar', ok: () => true, hacer: () => cerrarLista() },
-    { n: 'Volver a casa', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta a casa'); } },
+    { n: 'Volver a la superficie', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta en la superficie'); } },
     { n: 'Sonido: ' + (sonidoOn ? 'sí' : 'no'), ok: () => true, hacer: () => { sonidoOn = !sonidoOn; } },
     { n: 'Pantalla completa', ok: () => true, hacer: () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {})); } },
   ]);
@@ -689,12 +690,17 @@ function enSuelo(up, bajar) {
 function actualizarGato(dt) {
   const ix = ent.x, iy = ent.y;
   const hayEnt = Math.hypot(ix, iy) > 0.3;
-  if (hayEnt) { const l = Math.hypot(ix, iy); gato.mira = [ix / l, iy / l]; }
   const cavando = ent.a;
   const vel = cavando ? RAPIDEZ * 0.7 : RAPIDEZ;
   const up = arribaLocal(gato.x, gato.y), der = [-up[1], up[0]];
-  // el joystick se proyecta sobre el "suelo" local del asteroide
-  const camina = ix * der[0] + iy * der[1], sube = ix * up[0] + iy * up[1];
+  // La cámara gira con el michi: "abajo" en la pantalla es siempre el centro del asteroide.
+  // Por eso el joystick se lee en el marco local: derecha es derecha y arriba es arriba.
+  if (hayEnt) {
+    const l = Math.hypot(ix, iy);
+    gato.miraLocal = [ix / l, iy / l];
+    gato.mira = [der[0] * ix / l - up[0] * iy / l, der[1] * ix / l - up[1] * iy / l];
+  }
+  const camina = ix, sube = -iy;
   gato.enEsc = tocaAndamio(gato.x, gato.y);
   gato.suelo = enSuelo(up, sube < -0.4);
   let vt = Math.abs(camina) > 0.3 ? Math.sign(camina) * vel * Math.min(1, Math.abs(camina) * 1.3) : 0;
@@ -714,7 +720,8 @@ function actualizarGato(dt) {
   gato.vx = der[0] * vt + up[0] * vu; gato.vy = der[1] * vt + up[1] * vu;
   gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4);
   if (vt || (gato.enEsc && vu)) gato.anim += dt;
-  gato.rot = Math.round(Math.atan2(up[0], -up[1]) / (Math.PI / 2));
+  gato.ang = Math.atan2(up[0], -up[1]);
+  gato.rot = Math.round(gato.ang / (Math.PI / 2));
 
   // cavar
   gato.cavando = Math.max(0, gato.cavando - dt);
@@ -941,12 +948,9 @@ function morir(causa) {
   aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
   estado = 'muerto'; muerteT = 2.4;
 }
-function aparecerEnBase() {
-  if (nave.descubierta && nave.spawn && !chocaGato(nave.spawn[0], nave.spawn[1])) {
-    gato.x = nave.spawn[0]; gato.y = nave.spawn[1]; gato.vx = gato.vy = 0; gato.vivo = true; gato.visible = true;
-  } else aparecerEnCasa();
-}
+function aparecerEnBase() { aparecerEnCasa(); }
 
+function cercaRobot() { return nave.descubierta && Math.hypot(gato.x - robot.x, gato.y - robot.y) < 14; }
 function cercaNave() {
   return gato.x > nave.x0 - 9 && gato.x < nave.x0 + nave.w + 9 && gato.y > nave.y0 - 9 && gato.y < nave.y0 + nave.h + 9;
 }
@@ -966,16 +970,21 @@ function guardarMochila(donde) {
 
 function descubrirNave() {
   nave.descubierta = true;
-  nave.spawn = [gato.x, gato.y];
+  // panel solar y Make-o-matic suben a la superficie, justo encima de la nave
+  const sx = nave.x0 + nave.w / 2, sy = nave.y0;
+  const a = Math.atan2(sy - CY, sx - CX);
+  robot.panel = superficie(a);
+  const pr = superficie(a + 0.07);
+  robot.x = pr[0]; robot.y = pr[1];
   decir([
     ['michi', '¡¿Una nave espacial?! ¡Estaba enterrada aquí todo este tiempo!'],
     ['robot', '¡Bip bup! ¡Un michi! Soy el MAKE-O-MATIC, el asistente de esta nave.'],
-    ['robot', 'La nave está estropeada y sin energía. Ya desplegué el panel solar en la superficie: se cargará poco a poco.'],
-    ['robot', 'Mientras carga, tráeme HIERRO. Lo transmuto en piezas para reparar la nave... ¡y en VIGAS!'],
+    ['robot', 'La nave está estropeada y sin energía. Subiré a la superficie a desplegar el panel solar: se cargará poco a poco.'],
+    ['robot', 'Me quedaré junto al panel. Tráeme ahí el HIERRO que encuentres: yo lo guardo y lo transmuto en piezas para la nave... ¡y en VIGAS!'],
     ['robot', 'Cuidado: las rocas caen hacia el centro del asteroide. Primero tiemblan y luego ¡CRASH! Sostenlas con vigas.'],
-    ['robot', 'Si una roca te aplasta pierdes lo que llevas en la mochila. Lo que me traigas aquí queda guardado.'],
+    ['robot', 'Si una roca te aplasta pierdes todo lo que llevas en la mochila. Solo está a salvo lo que me entregues a mí.'],
     ['michi', 'Con esta nave podré buscar comida por todo el universo... ¡manos a la obra!'],
-  ], () => { guardarMochila('la nave'); aviso(`${tecla('menu')}: hablar con el Make-o-matic`, 3); });
+  ], () => aviso('El Make-o-matic te espera en la superficie, junto al panel solar', 3.5));
 }
 
 // ============================================================
@@ -1081,7 +1090,7 @@ function empezar() {
   $('portada').classList.add('oculto');
   $('final').classList.add('oculto');
   nuevaPartida();
-  camara.x = CX; camara.y = CY + 40; camara.z = 0.4;
+  camara.x = CX; camara.y = CY + 40; camara.z = 0.4; camara.ang = 0;
   estado = 'intro';
   decir([
     ['michi', 'Este es Michi. Vive solito en un asteroide perdido en el espacio.'],
@@ -1143,10 +1152,16 @@ function pintarMapa() {
   $('mapa').innerHTML = mundos.map(([n, c, e]) => `<div class="mundo"><i style="background:${c}"></i>${n}<br><small>${e}</small></div>`).join('');
 }
 
+function girarCamara(dt, objetivo, rapidez = 6) {
+  const d = ((objetivo - camara.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  camara.ang += d * Math.min(1, dt * rapidez);
+}
 function seguirCamara(dt, x, y) {
-  // la cámara siempre sigue al michi
+  // la cámara siempre sigue al michi y gira para que el centro quede abajo
   const k = Math.min(1, dt * 12);
   camara.x = lerp(camara.x, x, k); camara.y = lerp(camara.y, y, k);
+  const up = arribaLocal(x, y);
+  girarCamara(dt, Math.atan2(up[0], -up[1]));
 }
 let tactilVisible = null;
 function actualizar(dt) {
@@ -1207,6 +1222,7 @@ function actualizar(dt) {
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
       camara.z = lerp(camara.z, 1, Math.min(1, dt * 1.5));
+      girarCamara(dt, 0, 2);
       camara.x = lerp(camara.x, despegue.x, Math.min(1, dt * 3));
       camara.y = lerp(camara.y, Math.max(despegue.y, CY - 120), Math.min(1, dt * 3));
       return;
@@ -1221,13 +1237,9 @@ function actualizar(dt) {
       actualizarRocas(dt);
       actualizarBombas(dt);
       actualizarParticulas(dt);
-      const enNave = nave.descubierta && cercaNave();
+      const enNave = cercaRobot();
       if (!nave.descubierta && cercaNave() && estado === 'juego') { descubrirNave(); break; }
-      if (enNave) {
-        if (gato.suelo && !chocaGato(gato.x, gato.y)) nave.spawn = [gato.x, gato.y];
-        guardarMochila('la nave');
-      }
-      if (cercaCasa()) guardarMochila('casa');
+      if (enNave) guardarMochila('el Make-o-matic');
       if (pulsado.menu) {
         if (enNave) abrirMakeomatic();
         else if (cercaMesa()) abrirMesa();
@@ -1247,7 +1259,8 @@ function textoPista(enNave) {
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga debajo con ${tecla('B')} o aléjate!` : '¡Aléjate de la roca!';
   if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramas secas por la superficie';
   if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`;
-  if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Vuelve para despegar';
+  if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
+  if (nave.descubierta && (inv.bolsa.hierro || inv.bolsa.polvora)) return 'Lleva lo que encontraste al Make-o-matic (superficie)';
   return '';
 }
 
@@ -1268,9 +1281,8 @@ function dibujarGato() {
   if (!gato.visible) return;
   let spr = 'quieto', fx = 1, fy = 1;
   const f = Math.floor(gato.anim * 8) % 2;
-  const rot = gato.rot * Math.PI / 2;
-  const c = Math.cos(-rot), s = Math.sin(-rot);
-  const lmx = gato.mira[0] * c - gato.mira[1] * s;
+  const rot = gato.ang;
+  const lmx = gato.miraLocal[0];
   if (estado === 'intro' || estado === 'introEspera' || (estado === 'dialogo' && corteT === 0)) spr = 'quieto';
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
@@ -1303,18 +1315,20 @@ function dibujar() {
   if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
   let tx = 0, ty = 0;
   if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
-  const cxr = z === 1 ? Math.round(camara.x) : camara.x, cyr = z === 1 ? Math.round(camara.y) : camara.y;
-  ctx.setTransform(z, 0, 0, z, Math.round(VW / 2 - cxr * z + tx), Math.round(VH / 2 - cyr * z + ty));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.translate(VW / 2 + tx, VH / 2 + ty);
+  ctx.scale(z, z);
+  ctx.rotate(-camara.ang);
+  ctx.translate(-camara.x, -camara.y);
   ctx.drawImage(mundoCv, 0, 0);
   // casa y panel solar
-  ctx.drawImage(SPR.caja, casa.x - 20, casa.y - 6);
-  ctx.drawImage(SPR.mesa, mesa.x - 6, mesa.y - SPR.mesa.height);
+  dibujarEnSuperficie(SPR.caja, casa.x - 14, casa.y);
+  dibujarEnSuperficie(SPR.mesa, mesa.x, mesa.y);
   for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
   if (nave.descubierta) {
-    const px0 = nave.x0 + nave.w / 2;
-    let ys = 0; while (ys < H && tipo(Math.floor(px0), ys) === VACIO) ys++;
-    ctx.drawImage(SPR.panel, Math.floor(px0 - 4), ys - 5);
-    if (nave.carga < 100 && Math.floor(tiempo * 2) % 2) { ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.floor(px0 - 1), ys - 9, 2, 2); }
+    dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);
+    dibujarEnSuperficie(SPR.makeomatic, robot.x, robot.y);
+    if (nave.carga < 100 && Math.floor(tiempo * 2) % 2) dibujarEnSuperficie(SPR.chispa, robot.panel[0], robot.panel[1] - 0);
   }
   // rocas que tiemblan o caen
   for (const b of rocas) {
@@ -1357,4 +1371,4 @@ irAPortada();
 requestAnimationFrame(bucle);
 
 // Exponer para pruebas
-window.AM = { gato, inv, nave, mesa, get ramas() { return ramas; }, get andamios() { return andamios; }, usarObjeto, abrirMesa, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };
+window.AM = { gato, inv, nave, mesa, robot, get ramas() { return ramas; }, get andamios() { return andamios; }, usarObjeto, abrirMesa, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };

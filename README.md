@@ -19,7 +19,7 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 
 ## Reglas del mundo 1: el asteroide hogar
 
-1. Al empezar a cavar, el asteroide se ve **partido por la mitad** (vista de corte). La cámara sigue de cerca al michi y el interior se va revelando a medida que excavas.
+1. Al empezar a cavar, el asteroide se ve **partido por la mitad** (vista de corte). La cámara sigue de cerca al michi y **gira con él**: abajo siempre es el centro del asteroide, por dentro y por fuera. El interior se va revelando a medida que excavas.
 2. Cavas como en *Liero*: mantén **A** y apunta con el joystick.
 3. Los michis de asteroide **no escalan paredes**: solo caminan y saltan (**B**). Para salir de un pozo hondo hacen falta **andamios**.
 4. En la superficie hay **ramas secas** (vuelven a crecer con el tiempo) y una **mesa de trabajo**:
@@ -31,8 +31,8 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
    Las rocas también rompen los andamios de madera.
 7. Las **vigas** de hierro sostienen las rocas: ponte debajo y usa la viga con **X** (va del suelo al techo).
 8. En el centro hay un **núcleo de obsidiana** morado oscuro: sirve de piso y es tan duro que ni los explosivos lo rompen.
-9. Lo que llevas se guarda al volver a **casa** (la caja de la superficie) o a la **nave**.
-10. El **Make-o-matic** de la nave transmuta materiales:
+9. Al encontrar la nave, el **Make-o-matic** sube a la superficie y se queda junto al **panel solar**. Solo él guarda los minerales: lo que no le entregues se pierde si el michi muere.
+10. El Make-o-matic transmuta materiales:
     - 1 hierro → 2 vigas
     - 3 hierro → reparar el casco · 3 hierro → reparar el motor
     - 1 pólvora + 1 hierro → 1 explosivo (las rocas solo se rompen con explosivos; la pólvora está en lo profundo)

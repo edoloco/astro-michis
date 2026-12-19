@@ -34,6 +34,8 @@ const SPRITES = {
   rama: ['.m..m.', '..mm..', 'nmmnmm', '...n..'],
   // Mesa de trabajo
   mesa: ['..t....kk...', '..tt..k..k..', 'mmmmmmmmmmmm', 'NnnnnnnnnnnN', '.N........N.', '.N.mmmmmm.N.', '.N........N.'],
+  // Destello de carga sobre el panel
+  chispa: ['y', '.', '.', '.', '.', '.', '.', '.'],
   // Bomba
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };
