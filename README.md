@@ -11,10 +11,10 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 | Acción | Móvil | Teclado | Mando |
 |---|---|---|---|
 | Caminar / subir y bajar andamios | joystick (mitad izquierda) | flechas o WASD | stick / cruceta |
-| **Cavar** (mantener + dirección) | **A** | Z o J | A |
+| **Cavar** (mantener + dirección) · **hablar / usar** cuando aparece el cartel | **A** | Z o J | A |
 | **Saltar** | **B** | Espacio, X o K | B |
 | Usar objeto (andamio, viga, explosivo) | **X** | C o L | X |
-| Mesa de trabajo / Make-o-matic / elegir objeto | ☰ | E o Enter | Y |
+| Elegir objeto | tocar su icono arriba | Q o E | Y |
 | Pausa | II | Esc o P | Start |
 
 ## Reglas del mundo 1: el asteroide hogar
@@ -31,7 +31,7 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
    Las rocas también rompen los andamios de madera.
 7. Las **vigas** de hierro sostienen las rocas: ponte debajo y usa la viga con **X** (va del suelo al techo).
 8. En el centro hay un **núcleo de obsidiana** morado oscuro: sirve de piso y es tan duro que ni los explosivos lo rompen.
-9. Al encontrar la nave, el **Make-o-matic** sube a la superficie y se queda junto al **panel solar**. Solo él guarda los minerales: lo que no le entregues se pierde si el michi muere.
+9. Al encontrar la nave, el **Make-o-matic** sube a la superficie y se queda junto al **panel solar** (lejos de la mesa de trabajo). Al acercarte aparece un cartel: pulsa **A** para hablar con él. Solo él guarda los minerales: lo que no le entregues se pierde si el michi muere.
 10. El Make-o-matic transmuta materiales:
     - 1 hierro → 2 vigas
     - 3 hierro → reparar el casco · 3 hierro → reparar el motor
