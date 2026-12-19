@@ -1,0 +1,1223 @@
+'use strict';
+// ============================================================
+//  ASTRO MICHIS — mundo 1: el asteroide hogar
+// ============================================================
+const VW = 320, VH = 180;
+const $ = id => document.getElementById(id);
+const cv = $('juego');
+const ctx = cv.getContext('2d');
+
+function ajustarPantalla() {
+  const u = Math.min(innerWidth / VW, innerHeight / VH);
+  document.documentElement.style.setProperty('--u', u + 'px');
+}
+addEventListener('resize', ajustarPantalla);
+ajustarPantalla();
+
+// ---------- utilidades ----------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function rgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return ((255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+}
+
+// ---------- sprites ----------
+const SPR = {};
+for (const k in SPRITES) SPR[k] = hacerSprite(SPRITES[k]);
+const imgTitulo = new Image();
+imgTitulo.src = 'img/titulo.png';
+
+// ---------- sonido ----------
+let actx = null, sonidoOn = true;
+function activarAudio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function tono(f, dur, tipo = 'square', vol = 0.06, f2 = null) {
+  if (!actx || !sonidoOn) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.type = tipo; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+}
+function ruidoS(dur, vol = 0.1, freq = 900) {
+  if (!actx || !sonidoOn) return;
+  const n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+  s.connect(f).connect(g).connect(actx.destination); s.start();
+}
+const SFX = {
+  cavar: () => ruidoS(0.07, 0.05, 1400),
+  hierro: () => { tono(660, 0.08); setTimeout(() => tono(990, 0.12), 70); },
+  polvora: () => { tono(330, 0.08); setTimeout(() => tono(440, 0.12), 70); },
+  temblor: () => ruidoS(0.5, 0.12, 180),
+  golpe: () => { ruidoS(0.3, 0.25, 300); tono(80, 0.3, 'sine', 0.2, 40); },
+  viga: () => { tono(220, 0.05, 'square', 0.05); setTimeout(() => tono(260, 0.06, 'square', 0.05), 60); },
+  muerte: () => { tono(400, 0.6, 'sawtooth', 0.07, 60); },
+  boom: () => { ruidoS(0.8, 0.35, 500); tono(60, 0.6, 'sine', 0.25, 30); },
+  comprar: () => { tono(523, 0.07); setTimeout(() => tono(659, 0.07), 70); setTimeout(() => tono(784, 0.12), 140); },
+  no: () => tono(150, 0.15, 'square', 0.06),
+  bip: () => tono(880, 0.04, 'square', 0.03),
+  guardar: () => { tono(392, 0.07); setTimeout(() => tono(523, 0.1), 80); },
+  motor: () => ruidoS(2.5, 0.2, 400),
+};
+
+// ============================================================
+//  MUNDO
+// ============================================================
+const W = 340, H = 340, CX = 170, CY = 170, R = 155;
+const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8;
+const N = W * H;
+const T = new Uint8Array(N);      // tipo de celda
+const vis = new Uint8Array(N);    // ¿revelada?
+const dentro = new Uint8Array(N); // ¿dentro del asteroide?
+const ruido = new Uint8Array(N);
+const colExtra = new Uint32Array(N); // color propio (corteza, roca, viga, nave)
+const bid = new Int16Array(N);    // id de roca (1..)
+const imgMundo = new ImageData(W, H);
+const px = new Uint32Array(imgMundo.data.buffer);
+const mundoCv = document.createElement('canvas'); mundoCv.width = W; mundoCv.height = H;
+const mctx = mundoCv.getContext('2d');
+const exteriorCv = document.createElement('canvas'); exteriorCv.width = W; exteriorCv.height = H;
+let sucio = true;
+
+const COL = {
+  tunel: ['#3d2a1e', '#43301f', '#38261b'].map(rgb),
+  tierra: ['#8f553b', '#965a3e', '#894f37', '#9c6245'].map(rgb),
+  hierro: ['#b8573a', '#d98b5a', '#e8e8e8'].map(rgb),
+  polvora: ['#2c2c34', '#4a4a55', '#15151a'].map(rgb),
+  negro: rgb('#000000'),
+};
+
+const idx = (x, y) => y * W + x;
+const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE;
+const solidoRoca = t => t >= TIERRA;
+const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA;
+
+let rocas = [];
+
+function pintar(i) {
+  const t = T[i];
+  let c;
+  if (t === VACIO) c = 0;
+  else if (t === CORTEZA) c = colExtra[i];
+  else if (!vis[i]) c = COL.negro;
+  else switch (t) {
+    case TUNEL: c = COL.tunel[ruido[i] % 3]; break;
+    case TIERRA: c = COL.tierra[ruido[i] & 3]; break;
+    case HIERRO: { const r = ruido[i]; c = r < 120 ? COL.hierro[0] : r < 215 ? COL.hierro[1] : COL.hierro[2]; break; }
+    case POLVORA: { const r = ruido[i]; c = r < 150 ? COL.polvora[0] : r < 220 ? COL.polvora[1] : COL.polvora[2]; break; }
+    case ROCA: {
+      const b = rocas[bid[i] - 1];
+      c = b && b.estado === 'tiembla' ? COL.tunel[ruido[i] % 3] : colExtra[i];
+      break;
+    }
+    default: c = colExtra[i];
+  }
+  px[i] = c;
+  sucio = true;
+}
+function quitarCelda(i) {
+  T[i] = dentro[i] ? TUNEL : VACIO;
+  bid[i] = 0;
+  pintar(i);
+}
+
+const nave = { x0: 0, y0: 0, w: 0, h: 0, descubierta: false, carga: 0, reparada: 0, spawn: null };
+const casa = { x: CX, y: 0 };
+
+function generarMundo(semilla) {
+  const rng = mulberry32(semilla);
+  T.fill(0); vis.fill(0); dentro.fill(0); bid.fill(0); colExtra.fill(0);
+  rocas = [];
+  const luz = rgb('#7a4a2b'), med = rgb('#6b3f24'), osc = rgb('#4a2c1c'), med2 = rgb('#5c361f');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y);
+    ruido[i] = (rng() * 256) | 0;
+    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const reff = R + 2 * Math.sin(a * 7) + 1.5 * Math.sin(a * 13 + 1) + (rng() - 0.5) * 0.7;
+    if (d > reff) continue;
+    dentro[i] = 1;
+    if (d > reff - 5) {
+      T[i] = CORTEZA;
+      const s = Math.cos(a + Math.PI * 0.75); // luz desde arriba-izquierda
+      colExtra[i] = s > 0.35 ? (ruido[i] < 40 ? med : luz) : s < -0.35 ? (ruido[i] < 40 ? med2 : osc) : (ruido[i] < 50 ? med2 : med);
+    } else T[i] = TIERRA;
+  }
+  const mancha = (cx, cy, r, t) => {
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+      if (!enMundo(x, y)) continue;
+      const i = idx(x, y);
+      if (T[i] === TIERRA && Math.hypot(x - cx, y - cy) < r - rng() * 0.9) T[i] = t;
+    }
+  };
+  const top = CY - R;
+  // vetas fijas para enseñar a jugar
+  mancha(CX + 20, top + 22, 3.4, HIERRO);
+  mancha(CX - 32, top + 47, 3.4, HIERRO);
+  for (let k = 0; k < 30; k++) {
+    const a = rng() * Math.PI * 2, d = 22 + rng() * (R - 38);
+    mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.3 + rng() * 1.6, HIERRO);
+  }
+  for (let k = 0; k < 10; k++) {
+    const a = rng() * Math.PI * 2, d = 15 + rng() * 60;
+    mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.6 + rng() * 1.2, POLVORA);
+  }
+  // la nave enterrada
+  const sn = SPRITES.naveLado;
+  nave.w = sn[0].length; nave.h = sn.length;
+  nave.x0 = CX - 8; nave.y0 = CY - 72;
+  nave.descubierta = false; nave.carga = 0; nave.reparada = 0; nave.spawn = null;
+  for (let y = 0; y < nave.h; y++) for (let x = 0; x < nave.w; x++) {
+    const ch = sn[y][x];
+    if (ch === '.') continue;
+    const i = idx(nave.x0 + x, nave.y0 + y);
+    T[i] = NAVE; colExtra[i] = rgb(PALETA[ch]);
+  }
+  // rocas
+  crearRoca(CX - 32, top + 31, 7, 5, rng, true);
+  let intentos = 0;
+  while (rocas.length < 20 && intentos++ < 400) {
+    const a = rng() * Math.PI * 2, d = 18 + rng() * (R - 34);
+    crearRoca(Math.round(CX + Math.cos(a) * d), Math.round(CY + Math.sin(a) * d), 4 + rng() * 6, 3 + rng() * 5, rng, false);
+  }
+  // superficie: casa del michi
+  let ys = 0;
+  while (T[idx(CX, ys)] === VACIO) ys++;
+  casa.x = CX; casa.y = ys;
+  for (let i = 0; i < N; i++) pintar(i);
+  dibujarExterior(rng);
+}
+
+function crearRoca(cx, cy, rx, ry, rng, forzada) {
+  const celdas = [];
+  for (let dy = -Math.ceil(ry); dy <= ry; dy++) for (let dx = -Math.ceil(rx); dx <= rx; dx++) {
+    const e = (dx / rx) ** 2 + (dy / ry) ** 2;
+    if (e <= 1 - rng() * 0.18) celdas.push([dx, dy]);
+  }
+  if (!forzada) {
+    for (const [dx, dy] of celdas) {
+      const x = cx + dx, y = cy + dy;
+      if (!enMundo(x, y)) return;
+      if (Math.hypot(x - CX, y - CY) > R - 9) return;
+      if (Math.abs(x - CX) < 28 && y < CY - R + 55) return; // zona inicial sin rocas
+      if (x > nave.x0 - 6 && x < nave.x0 + nave.w + 6 && y > nave.y0 - 6 && y < nave.y0 + nave.h + 6) return;
+      for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (tipo(xx, yy) === ROCA) return;
+    }
+  }
+  const id = rocas.length + 1;
+  const cols = celdas.map(([dx, dy]) => {
+    const nx = dx / rx, ny = dy / ry, l = -(nx + ny) * 0.7, r = rng();
+    if (r < 0.05) return '#9a9ba0';
+    return l > 0.32 ? '#c8c9cd' : l > -0.12 ? '#a9aaaf' : l > -0.5 ? '#8a8b91' : '#66666d';
+  });
+  let minx = 0, miny = 0, maxx = 0, maxy = 0, sx = 0, sy = 0;
+  for (const [dx, dy] of celdas) { minx = Math.min(minx, dx); miny = Math.min(miny, dy); maxx = Math.max(maxx, dx); maxy = Math.max(maxy, dy); sx += dx; sy += dy; }
+  const rc = document.createElement('canvas');
+  rc.width = maxx - minx + 1; rc.height = maxy - miny + 1;
+  const rx2 = rc.getContext('2d');
+  celdas.forEach(([dx, dy], k) => { rx2.fillStyle = cols[k]; rx2.fillRect(dx - minx, dy - miny, 1, 1); });
+  const b = {
+    id, celdas, cols: cols.map(rgb), ox: cx, oy: cy, minx, miny, maxx, maxy, cv: rc,
+    cmx: sx / celdas.length, cmy: sy / celdas.length, estado: 'quieta', t: 0, v: 0, acc: 0, vista: false,
+  };
+  rocas.push(b);
+  estamparRoca(b);
+}
+function estamparRoca(b) {
+  b.celdas.forEach(([dx, dy], k) => {
+    const x = b.ox + dx, y = b.oy + dy;
+    if (!enMundo(x, y)) return;
+    const i = idx(x, y);
+    T[i] = ROCA; bid[i] = b.id; colExtra[i] = b.cols[k];
+    pintar(i);
+  });
+}
+function despegarRocaDelSuelo(b) {
+  for (const [dx, dy] of b.celdas) {
+    const x = b.ox + dx, y = b.oy + dy;
+    if (enMundo(x, y) && bid[idx(x, y)] === b.id) quitarCelda(idx(x, y));
+  }
+}
+function repintarRoca(b) {
+  for (const [dx, dy] of b.celdas) if (enMundo(b.ox + dx, b.oy + dy)) pintar(idx(b.ox + dx, b.oy + dy));
+}
+function dirCaida(b) {
+  const dx = CX - (b.ox + b.cmx), dy = CY - (b.oy + b.cmy), l = Math.hypot(dx, dy);
+  if (l < 2.5) return null;
+  return [Math.round(dx / l), Math.round(dy / l)];
+}
+const blando = t => t === TIERRA || t === HIERRO || t === POLVORA;
+// Mira lo que hay justo delante de la roca en la dirección d.
+// Devuelve { base, viga, duro, blandas: [índices] }
+function contactos(b, ox, oy, d, enSuelo) {
+  if (!b.set) b.set = new Set(b.celdas.map(([x, y]) => x + ',' + y));
+  const r = { base: 0, viga: false, duro: 0, blandas: [] };
+  for (const [dx, dy] of b.celdas) {
+    if (b.set.has((dx + d[0]) + ',' + (dy + d[1]))) continue;
+    const x = ox + dx + d[0], y = oy + dy + d[1];
+    r.base++;
+    if (!enMundo(x, y)) continue;
+    const i = idx(x, y), t = T[i];
+    if (enSuelo && bid[i] === b.id) continue;
+    if (t === VIGA) r.viga = true;
+    else if (blando(t)) r.blandas.push(i);
+    else if (solidoRoca(t)) r.duro++;
+  }
+  return r;
+}
+// Una roca está sujeta si toca una viga o si tiene apoyo bajo
+// al menos el 40% de su base (lo duro cuenta triple).
+function rocaApoyada(b) {
+  const d = dirCaida(b);
+  if (!d) return true;
+  const c = contactos(b, b.ox, b.oy, d, true);
+  if (c.viga) return true;
+  const peso = c.blandas.length + c.duro * 3;
+  return peso > 0 && peso >= c.base * 0.4;
+}
+// ¿Puede la roca (fuera de la rejilla) avanzar un paso en d? Si la tierra
+// que la frena es poca, la aplasta y sigue cayendo.
+function rocaPuedeAvanzar(b, d) {
+  const c = contactos(b, b.ox, b.oy, d, false);
+  if (c.viga || c.duro) return null;
+  if (c.blandas.length && c.blandas.length >= c.base * 0.4) return null;
+  return c.blandas;
+}
+
+function dibujarExterior(rng) {
+  const ec = exteriorCv.getContext('2d');
+  const im = ec.createImageData(W, H), p = new Uint32Array(im.data.buffer);
+  const c1 = rgb('#8f553b'), c2 = rgb('#7a4630'), c3 = rgb('#a56a4c');
+  for (let i = 0; i < N; i++) if (dentro[i]) p[i] = T[i] === CORTEZA ? colExtra[i] : c1;
+  for (let k = 0; k < 26; k++) {
+    const a = rng() * Math.PI * 2, d = rng() * (R - 18), r = 3 + rng() * 9;
+    const cx = CX + Math.cos(a) * d, cy = CY + Math.sin(a) * d;
+    for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+      if (!enMundo(x, y)) continue;
+      const i = idx(x, y);
+      if (!dentro[i] || T[i] === CORTEZA) continue;
+      const dd = Math.hypot(x - cx, y - cy), dd2 = Math.hypot(x - cx - 1, y - cy - 1);
+      if (dd < r) p[i] = c2;
+      else if (dd2 < r + 1 && dd >= r) p[i] = c3;
+    }
+  }
+  ec.putImageData(im, 0, 0);
+}
+
+// ============================================================
+//  ESTADO DEL JUEGO
+// ============================================================
+let estado = 'portada';
+let tiempo = 0;
+const gato = { x: 0, y: 0, vx: 0, vy: 0, mira: [0, 1], agarrado: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
+const inv = { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, pxHierro: 0, pxPolvora: 0 };
+const camara = { x: CX, y: CY, z: 1, temblor: 0 };
+let particulas = [], bombas = [];
+let estrellas = [];
+let tCavar = 0, tSonidoCavar = 0, tRevisarRocas = 0, tAvisoRoca = 0, tPista = 0;
+let muerteT = 0, corteT = 0, despegue = null;
+let vistos = { hierro: false, polvora: false, temblor: false };
+const RAPIDEZ = 42, GRAV = 140;
+
+function nuevaPartida() {
+  generarMundo((Math.random() * 1e9) | 0);
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, pxHierro: 0, pxPolvora: 0 });
+  vistos = { hierro: false, polvora: false, temblor: false };
+  particulas = []; bombas = []; despegue = null;
+  aparecerEnCasa();
+  estrellas = [];
+  const rng = mulberry32(42);
+  for (let i = 0; i < 90; i++) estrellas.push([rng() * 400, rng() * 260, rng() < 0.15 ? 2 : 1, rng()]);
+}
+function aparecerEnCasa() {
+  gato.x = casa.x + 0.5; gato.y = casa.y - 3;
+  gato.vx = gato.vy = 0; gato.vivo = true; gato.visible = true;
+}
+
+// ============================================================
+//  ENTRADA (teclado, táctil, mando)
+// ============================================================
+const teclas = new Set();
+const tactil = { x: 0, y: 0, a: false, b: false, bomba: false, menu: false, pausa: false };
+let usaTactil = false;
+const ent = { x: 0, y: 0, a: false, b: false, bomba: false, menu: false, pausa: false };
+const prev = { a: false, b: false, bomba: false, menu: false, pausa: false, arriba: false, abajo: false };
+const pulsado = {};
+
+addEventListener('keydown', e => {
+  activarAudio();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  teclas.add(e.code);
+});
+addEventListener('keyup', e => teclas.delete(e.code));
+addEventListener('blur', () => teclas.clear());
+
+function leerEntrada() {
+  const k = c => teclas.has(c);
+  let x = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
+  let y = (k('ArrowDown') || k('KeyS') ? 1 : 0) - (k('ArrowUp') || k('KeyW') ? 1 : 0);
+  let a = k('Space') || k('KeyZ') || k('KeyJ');
+  let b = k('KeyX') || k('KeyK');
+  let bomba = k('KeyC') || k('KeyL');
+  let menu = k('KeyE') || k('Enter');
+  let pausa = k('Escape') || k('KeyP');
+  x += tactil.x; y += tactil.y;
+  a = a || tactil.a; b = b || tactil.b; bomba = bomba || tactil.bomba; menu = menu || tactil.menu; pausa = pausa || tactil.pausa;
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const gp of gps) {
+    if (!gp) continue;
+    const bt = i => gp.buttons[i] && gp.buttons[i].pressed;
+    if (Math.abs(gp.axes[0]) > 0.25) x += gp.axes[0];
+    if (Math.abs(gp.axes[1]) > 0.25) y += gp.axes[1];
+    x += (bt(15) ? 1 : 0) - (bt(14) ? 1 : 0);
+    y += (bt(13) ? 1 : 0) - (bt(12) ? 1 : 0);
+    a = a || bt(0); b = b || bt(1); bomba = bomba || bt(2); menu = menu || bt(3); pausa = pausa || bt(9);
+    break;
+  }
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  Object.assign(ent, { x, y, a, b, bomba, menu, pausa });
+  for (const n of ['a', 'b', 'bomba', 'menu', 'pausa']) { pulsado[n] = ent[n] && !prev[n]; prev[n] = ent[n]; }
+  const arr = y < -0.5, aba = y > 0.5;
+  pulsado.arriba = arr && !prev.arriba; pulsado.abajo = aba && !prev.abajo;
+  prev.arriba = arr; prev.abajo = aba;
+  // Enter también confirma en menús
+  pulsado.ok = pulsado.a || (pulsado.menu && (estado === 'lista' || estado === 'dialogo'));
+}
+
+// --- controles táctiles ---
+function mostrarTactil() {
+  if (usaTactil) return;
+  usaTactil = true;
+}
+addEventListener('touchstart', () => { activarAudio(); mostrarTactil(); }, { passive: true });
+const stickZona = $('stick-zona'), stickBase = $('stick-base'), stickPomo = $('stick-pomo');
+let stickId = null, stickCx = 0, stickCy = 0;
+stickZona.addEventListener('pointerdown', e => {
+  e.preventDefault(); activarAudio();
+  stickId = e.pointerId; stickZona.setPointerCapture(e.pointerId);
+  const zr = stickZona.getBoundingClientRect(), br = stickBase.getBoundingClientRect();
+  stickCx = e.clientX; stickCy = e.clientY;
+  stickBase.style.left = (e.clientX - zr.left - br.width / 2) + 'px';
+  stickBase.style.top = (e.clientY - zr.top - br.height / 2) + 'px';
+  stickBase.style.bottom = 'auto';
+  moverStick(e);
+});
+function moverStick(e) {
+  const rad = stickBase.getBoundingClientRect().width / 2;
+  let dx = (e.clientX - stickCx) / rad, dy = (e.clientY - stickCy) / rad;
+  const l = Math.hypot(dx, dy);
+  if (l > 1) { dx /= l; dy /= l; }
+  tactil.x = Math.abs(dx) > 0.2 ? dx : 0; tactil.y = Math.abs(dy) > 0.2 ? dy : 0;
+  stickPomo.style.transform = `translate(${dx * rad * 0.6}px, ${dy * rad * 0.6}px)`;
+}
+stickZona.addEventListener('pointermove', e => { if (e.pointerId === stickId) moverStick(e); });
+const soltarStick = e => {
+  if (e.pointerId !== stickId) return;
+  stickId = null; tactil.x = tactil.y = 0; stickPomo.style.transform = '';
+};
+stickZona.addEventListener('pointerup', soltarStick);
+stickZona.addEventListener('pointercancel', soltarStick);
+for (const [id, n] of [['b-a', 'a'], ['b-b', 'b'], ['b-bomba', 'bomba'], ['b-menu', 'menu'], ['b-pausa', 'pausa']]) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); activarAudio(); el.setPointerCapture(e.pointerId); tactil[n] = true; el.classList.add('activo'); });
+  const up = () => { tactil[n] = false; el.classList.remove('activo'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+}
+$('portada').addEventListener('pointerdown', e => { e.preventDefault(); activarAudio(); if (e.pointerType === 'touch') mostrarTactil(); empezar(); });
+$('dialogo').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (estado === 'dialogo') avanzarDialogo();
+});
+$('otra-vez').addEventListener('click', () => { $('final').classList.add('oculto'); empezar(); });
+
+function tecla(b) {
+  if (usaTactil) return { A: 'A', B: 'B', bomba: '💣', menu: '☰' }[b];
+  return { A: 'Z/Espacio', B: 'X', bomba: 'C', menu: 'E' }[b];
+}
+
+// ============================================================
+//  INTERFAZ: avisos, pistas, diálogos, menús
+// ============================================================
+let avisoT = 0;
+function aviso(txt, dur = 2.2) {
+  const el = $('aviso'); el.textContent = txt; el.classList.remove('oculto'); avisoT = dur;
+}
+function pista(txt) {
+  const el = $('pista');
+  if (!txt) { el.classList.add('oculto'); return; }
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.remove('oculto');
+}
+const QUIEN = {
+  michi: { nombre: 'Michi', spr: 'quieto' },
+  robot: { nombre: 'Make-o-matic', spr: 'makeomatic' },
+  narrador: { nombre: '', spr: 'casco' },
+};
+function ponerRetrato(quien) {
+  const q = QUIEN[quien], s = SPR[q.spr], rc = $('retrato');
+  const w = s.width + 4, h = Math.round(w * 7 / 6);
+  rc.width = w; rc.height = Math.max(h, s.height + 2);
+  const c = rc.getContext('2d');
+  c.fillStyle = '#262b5b'; c.fillRect(0, 0, rc.width, rc.height);
+  c.drawImage(s, 2, Math.floor((rc.height - s.height) / 2));
+  $('dialogo-nombre').textContent = q.nombre;
+}
+let dlg = null;
+function decir(lineas, fin) {
+  dlg = { lineas, i: 0, fin, lista: null };
+  estado = 'dialogo';
+  $('dialogo').classList.remove('oculto');
+  $('dialogo-lista').innerHTML = '';
+  $('dialogo-sigue').classList.remove('oculto');
+  mostrarLinea();
+}
+function mostrarLinea() {
+  const [quien, texto] = dlg.lineas[dlg.i];
+  ponerRetrato(quien);
+  $('dialogo-texto').textContent = texto;
+  SFX.bip();
+}
+function avanzarDialogo() {
+  dlg.i++;
+  if (dlg.i < dlg.lineas.length) { mostrarLinea(); return; }
+  cerrarDialogo();
+  const fin = dlg.fin; dlg = null;
+  estado = 'juego';
+  if (fin) fin();
+}
+function cerrarDialogo() { $('dialogo').classList.add('oculto'); }
+
+// Lista de opciones (Make-o-matic y pausa)
+let lista = null;
+function abrirLista(quien, texto, opciones) {
+  lista = { quien, texto, opciones, sel: 0 };
+  estado = 'lista';
+  $('dialogo').classList.remove('oculto');
+  $('dialogo-sigue').classList.add('oculto');
+  ponerRetrato(quien);
+  $('dialogo-texto').textContent = texto;
+  pintarLista();
+}
+function pintarLista() {
+  const ops = lista.opciones();
+  lista.sel = clamp(lista.sel, 0, ops.length - 1);
+  const cont = $('dialogo-lista');
+  cont.innerHTML = '';
+  ops.forEach((o, k) => {
+    const d = document.createElement('div');
+    d.className = 'opcion' + (k === lista.sel ? ' sel' : '') + (o.ok() ? '' : ' no');
+    d.innerHTML = `<span></span><span class="coste"></span>`;
+    d.children[0].textContent = o.n; d.children[1].textContent = o.coste || '';
+    d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lista.sel = k; elegirOpcion(); });
+    cont.appendChild(d);
+  });
+}
+function elegirOpcion() {
+  const o = lista.opciones()[lista.sel];
+  if (!o) return;
+  if (!o.ok()) { SFX.no(); if (o.motivo) $('dialogo-texto').textContent = o.motivo(); return; }
+  o.hacer();
+  if (lista) pintarLista();
+}
+function cerrarLista() {
+  lista = null; cerrarDialogo();
+  if (estado === 'lista') estado = 'juego';
+}
+
+function abrirMakeomatic() {
+  const op = [];
+  const frases = () => nave.reparada < 2
+    ? '¡Bip bup! Tráeme hierro y lo transmuto en lo que necesites.'
+    : nave.carga < 100 ? 'Nave reparada. El panel solar sigue cargando...' : '¡Todo listo, michi! ¿Despegamos?';
+  abrirLista('robot', frases(), () => {
+    const ops = [
+      { n: 'Fabricar 2 vigas', coste: '1 hierro', ok: () => inv.hierro >= 1,
+        motivo: () => 'Necesito 1 hierro para fabricar vigas.',
+        hacer: () => { inv.hierro -= 1; inv.vigas += 2; SFX.comprar(); $('dialogo-texto').textContent = '¡Transmutación completa! 2 vigas listas.'; } },
+    ];
+    if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
+      motivo: () => 'El casco necesita 3 hierro.',
+      hacer: () => { inv.hierro -= 3; nave.reparada = 1; SFX.comprar(); $('dialogo-texto').textContent = '¡Casco reparado! Ahora falta el motor.'; } });
+    else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
+      motivo: () => 'El motor necesita 3 hierro.',
+      hacer: () => { inv.hierro -= 3; nave.reparada = 2; SFX.comprar(); $('dialogo-texto').textContent = nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'; } });
+    ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
+      motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo del asteroide.' : 'Necesito 1 hierro para la carcasa.',
+      hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); $('dialogo-texto').textContent = `¡Explosivo listo! Úsalo con ${tecla('bomba')} para romper rocas.`; } });
+    ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : nave.carga < 100 ? `carga ${Math.floor(nave.carga)}%` : '¡listo!',
+      ok: () => nave.reparada >= 2 && nave.carga >= 100,
+      motivo: () => nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : 'La batería solar aún no está llena. Sigue explorando mientras carga.',
+      hacer: () => { cerrarLista(); empezarDespegue(); } });
+    ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
+    return ops;
+  });
+  return op;
+}
+function abrirPausa() {
+  abrirLista('michi', 'Pausa', () => [
+    { n: 'Continuar', ok: () => true, hacer: () => cerrarLista() },
+    { n: 'Volver a casa', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta a casa'); } },
+    { n: 'Sonido: ' + (sonidoOn ? 'sí' : 'no'), ok: () => true, hacer: () => { sonidoOn = !sonidoOn; } },
+    { n: 'Pantalla completa', ok: () => true, hacer: () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {})); } },
+  ]);
+}
+
+function actualizarHud() {
+  const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
+  set('h-bolsa-hierro', inv.bolsa.hierro); set('h-bolsa-polvora', inv.bolsa.polvora);
+  set('h-hierro', inv.hierro); set('h-polvora', inv.polvora);
+  set('h-vigas', inv.vigas); set('h-bombas', inv.bombas);
+  $('hud-der').classList.toggle('oculto', !nave.descubierta);
+  set('h-carga-txt', Math.floor(nave.carga) + '%');
+  $('h-carga').style.width = nave.carga + '%';
+  set('h-repar', nave.reparada + '/2');
+}
+
+// ============================================================
+//  MICHI
+// ============================================================
+function chocaGato(x, y) {
+  const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
+  for (let yy = y0; yy < y0 + 6; yy++) for (let xx = x0; xx < x0 + 6; xx++) if (solidoGato(tipo(xx, yy))) return true;
+  return false;
+}
+function tocaAlgo(x, y) {
+  const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
+  // Los michis se agarran a cualquier pared que tengan a 3 píxeles o menos
+  const m = 3;
+  for (let yy = y0 - m; yy < y0 + 6 + m; yy++) for (let xx = x0 - m; xx < x0 + 6 + m; xx++) {
+    const t = tipo(xx, yy);
+    if (t === VIGA || solidoGato(t)) return true; // las vigas sirven de escalera
+  }
+  return false;
+}
+function arribaLocal(x, y) {
+  const dx = x - CX, dy = y - CY, l = Math.hypot(dx, dy) || 1;
+  return [dx / l, dy / l];
+}
+function moverEje(eje, cant) {
+  const paso = Math.sign(cant);
+  let rest = Math.abs(cant);
+  while (rest > 0) {
+    const d = Math.min(1, rest) * paso;
+    const nx = gato.x + (eje === 0 ? d : 0), ny = gato.y + (eje === 1 ? d : 0);
+    if (!chocaGato(nx, ny)) { gato.x = nx; gato.y = ny; rest -= 1; continue; }
+    // pequeño escalón: intenta rodear el obstáculo
+    let resuelto = false;
+    if (gato.agarrado) {
+      const up = arribaLocal(gato.x, gato.y);
+      const perp = eje === 0 ? [0, 1] : [1, 0];
+      const pref = eje === 0 ? (up[1] < 0 ? -1 : 1) : (up[0] < 0 ? -1 : 1);
+      for (const o of [pref, 2 * pref, -pref, -2 * pref]) {
+        const ox = nx + perp[0] * o, oy = ny + perp[1] * o;
+        if (!chocaGato(ox, oy) && !chocaGato(gato.x + perp[0] * o, gato.y + perp[1] * o)) {
+          gato.x = ox; gato.y = oy; resuelto = true; break;
+        }
+      }
+    }
+    if (!resuelto) { if (eje === 0) gato.vx = 0; else gato.vy = 0; return; }
+    rest -= 1;
+  }
+}
+
+function actualizarGato(dt) {
+  gato.agarrado = tocaAlgo(gato.x, gato.y);
+  let ix = ent.x, iy = ent.y;
+  const hayEnt = Math.hypot(ix, iy) > 0.3;
+  if (hayEnt) { const l = Math.hypot(ix, iy); gato.mira = [ix / l, iy / l]; }
+  const cavando = ent.a;
+  const vel = cavando ? RAPIDEZ * 0.7 : RAPIDEZ;
+  const up = arribaLocal(gato.x, gato.y);
+  if (gato.agarrado) {
+    gato.vx = hayEnt ? ix * vel : 0;
+    gato.vy = hayEnt ? iy * vel : 0;
+  } else {
+    gato.vx += (-up[0] * GRAV + ix * 50) * dt;
+    gato.vy += (-up[1] * GRAV + iy * 50) * dt;
+    const v = Math.hypot(gato.vx, gato.vy);
+    if (v > 110) { gato.vx *= 110 / v; gato.vy *= 110 / v; }
+  }
+  moverEje(0, gato.vx * dt);
+  moverEje(1, gato.vy * dt);
+  gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4);
+  if (hayEnt || !gato.agarrado) gato.anim += dt;
+  gato.rot = Math.round(Math.atan2(up[0], -up[1]) / (Math.PI / 2));
+
+  // cavar
+  gato.cavando = Math.max(0, gato.cavando - dt);
+  tCavar -= dt;
+  if (cavando && tCavar <= 0) {
+    tCavar = 0.09;
+    gato.cavando = 0.2;
+    const a = gato.mira;
+    morder(gato.x + a[0] * 5 + up[0] * 1.5, gato.y + a[1] * 5 + up[1] * 1.5, 5);
+  }
+  if (pulsado.b) ponerViga();
+  if (pulsado.bomba) ponerBomba();
+
+  revelar(gato.x, gato.y, 18);
+}
+
+function morder(bx, by, r) {
+  let quitadas = 0, roca = false;
+  for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
+    if (!enMundo(x, y) || Math.hypot(x + 0.5 - bx, y + 0.5 - by) > r) continue;
+    const i = idx(x, y), t = T[i];
+    if (cavable(t)) {
+      if (t === HIERRO) inv.pxHierro++;
+      if (t === POLVORA) inv.pxPolvora++;
+      quitarCelda(i);
+      vis[i] = 1;
+      quitadas++;
+      if (Math.random() < 0.08) particula(x, y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, t === HIERRO ? '#d98b5a' : '#8f553b', 0.4);
+    } else if (t === ROCA && vis[i]) roca = true;
+  }
+  if (quitadas) despertarRocas(bx, by, r);
+  if (quitadas && tSonidoCavar <= 0) { SFX.cavar(); tSonidoCavar = 0.13; }
+  if (roca && tAvisoRoca <= 0) {
+    aviso(inv.bombas > 0 ? `Roca muy dura: usa un explosivo (${tecla('bomba')})` : 'Roca muy dura: necesitas explosivos');
+    tAvisoRoca = 3;
+  }
+  while (inv.pxHierro >= 9) {
+    inv.pxHierro -= 9; inv.bolsa.hierro++; SFX.hierro();
+    aviso('+1 hierro', 1.2);
+    if (!vistos.hierro) { vistos.hierro = true; setTimeout(() => aviso('¡Hierro! Llévalo a casa o a la nave para guardarlo', 3), 1300); }
+  }
+  while (inv.pxPolvora >= 9) {
+    inv.pxPolvora -= 9; inv.bolsa.polvora++; SFX.polvora();
+    aviso('+1 pólvora', 1.2);
+    if (!vistos.polvora) { vistos.polvora = true; setTimeout(() => aviso('¡Pólvora! El Make-o-matic puede hacer explosivos', 3), 1300); }
+  }
+}
+
+function despertarRocas(cx, cy, r) {
+  for (const b of rocas) {
+    if (!b.estable) continue;
+    if (cx + r < b.ox + b.minx - 2 || cx - r > b.ox + b.maxx + 2 || cy + r < b.oy + b.miny - 2 || cy - r > b.oy + b.maxy + 2) continue;
+    b.estable = false;
+  }
+}
+function revelar(cx, cy, r) {
+  for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+    if (!enMundo(x, y)) continue;
+    const i = idx(x, y);
+    if (vis[i]) continue;
+    if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+    vis[i] = 1;
+    if (T[i] !== VACIO) pintar(i);
+  }
+}
+
+function ponerViga() {
+  if (inv.vigas <= 0) {
+    aviso(nave.descubierta ? 'No tienes vigas: fabrícalas con el Make-o-matic' : 'No tienes vigas todavía', 2.5); SFX.no(); return;
+  }
+  // dirección "arriba" en 4 direcciones
+  const rot = ((gato.rot % 4) + 4) % 4;
+  const up = [[0, -1], [1, 0], [0, 1], [-1, 0]][rot];
+  const perp = [up[1], -up[0]];
+  const x0 = Math.floor(gato.x), y0 = Math.floor(gato.y);
+  // buscar techo
+  let techo = -1;
+  for (let s = 1; s <= 44; s++) {
+    const t = tipo(x0 + up[0] * s, y0 + up[1] * s);
+    if (t === VACIO) break;
+    if (solidoRoca(t) && t !== VIGA) { techo = s; break; }
+  }
+  if (techo < 0) { aviso('Aquí no hay techo que sostener'); SFX.no(); return; }
+  let suelo = 0;
+  for (let s = 0; s <= 12; s++) {
+    const t = tipo(x0 - up[0] * s, y0 - up[1] * s);
+    if (solidoGato(t)) { suelo = s; break; }
+    suelo = s;
+  }
+  let puestas = 0;
+  for (let s = -suelo + 1; s < techo; s++) for (const p of [-1, 0, 1]) {
+    const x = x0 + up[0] * s + perp[0] * p, y = y0 + up[1] * s + perp[1] * p;
+    if (!enMundo(x, y)) continue;
+    const i = idx(x, y);
+    if (T[i] !== TUNEL) continue;
+    const k = s + suelo;
+    if (p === 0 && k % 3 !== 0) continue;
+    T[i] = VIGA; vis[i] = 1;
+    colExtra[i] = rgb(p === -1 ? '#b3a6d6' : p === 1 ? '#7d6fa0' : '#9d8fc0');
+    pintar(i); puestas++;
+  }
+  if (!puestas) { aviso('No cabe una viga aquí'); SFX.no(); return; }
+  inv.vigas--;
+  SFX.viga();
+}
+
+function ponerBomba() {
+  if (inv.bombas <= 0) { aviso('No tienes explosivos'); SFX.no(); return; }
+  inv.bombas--;
+  bombas.push({ x: gato.x, y: gato.y, t: 2.5 });
+  aviso('¡Explosivo encendido! ¡Aléjate!', 1.6);
+  tono(1200, 0.05);
+}
+function explotar(bx, by, r) {
+  SFX.boom();
+  camara.temblor = 0.5;
+  const rotas = new Set();
+  for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
+    if (!enMundo(x, y) || Math.hypot(x - bx, y - by) > r) continue;
+    const i = idx(x, y), t = T[i];
+    vis[i] = 1;
+    if (t === NAVE) continue;
+    if (t === ROCA) { rotas.add(bid[i]); continue; }
+    if (t >= TIERRA) quitarCelda(i); else pintar(i);
+  }
+  despertarRocas(bx, by, r);
+  for (const id of rotas) {
+    const b = rocas[id - 1];
+    if (!b || b.estado === 'rota') continue;
+    for (const [dx, dy] of b.celdas) {
+      const x = b.ox + dx, y = b.oy + dy;
+      if (enMundo(x, y) && bid[idx(x, y)] === id) quitarCelda(idx(x, y));
+      if (Math.random() < 0.15) particula(x, y, (x - bx) * 6, (y - by) * 6, '#a9aaaf', 0.8);
+    }
+    b.estado = 'rota';
+  }
+  for (let k = 0; k < 40; k++) {
+    const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 80;
+    particula(bx, by, Math.cos(a) * v, Math.sin(a) * v, ['#ffec27', '#ffa300', '#ff004d', '#fff'][k % 4], 0.6);
+  }
+  if (gato.vivo && Math.hypot(gato.x - bx, gato.y - by) < r + 3) morir('boom');
+}
+
+function perderMochila() {
+  const p = inv.bolsa;
+  const habia = p.hierro + p.polvora;
+  p.hierro = 0; p.polvora = 0; inv.pxHierro = 0; inv.pxPolvora = 0;
+  return habia;
+}
+function morir(causa) {
+  if (!gato.vivo) return;
+  gato.vivo = false; gato.visible = false;
+  SFX.muerte();
+  for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 5 ? '#000' : '#ffec27', 1);
+  const habia = perderMochila();
+  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
+  estado = 'muerto'; muerteT = 2.4;
+}
+function aparecerEnBase() {
+  if (nave.descubierta && nave.spawn && !chocaGato(nave.spawn[0], nave.spawn[1])) {
+    gato.x = nave.spawn[0]; gato.y = nave.spawn[1]; gato.vx = gato.vy = 0; gato.vivo = true; gato.visible = true;
+  } else aparecerEnCasa();
+}
+
+function cercaNave() {
+  return gato.x > nave.x0 - 9 && gato.x < nave.x0 + nave.w + 9 && gato.y > nave.y0 - 9 && gato.y < nave.y0 + nave.h + 9;
+}
+function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
+
+function guardarMochila(donde) {
+  const p = inv.bolsa;
+  if (!p.hierro && !p.polvora) return;
+  const partes = [];
+  if (p.hierro) partes.push(`${p.hierro} hierro`);
+  if (p.polvora) partes.push(`${p.polvora} pólvora`);
+  inv.hierro += p.hierro; inv.polvora += p.polvora; p.hierro = 0; p.polvora = 0;
+  aviso(`Guardado en ${donde}: ${partes.join(' y ')}`);
+  SFX.guardar();
+}
+
+function descubrirNave() {
+  nave.descubierta = true;
+  nave.spawn = [gato.x, gato.y];
+  decir([
+    ['michi', '¡¿Una nave espacial?! ¡Estaba enterrada aquí todo este tiempo!'],
+    ['robot', '¡Bip bup! ¡Un michi! Soy el MAKE-O-MATIC, el asistente de esta nave.'],
+    ['robot', 'La nave está estropeada y sin energía. Ya desplegué el panel solar en la superficie: se cargará poco a poco.'],
+    ['robot', 'Mientras carga, tráeme HIERRO. Lo transmuto en piezas para reparar la nave... ¡y en VIGAS!'],
+    ['robot', 'Cuidado: las rocas caen hacia el centro del asteroide. Primero tiemblan y luego ¡CRASH! Sostenlas con vigas.'],
+    ['robot', 'Si una roca te aplasta pierdes lo que llevas en la mochila. Lo que me traigas aquí queda guardado.'],
+    ['michi', 'Con esta nave podré buscar comida por todo el universo... ¡manos a la obra!'],
+  ], () => { guardarMochila('la nave'); aviso(`${tecla('menu')}: hablar con el Make-o-matic`, 3); });
+}
+
+// ============================================================
+//  ROCAS
+// ============================================================
+function actualizarRocas(dt) {
+  tRevisarRocas -= dt;
+  const revisar = tRevisarRocas <= 0;
+  if (revisar) tRevisarRocas = 0.15;
+  for (const b of rocas) {
+    if (b.estado === 'quieta' && revisar && !b.estable) {
+      if (!rocaApoyada(b)) {
+        b.estado = 'tiembla'; b.t = 1.6;
+        b.vista = b.celdas.some(([dx, dy]) => enMundo(b.ox + dx, b.oy + dy) && vis[idx(b.ox + dx, b.oy + dy)]);
+        repintarRoca(b);
+        const cerca = Math.hypot(b.ox - gato.x, b.oy - gato.y) < 90;
+        if (cerca) {
+          SFX.temblor();
+          if (!vistos.temblor) { vistos.temblor = true; aviso('¡Esa roca tiembla! ¡Va a caer!', 2.5); }
+        }
+      }
+    } else if (b.estado === 'tiembla') {
+      b.t -= dt;
+      if (rocaApoyada(b)) { b.estado = 'quieta'; repintarRoca(b); continue; }
+      if (b.t <= 0) { despegarRocaDelSuelo(b); b.estado = 'cae'; b.v = 10; b.acc = 0; }
+    } else if (b.estado === 'cae') {
+      b.v = Math.min(b.v + 160 * dt, 130);
+      b.acc += b.v * dt;
+      while (b.acc >= 1) {
+        b.acc -= 1;
+        const d = dirCaida(b);
+        let paso = null;
+        if (d) {
+          const opciones = [d];
+          const r1 = [Math.sign(d[0] - d[1]), Math.sign(d[0] + d[1])], r2 = [Math.sign(d[0] + d[1]), Math.sign(d[1] - d[0])];
+          if (Math.random() < 0.5) opciones.push(r1, r2); else opciones.push(r2, r1);
+          for (const o of opciones) {
+            const blandas = rocaPuedeAvanzar(b, o);
+            if (blandas) { for (const i of blandas) quitarCelda(i); paso = o; break; }
+          }
+        }
+        if (!paso) { aterrizar(b); break; }
+        b.ox += paso[0]; b.oy += paso[1];
+        if (gato.vivo && aplastaGato(b)) morir('roca');
+      }
+    }
+  }
+}
+function aplastaGato(b) {
+  const gx0 = gato.x - 3, gx1 = gato.x + 3, gy0 = gato.y - 3, gy1 = gato.y + 3;
+  if (b.ox + b.maxx < gx0 || b.ox + b.minx > gx1 || b.oy + b.maxy < gy0 || b.oy + b.miny > gy1) return false;
+  for (const [dx, dy] of b.celdas) {
+    const x = b.ox + dx + 0.5, y = b.oy + dy + 0.5;
+    if (x > gx0 && x < gx1 && y > gy0 && y < gy1) return true;
+  }
+  return false;
+}
+function aterrizar(b) {
+  b.estado = 'quieta';
+  estamparRoca(b);
+  // si quedó encajada sin poder caer más, no vuelve a temblar hasta que caves cerca
+  b.estable = !rocaApoyada(b);
+  const d = Math.hypot(b.ox - gato.x, b.oy - gato.y);
+  if (d < 120) { SFX.golpe(); camara.temblor = Math.max(camara.temblor, 0.35); }
+  for (let k = 0; k < 10; k++) particula(b.ox + b.cmx, b.oy + b.cmy, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, '#8a8b91', 0.6);
+  tRevisarRocas = 0.3;
+}
+
+// ============================================================
+//  PARTÍCULAS Y BOMBAS
+// ============================================================
+function particula(x, y, vx, vy, c, t) { if (particulas.length < 400) particulas.push({ x, y, vx, vy, c, t, t0: t }); }
+function actualizarParticulas(dt) {
+  for (const p of particulas) {
+    const up = arribaLocal(p.x, p.y);
+    p.vx -= up[0] * 60 * dt; p.vy -= up[1] * 60 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt;
+  }
+  particulas = particulas.filter(p => p.t > 0);
+}
+function actualizarBombas(dt) {
+  for (const b of bombas) {
+    b.t -= dt;
+    if (Math.random() < 0.5) particula(b.x + 1, b.y - 5, (Math.random() - 0.5) * 10, -15, '#ffec27', 0.25);
+    if (b.t <= 0) explotar(b.x, b.y, 13);
+  }
+  bombas = bombas.filter(b => b.t > 0);
+}
+
+// ============================================================
+//  FLUJO DEL JUEGO
+// ============================================================
+function irAPortada() {
+  estado = 'portada';
+  $('portada').classList.remove('oculto');
+  $('hud').classList.add('oculto');
+  pista('');
+}
+function empezar() {
+  if (estado !== 'portada' && estado !== 'final') return;
+  activarAudio();
+  corteT = 0;
+  $('portada').classList.add('oculto');
+  $('final').classList.add('oculto');
+  nuevaPartida();
+  camara.x = CX; camara.y = CY + 40; camara.z = 0.4;
+  estado = 'intro';
+  decir([
+    ['michi', 'Este es Michi. Vive solito en un asteroide perdido en el espacio.'],
+    ['michi', 'Hoy tiene muchísima hambre... ¡y en la superficie no hay nada que comer!'],
+    ['michi', 'Quizás haya algo bajo tierra... ¡A escarbar!'],
+  ], () => { estado = 'introEspera'; });
+}
+
+function empezarDespegue() {
+  estado = 'despegue';
+  pista('');
+  gato.visible = false;
+  for (let y = 0; y < nave.h; y++) for (let x = 0; x < nave.w; x++) {
+    const i = idx(nave.x0 + x, nave.y0 + y);
+    if (T[i] === NAVE) quitarCelda(i);
+  }
+  despegue = { x: nave.x0 + nave.w / 2, y: nave.y0 + nave.h / 2, v: 0, t: 0 };
+  $('hud').classList.add('oculto');
+  SFX.motor();
+  aviso('¡3, 2, 1... DESPEGUE!', 2.5);
+}
+function actualizarDespegue(dt) {
+  const d = despegue;
+  d.t += dt;
+  if (d.t > 1) {
+    d.v = Math.min(d.v + 90 * dt, 160);
+    d.y -= d.v * dt;
+    // la nave abre su camino a través del asteroide
+    for (let y = Math.floor(d.y - 14); y <= d.y + 4; y++) for (let x = Math.floor(d.x - 11); x <= d.x + 11; x++) {
+      if (!enMundo(x, y)) continue;
+      const i = idx(x, y);
+      if (Math.hypot(x - d.x, (y - d.y) * 0.8) > 11) continue;
+      vis[i] = 1;
+      if (T[i] === ROCA) {
+        const b = rocas[bid[i] - 1];
+        if (b && b.estado !== 'rota') { for (const [dx, dy] of b.celdas) { const xx = b.ox + dx, yy = b.oy + dy; if (enMundo(xx, yy) && bid[idx(xx, yy)] === b.id) quitarCelda(idx(xx, yy)); } b.estado = 'rota'; }
+      } else if (T[i] >= TIERRA) quitarCelda(i); else pintar(i);
+    }
+  }
+  camara.temblor = d.t < 4 ? 0.15 : 0;
+  for (let k = 0; k < 3; k++) particula(d.x + (Math.random() - 0.5) * 8, d.y + 12, (Math.random() - 0.5) * 20, 40 + Math.random() * 40, ['#ffec27', '#ffa300', '#ff004d'][k], 0.5);
+  if (d.y < -80 && !d.fin) {
+    d.fin = true;
+    setTimeout(() => {
+      estado = 'final';
+      $('final').classList.remove('oculto');
+      $('hud').classList.add('oculto');
+      pintarMapa();
+    }, 1200);
+  }
+}
+function pintarMapa() {
+  const mundos = [
+    ['Asteroide hogar', '#8f553b', '✓ explorado'],
+    ['???', '#29adff', 'por descubrir'],
+    ['???', '#ffa300', 'por descubrir'],
+  ];
+  $('mapa').innerHTML = mundos.map(([n, c, e]) => `<div class="mundo"><i style="background:${c}"></i>${n}<br><small>${e}</small></div>`).join('');
+}
+
+function seguirCamara(dt, x, y) {
+  const k = Math.min(1, dt * 7);
+  camara.x = lerp(camara.x, x, k); camara.y = lerp(camara.y, y, k);
+  camara.x = clamp(camara.x, VW / 2 - 30, W - VW / 2 + 30);
+  camara.y = clamp(camara.y, VH / 2 - 40, H - VH / 2 + 20);
+}
+let tactilVisible = null;
+function actualizar(dt) {
+  tiempo += dt;
+  leerEntrada();
+  // los controles táctiles se ocultan en diálogos y menús (ahí se toca directamente)
+  const verTactil = usaTactil && ['juego', 'muerto', 'introEspera', 'corte'].includes(estado);
+  if (verTactil !== tactilVisible) {
+    tactilVisible = verTactil;
+    $('tactil').classList.toggle('oculto', !verTactil);
+    if (!verTactil) { for (const k of ['a', 'b', 'bomba', 'menu', 'pausa']) tactil[k] = false; tactil.x = tactil.y = 0; stickId = null; stickPomo.style.transform = ''; }
+  }
+  if (pulsado.a || pulsado.menu) activarAudio();
+  if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('aviso').classList.add('oculto'); }
+  tSonidoCavar -= dt; tAvisoRoca -= dt;
+  if (nave.descubierta && nave.carga < 100 && estado !== 'despegue') {
+    const antes = Math.floor(nave.carga);
+    nave.carga = Math.min(100, nave.carga + dt * 100 / 120);
+    if (estado === 'lista' && Math.floor(nave.carga) !== antes) pintarLista();
+    if (nave.carga >= 100 && antes < 100) aviso('¡Batería solar al 100%!', 2.5);
+  }
+
+  switch (estado) {
+    case 'portada':
+      if (pulsado.a || pulsado.menu) empezar();
+      return;
+    case 'dialogo':
+      if (pulsado.ok || pulsado.b) avanzarDialogo();
+      return;
+    case 'lista':
+      if (pulsado.arriba) { lista.sel--; SFX.bip(); pintarLista(); }
+      if (pulsado.abajo) { lista.sel++; SFX.bip(); pintarLista(); }
+      if (pulsado.ok) elegirOpcion();
+      else if (pulsado.b || pulsado.pausa) cerrarLista();
+      return;
+    case 'introEspera':
+      pista(`Pulsa ${tecla('A')} para escarbar`);
+      if (pulsado.a) { estado = 'corte'; corteT = 0; pista(''); SFX.cavar(); }
+      return;
+    case 'corte': {
+      corteT += dt;
+      const k = clamp(corteT / 1.4, 0, 1), e = k * k * (3 - 2 * k);
+      camara.z = lerp(0.4, 1, e);
+      camara.x = lerp(CX, gato.x, e); camara.y = lerp(CY + 40, gato.y, e);
+      if (k >= 1) {
+        estado = 'juego';
+        $('hud').classList.remove('oculto');
+        aviso(`Mantén ${tecla('A')} + dirección para cavar`, 3.5);
+      }
+      return;
+    }
+    case 'muerto':
+      muerteT -= dt;
+      actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt);
+      if (muerteT <= 0) { aparecerEnBase(); estado = 'juego'; }
+      break;
+    case 'despegue':
+      actualizarDespegue(dt); actualizarParticulas(dt);
+      camara.z = lerp(camara.z, 0.6, Math.min(1, dt * 1.5));
+      camara.x = lerp(camara.x, despegue.x, Math.min(1, dt * 3));
+      camara.y = lerp(camara.y, Math.max(despegue.y, CY - 120), Math.min(1, dt * 3));
+      return;
+    case 'final':
+      if (pulsado.a) { $('final').classList.add('oculto'); empezar(); }
+      return;
+    case 'juego': {
+      if (pulsado.pausa) { abrirPausa(); return; }
+      actualizarGato(dt);
+      seguirCamara(dt, gato.x, gato.y);
+      actualizarRocas(dt);
+      actualizarBombas(dt);
+      actualizarParticulas(dt);
+      const enNave = nave.descubierta && cercaNave();
+      if (!nave.descubierta && cercaNave() && estado === 'juego') { descubrirNave(); break; }
+      if (enNave) {
+        if (gato.agarrado && !chocaGato(gato.x, gato.y)) nave.spawn = [gato.x, gato.y];
+        guardarMochila('la nave');
+      }
+      if (cercaCasa()) guardarMochila('casa');
+      if (pulsado.menu) {
+        if (enNave) abrirMakeomatic();
+        else if (nave.descubierta) aviso('El Make-o-matic está en la nave');
+        else aviso('Aún no tienes con quién hablar...');
+      }
+      tPista -= dt;
+      if (tPista <= 0 && estado === 'juego') { tPista = 0.25; pista(textoPista(enNave)); }
+      break;
+    }
+  }
+  actualizarHud();
+}
+function textoPista(enNave) {
+  if (enNave) return `${tecla('menu')}: hablar con el Make-o-matic`;
+  const temblando = rocas.find(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
+  if (temblando) return inv.vigas > 0 ? `¡Pon una viga debajo con ${tecla('B')} o aléjate!` : '¡Aléjate de la roca!';
+  if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar`;
+  if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Vuelve para despegar';
+  return '';
+}
+
+// ============================================================
+//  DIBUJO
+// ============================================================
+function dibujarFondo(z) {
+  ctx.fillStyle = '#262b5b';
+  ctx.fillRect(0, 0, VW, VH);
+  for (const [x, y, s, f] of estrellas) {
+    const sx = ((x - camara.x * 0.15 * z) % 400 + 400) % 400 - 40, sy = ((y - camara.y * 0.15 * z) % 260 + 260) % 260 - 40;
+    const brillo = 0.5 + 0.5 * Math.sin(tiempo * 2 + f * 20);
+    ctx.fillStyle = brillo > 0.3 ? '#fff' : '#8a8fd0';
+    ctx.fillRect(Math.round(sx), Math.round(sy), s, s);
+  }
+}
+function dibujarGato() {
+  if (!gato.visible) return;
+  let spr = 'quieto', fx = 1, fy = 1;
+  const f = Math.floor(gato.anim * 8) % 2;
+  const rot = gato.rot * Math.PI / 2;
+  // velocidad en el marco local del michi
+  const c = Math.cos(-rot), s = Math.sin(-rot);
+  const lvx = gato.vx * c - gato.vy * s, lvy = gato.vx * s + gato.vy * c;
+  const lmx = gato.mira[0] * c - gato.mira[1] * s;
+  if (estado === 'intro' || estado === 'introEspera') spr = 'quieto';
+  else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
+  else if (gato.agarrado && Math.hypot(lvx, lvy) > 5) {
+    if (Math.abs(lvy) > Math.abs(lvx)) { spr = f ? 'trepaA' : 'trepaB'; if (lvy < 0) fy = -1; }
+    else { spr = f ? 'caminaA' : 'caminaB'; if (lvx > 0) fx = -1; }
+  }
+  const im = SPR[spr], w = im.width, h = im.height;
+  ctx.save();
+  ctx.translate(Math.round(gato.x), Math.round(gato.y));
+  ctx.rotate(rot);
+  ctx.translate(0, 3 - h / 2);
+  ctx.scale(fx, fy);
+  ctx.drawImage(im, -Math.floor(w / 2), -Math.floor(h / 2));
+  ctx.restore();
+}
+function dibujar() {
+  const z = camara.z;
+  dibujarFondo(z);
+  if (estado === 'portada') {
+    if (imgTitulo.complete) ctx.drawImage(imgTitulo, 0, 0, VW, VH);
+    return;
+  }
+  if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
+  let tx = 0, ty = 0;
+  if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
+  const cxr = z === 1 ? Math.round(camara.x) : camara.x, cyr = z === 1 ? Math.round(camara.y) : camara.y;
+  ctx.setTransform(z, 0, 0, z, Math.round(VW / 2 - cxr * z + tx), Math.round(VH / 2 - cyr * z + ty));
+  ctx.drawImage(mundoCv, 0, 0);
+  // casa y panel solar
+  ctx.drawImage(SPR.caja, casa.x - 20, casa.y - 6);
+  if (nave.descubierta) {
+    const px0 = nave.x0 + nave.w / 2;
+    let ys = 0; while (ys < H && tipo(Math.floor(px0), ys) === VACIO) ys++;
+    ctx.drawImage(SPR.panel, Math.floor(px0 - 4), ys - 5);
+    if (nave.carga < 100 && Math.floor(tiempo * 2) % 2) { ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.floor(px0 - 1), ys - 9, 2, 2); }
+  }
+  // rocas que tiemblan o caen
+  for (const b of rocas) {
+    if (b.estado === 'tiembla' && b.vista) {
+      const j = Math.floor(tiempo * 30) % 2 ? 1 : -1;
+      ctx.drawImage(b.cv, b.ox + b.minx + j, b.oy + b.miny);
+    } else if (b.estado === 'cae') ctx.drawImage(b.cv, b.ox + b.minx, b.oy + b.miny);
+  }
+  for (const b of bombas) {
+    if (b.t > 0.6 || Math.floor(tiempo * 12) % 2) ctx.drawImage(SPR.bomba, Math.round(b.x - 2), Math.round(b.y - 3));
+  }
+  dibujarGato();
+  for (const p of particulas) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+  ctx.globalAlpha = 1;
+  if (despegue) {
+    const im = SPR.naveArriba;
+    ctx.drawImage(im, Math.round(despegue.x - im.width / 2), Math.round(despegue.y - im.height / 2));
+  }
+  // vista exterior del asteroide (antes de partirlo por la mitad)
+  if (estado === 'intro' || estado === 'introEspera' || estado === 'corte' || (estado === 'dialogo' && !$('hud').offsetParent && corteT === 0)) {
+    const a = estado === 'corte' ? 1 - clamp(corteT / 0.9, 0, 1) : 1;
+    ctx.globalAlpha = a;
+    ctx.drawImage(exteriorCv, 0, 0);
+    ctx.globalAlpha = 1;
+    dibujarGato();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+let ultimo = performance.now();
+function bucle(t) {
+  const dt = Math.min((t - ultimo) / 1000, 1 / 30);
+  ultimo = t;
+  actualizar(dt);
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+ctx.imageSmoothingEnabled = false;
+irAPortada();
+requestAnimationFrame(bucle);
+
+// Exponer para pruebas
+window.AM = { gato, inv, nave, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };

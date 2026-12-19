@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#262b5b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icono.png">
+<title>Astro Michis</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="pantalla">
+  <canvas id="juego" width="320" height="180"></canvas>
+
+  <div id="hud" class="oculto">
+    <div id="hud-izq">
+      <div class="fila" title="Lo que llevas en esta incursión (se pierde si mueres)">
+        <span class="etq">Mochila</span>
+        <span class="ico hierro"></span><b id="h-bolsa-hierro">0</b>
+        <span class="ico polvora"></span><b id="h-bolsa-polvora">0</b>
+      </div>
+      <div class="fila" title="Guardado a salvo">
+        <span class="etq">Guardado</span>
+        <span class="ico hierro"></span><b id="h-hierro">0</b>
+        <span class="ico polvora"></span><b id="h-polvora">0</b>
+      </div>
+      <div class="fila">
+        <span class="ico viga"></span><b id="h-vigas">0</b>
+        <span class="ico bomba"></span><b id="h-bombas">0</b>
+      </div>
+    </div>
+    <div id="hud-der" class="oculto">
+      <div class="fila"><span class="etq">Nave</span></div>
+      <div class="fila"><span class="ico sol"></span><div class="barra"><div id="h-carga"></div></div><b id="h-carga-txt">0%</b></div>
+      <div class="fila"><span class="ico llave"></span><b id="h-repar">0/2</b></div>
+    </div>
+  </div>
+
+  <div id="aviso" class="oculto"></div>
+  <div id="pista" class="oculto"></div>
+
+  <div id="dialogo" class="oculto">
+    <canvas id="retrato" width="12" height="14"></canvas>
+    <div id="dialogo-cuerpo">
+      <div id="dialogo-nombre"></div>
+      <div id="dialogo-texto"></div>
+      <div id="dialogo-lista"></div>
+      <div id="dialogo-sigue">▼</div>
+    </div>
+  </div>
+
+  <div id="portada" class="oculto">
+    <div id="empezar">Pulsa A o toca para empezar</div>
+  </div>
+
+  <div id="final" class="oculto">
+    <h1>¡Michi escapó del asteroide!</h1>
+    <p>La nave surca el espacio en busca de comida y nuevos materiales.</p>
+    <div id="mapa"></div>
+    <p class="peq">Próximamente: nuevos mundos por explorar.</p>
+    <button id="otra-vez">Volver a jugar</button>
+  </div>
+
+  <div id="tactil" class="oculto">
+    <div id="stick-zona"><div id="stick-base"><div id="stick-pomo"></div></div></div>
+    <button id="b-pausa" class="bt peq">II</button>
+    <div id="botones">
+      <button id="b-menu" class="bt med">☰</button>
+      <button id="b-bomba" class="bt med">💣</button>
+      <button id="b-b" class="bt med">B<small>viga</small></button>
+      <button id="b-a" class="bt grande">A<small>cavar</small></button>
+    </div>
+  </div>
+</div>
+<script src="sprites.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>

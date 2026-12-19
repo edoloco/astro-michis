@@ -1,0 +1,10 @@
+{
+  "name": "Astro Michis",
+  "short_name": "Astro Michis",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#262b5b",
+  "theme_color": "#262b5b",
+  "icons": [{ "src": "img/icono.png", "sizes": "512x512", "type": "image/png" }]
+}

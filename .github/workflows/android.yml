@@ -1,0 +1,60 @@
+name: APK de Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar plataforma Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Copiar el juego al proyecto Android
+        run: npx cap sync android
+
+      - name: Compilar APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../AstroMichis.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstroMichis-apk
+          path: AstroMichis.apk
+
+      - name: Publicar en "Releases" (descarga directa desde el móvil)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --cleanup-tag --yes || true
+          gh release create apk AstroMichis.apk \
+            --title "Astro Michis (última versión)" \
+            --notes "APK de prueba generado automáticamente desde el commit ${GITHUB_SHA::7}. Descárgalo en tu Android y ábrelo (acepta instalar apps de origen desconocido)." \
+            --target "$GITHUB_SHA"

@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.edoloco.astromichis",
+  "appName": "Astro Michis",
+  "webDir": "www",
+  "backgroundColor": "#262b5b",
+  "android": {
+    "backgroundColor": "#262b5b"
+  }
+}
