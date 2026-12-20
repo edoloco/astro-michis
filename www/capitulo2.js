@@ -11,7 +11,7 @@ function prepararPortada() {
   $('opciones-portada').classList.toggle('oculto', !g);
   $('empezar').classList.toggle('oculto', g);
   const d = g && leerPartida();
-  const lugar = d ? ((d.mapa && d.mapa.nombres && d.mapa.nombres[d.lugar]) || LUGARES[d.lugar].nombre0) : 'Planeta verde';
+  const lugar = d ? nombreGuardado(d) : 'Planeta verde';
   $('b-continuar').textContent = 'Continuar: ' + lugar;
 }
 function continuarGuardado() {
@@ -196,14 +196,14 @@ function actualizarVuelo(dt) {
     // controles tipo tanque: el joystick gira la nave, A empuja hacia donde apunta
     v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
     if (v.fase === 'volar') {
-      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; v.energia -= 4 * dt; fuego(); }
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
+      v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
       if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
       if (ent.usar && v.tDisparo <= 0 && v.energia > 0) {
-        v.tDisparo = 0.22; v.energia -= 2.5;
+        v.tDisparo = 0.22; v.energia -= 1.5;
         v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
         tono(900, 0.06, 'square', 0.04, 300);
       }
-      v.energia -= 0.9 * dt;
       if (v.energia <= 0 || dPlaneta < P.r + 650) {
         v.energia = 0; v.fase = 'sinEnergia'; v.t2 = 0;
         aviso('Make-o-matic: ¡Nos quedamos sin energía!', 3); SFX.no();
@@ -276,7 +276,7 @@ function actualizarCampo(v, dt) {
       for (let k = 0; k < 14; k++) chispa(a.x, a.y, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#a9aaaf', 0.6);
       v.vx -= dx / (d || 1) * 50; v.vy -= dy / (d || 1) * 50;
       camara.temblor = 0.3; SFX.golpe();
-      if (v.fase === 'volar') v.energia -= 10; else v.golpes++;
+      if (v.fase === 'volar') v.energia -= v.libre ? 4 : 10; else v.golpes++;
       if (v.libre) v.energia = Math.max(v.energia, 0);
     }
   }
@@ -382,6 +382,7 @@ let arboles = [], naveCaida = null, arbolSel = null, peces = [], comioPez = fals
 
 function generarMundo2(semilla) {
   MUNDO = 2;
+  atmosfera = [120, 190, 255];
   prepararMundo(210, 34);
   const rng = mulberry32(semilla);
   rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set(); lavaAct = new Set();
@@ -615,10 +616,11 @@ function dibujarPeces() {
 
 function dibujarAtmosfera() {
   // cielo celeste cerca del suelo que se oscurece hacia el espacio
-  const g = ctx.createRadialGradient(CX, CY, R - 10, CX, CY, R + 170);
-  g.addColorStop(0, 'rgb(150,215,255)');
-  g.addColorStop(0.3, 'rgb(110,185,250)');
-  g.addColorStop(0.6, 'rgba(70,120,220,.8)');
+  if (!atmosfera) return; // planetas sin aire: cielo negro
+  const [a, b, c] = atmosfera, g = ctx.createRadialGradient(CX, CY, R - 10, CX, CY, R + 170);
+  g.addColorStop(0, `rgb(${a + 30},${b + 25},${Math.min(255, c + 10)})`);
+  g.addColorStop(0.3, `rgb(${a},${b},${c})`);
+  g.addColorStop(0.6, `rgba(${a * 0.6 | 0},${b * 0.6 | 0},${c * 0.85 | 0},.8)`);
   g.addColorStop(1, 'rgba(40,50,110,0)');
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(CX, CY, R + 170, 0, Math.PI * 2); ctx.fill();

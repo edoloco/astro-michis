@@ -161,3 +161,4 @@ body.mundo2 .m2 { display: inline-block; }
   background: #1d2b53; border: calc(var(--u) * 1.6) solid #ffec27; padding: calc(var(--u) * 5); display: flex; flex-direction: column; gap: calc(var(--u) * 3);
   font-size: calc(var(--u) * 7); font-weight: 700; }
 #gps-input { font: inherit; font-size: calc(var(--u) * 9); padding: calc(var(--u) * 2) calc(var(--u) * 3); user-select: text; -webkit-user-select: text; touch-action: auto; }
+.ico.cristal { background: linear-gradient(135deg, #e0f7ff 20%, #29adff 20% 55%, #ff77a8 55%); }

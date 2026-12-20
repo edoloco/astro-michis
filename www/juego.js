@@ -86,7 +86,7 @@ const SFX = {
 // ============================================================
 let W = 360, H = 360, CX = 180, CY = 180, R = 155;
 let MUNDO = 1; // 1 = asteroide hogar, 2 = planeta verde
-const AGUA = 11, LAVA = 12, CARBON = 13, HOJAS = 14, PASTO = 15, PIEDRA = 16; // PIEDRA: lava enfriada por el agua
+const AGUA = 11, LAVA = 12, CARBON = 13, HOJAS = 14, PASTO = 15, PIEDRA = 16, CRISTAL = 17; // PIEDRA: lava enfriada por el agua
 const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8, NUCLEO = 9, ANDAMIO = 10;
 let R_NUCLEO = 30;
 let N = W * H;
@@ -123,9 +123,9 @@ const COL = {
 const idx = (x, y) => y * W + x;
 const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
-const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA || t === CRISTAL;
 const solidoRoca = t => t >= TIERRA && t !== AGUA;
-const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA || t === CARBON || t === HOJAS || t === PASTO;
+const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA || t === CARBON || t === HOJAS || t === PASTO || t === CRISTAL;
 
 let rocas = [];
 
@@ -315,7 +315,7 @@ function dirCaida(b) {
   if (l < 2.5) return null;
   return [Math.round(dx / l), Math.round(dy / l)];
 }
-const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO || t === CARBON || t === HOJAS; // los andamios de madera se rompen
+const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO || t === CARBON || t === HOJAS || t === CRISTAL; // los andamios de madera se rompen
 // Mira lo que hay justo delante de la roca en la dirección d.
 // Devuelve { base, viga, duro, blandas: [índices] }
 function contactos(b, ox, oy, d, enSuelo) {
@@ -379,7 +379,7 @@ function dibujarExterior(rng) {
 let estado = 'portada';
 let tiempo = 0;
 const gato = { x: 0, y: 0, vx: 0, vy: 0, vt: 0, vu: 0, mira: [0, 1], miraLocal: [0, 1], ang: 0, suelo: false, enEsc: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
-const inv = { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
+const inv = { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
 const camara = { x: CX, y: CY, z: 1, ang: 0, temblor: 0 };
 let particulas = [], bombas = [];
 let estrellas = [];
@@ -390,7 +390,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2;
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
   vistos = {};
   reiniciarMapa();
   particulas = []; bombas = []; despegue = null;
@@ -725,11 +725,13 @@ function htmlMochila() {
   let h = '<div class="seccion">Llevas encima <small>(se pierde si mueres)</small></div><div class="items">';
   h += ico('hierro', b.hierro || 0, 'hierro') + ico('polvora', b.polvora || 0, 'pólvora');
   if (m2) h += ico('carbon', b.carbon || 0, 'carbón') + ico('hojas', b.hojas || 0, 'hojas');
+  if (b.cristal || inv.cristal) h += ico('cristal', b.cristal || 0, 'cristal');
   h += ico('rama', inv.ramas, 'ramas') + ico('cuerda', inv.cuerda, 'cuerda') + '</div>';
   if (nave.descubierta) {
     h += '<div class="seccion">Guardado en el Make-o-matic</div><div class="items">';
     h += ico('hierro', inv.hierro, 'hierro') + ico('polvora', inv.polvora, 'pólvora');
     if (m2) h += ico('carbon', inv.carbon || 0, 'carbón') + ico('hojas', inv.hojas || 0, 'hojas') + ico('fibra', inv.fibra || 0, 'fibra') + ico('papel', inv.papel || 0, 'papel');
+    if (inv.cristal) h += ico('cristal', inv.cristal, 'cristal');
     h += '</div>';
   }
   return h;
@@ -943,16 +945,29 @@ function ponerAndamio() {
   if (!vistos.andamio) { vistos.andamio = true; aviso('Sube y baja por el andamio con el joystick', 2.5); }
 }
 
+// cada 9 píxeles de mineral forman 1 unidad en la mochila
+const PX_MINERAL = { [HIERRO]: 'hierro', [POLVORA]: 'polvora', [CARBON]: 'carbon', [HOJAS]: 'hojas', [CRISTAL]: 'cristal' };
+const pxDe = {};
+function sumarMineral(t) { const k = PX_MINERAL[t]; if (k) pxDe[k] = (pxDe[k] || 0) + 1; }
+function convertirMinerales() {
+  for (const k in pxDe) {
+    while (pxDe[k] >= 9) {
+      pxDe[k] -= 9; inv.bolsa[k] = (inv.bolsa[k] || 0) + 1;
+      (k === 'hierro' ? SFX.hierro : k === 'hojas' ? SFX.rama : SFX.polvora)();
+      aviso('+1 ' + MATERIALES[k], 1.2);
+      if (k === 'hierro' && !vistos.hierro) { vistos.hierro = true; setTimeout(() => aviso(nave.descubierta ? '¡Hierro! Llévalo al Make-o-matic para guardarlo' : '¡Hierro! Guárdalo bien: si mueres lo pierdes', 3), 1300); }
+      if (k === 'polvora' && !vistos.polvora) { vistos.polvora = true; setTimeout(() => aviso('¡Pólvora! El Make-o-matic puede hacer explosivos', 3), 1300); }
+      if (k === 'cristal' && !vistos.cristal) { vistos.cristal = true; setTimeout(() => aviso('¡Cristal! Algún día el Make-o-matic sabrá transmutarlo', 3), 1300); }
+    }
+  }
+}
 function morder(bx, by, r) {
   let quitadas = 0, roca = false;
   for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
     if (!enMundo(x, y) || Math.hypot(x + 0.5 - bx, y + 0.5 - by) > r) continue;
     const i = idx(x, y), t = T[i];
     if (cavable(t)) {
-      if (t === HIERRO) inv.pxHierro++;
-      if (t === POLVORA) inv.pxPolvora++;
-      if (t === CARBON) inv.pxCarbon = (inv.pxCarbon || 0) + 1;
-      if (t === HOJAS) inv.pxHojas = (inv.pxHojas || 0) + 1;
+      sumarMineral(t);
       vis[i] = 1;
       quitarCelda(i);
       quitadas++;
@@ -965,24 +980,7 @@ function morder(bx, by, r) {
     aviso(inv.bombas > 0 ? `Roca muy dura: usa un explosivo (${tecla('X')})` : 'Roca muy dura: necesitas explosivos');
     tAvisoRoca = 3;
   }
-  while (inv.pxHierro >= 9) {
-    inv.pxHierro -= 9; inv.bolsa.hierro++; SFX.hierro();
-    aviso('+1 hierro', 1.2);
-    if (!vistos.hierro) { vistos.hierro = true; setTimeout(() => aviso(nave.descubierta ? '¡Hierro! Llévalo al Make-o-matic para guardarlo' : '¡Hierro! Guárdalo bien: si mueres lo pierdes', 3), 1300); }
-  }
-  while ((inv.pxCarbon || 0) >= 9) {
-    inv.pxCarbon -= 9; inv.bolsa.carbon = (inv.bolsa.carbon || 0) + 1; SFX.polvora();
-    aviso('+1 carbón', 1.2);
-  }
-  while ((inv.pxHojas || 0) >= 9) {
-    inv.pxHojas -= 9; inv.bolsa.hojas = (inv.bolsa.hojas || 0) + 1; SFX.rama();
-    aviso('+1 hojas', 1.2);
-  }
-  while (inv.pxPolvora >= 9) {
-    inv.pxPolvora -= 9; inv.bolsa.polvora++; SFX.polvora();
-    aviso('+1 pólvora', 1.2);
-    if (!vistos.polvora) { vistos.polvora = true; setTimeout(() => aviso('¡Pólvora! El Make-o-matic puede hacer explosivos', 3), 1300); }
-  }
+  convertirMinerales();
 }
 
 function despertarRocas(cx, cy, r) {
@@ -1060,8 +1058,9 @@ function explotar(bx, by, r) {
     vis[i] = 1;
     if (t === NAVE || t === NUCLEO) { pintar(i); continue; }
     if (t === ROCA) { rotas.add(bid[i]); continue; }
-    if (t >= TIERRA) quitarCelda(i); else pintar(i);
+    if (t >= TIERRA) { sumarMineral(t); quitarCelda(i); } else pintar(i);
   }
+  convertirMinerales(); // con explosivos también se juntan minerales (asteroides de roca)
   despertarRocas(bx, by, r);
   for (const id of rotas) {
     const b = rocas[id - 1];
@@ -1085,6 +1084,7 @@ function perderMochila() {
   let habia = 0;
   for (const k in MATERIALES) { habia += p[k] || 0; p[k] = 0; }
   inv.pxHierro = inv.pxPolvora = inv.pxCarbon = inv.pxHojas = 0;
+  for (const k in pxDe) pxDe[k] = 0;
   return habia;
 }
 function morir(causa) {
@@ -1122,7 +1122,7 @@ function cambiarObjeto() {
 function cercaMesa() { return Math.hypot(gato.x - mesa.x, gato.y - (mesa.y - 4)) < 14; }
 function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
 
-const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas' };
+const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal' };
 function guardarMochila(donde) {
   const p = inv.bolsa, partes = [];
   for (const k in MATERIALES) if (p[k]) { partes.push(`${p[k]} ${MATERIALES[k]}`); inv[k] = (inv[k] || 0) + p[k]; p[k] = 0; }

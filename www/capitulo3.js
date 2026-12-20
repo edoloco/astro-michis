@@ -3,32 +3,54 @@
 //  CAPÍTULO 3: el mapa GPS, viajar entre lugares conocidos y guardar la partida
 // ============================================================
 
-// Los lugares del universo, en coordenadas del espacio (el asteroide hogar está en 0, 0)
-const LUGARES = {
-  asteroide: { x: 0, y: 0, r: 155, color: '#8f553b', nombre0: 'Asteroide hogar' },
-  verde: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, color: '#2fbf4a', nombre0: 'Planeta verde' },
-};
-const MUNDO_DE = { asteroide: 1, verde: 2 };
+// Los lugares del universo, en coordenadas del espacio (el asteroide hogar está en 0, 0).
+// Cada partida tiene su propio universo, creado a partir de una semilla (ver universo.js).
+const azar = () => (Math.random() * 1e9) | 0;
+let semillas = { asteroide: azar(), verde: azar(), universo: azar() };
+let LUGARES = generarUniverso(semillas.universo);
 
 function mapaNuevo() {
-  return { gps: false, listo: false, paso: 0, felicitado: false, volvio: false, destino: null, nombres: {}, visitados: ['asteroide'], ruta: [] };
+  return { gps: false, listo: false, paso: 0, felicitado: false, volvio: false, destino: null, nombres: {}, visitados: ['asteroide'], vistos: ['asteroide'], revelado: [], ruta: [] };
 }
 let mapa = mapaNuevo();
 let lugarActual = 'asteroide';
-let semillas = { asteroide: (Math.random() * 1e9) | 0, verde: (Math.random() * 1e9) | 0 };
-const nombreDe = id => mapa.nombres[id] || LUGARES[id].nombre0;
+let reveladoSet = new Set();
+// un lugar visto pero no visitado aún no tiene nombre
+const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) ? LUGARES[id].nombre0 : 'Lugar desconocido');
 
 function reiniciarMapa() {
-  mapa = mapaNuevo(); lugarActual = 'asteroide';
-  semillas = { asteroide: (Math.random() * 1e9) | 0, verde: (Math.random() * 1e9) | 0 };
+  mapa = mapaNuevo(); lugarActual = 'asteroide'; reveladoSet = new Set();
+  semillas = { asteroide: azar(), verde: azar(), universo: azar() };
+  LUGARES = generarUniverso(semillas.universo);
+  revelarMapa(0, 0);
+}
+// el espacio del mapa está oscuro y se revela al pasar cerca (celdas de 250 px, radio de 700 px)
+const CELDA_MAPA = 250, RADIO_VISTA = 700;
+function revelarMapa(x, y) {
+  const n = Math.ceil(RADIO_VISTA / CELDA_MAPA), ci = Math.floor(x / CELDA_MAPA), cj = Math.floor(y / CELDA_MAPA);
+  for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
+    if (Math.hypot((i + 0.5) * CELDA_MAPA - x, (j + 0.5) * CELDA_MAPA - y) > RADIO_VISTA) continue;
+    const k = i + ',' + j;
+    if (!reveladoSet.has(k)) { reveladoSet.add(k); mapa.revelado.push(k); }
+  }
+  for (const id in LUGARES) {
+    const L = LUGARES[id];
+    if (mapa.vistos.includes(id) || Math.hypot(L.x - x, L.y - y) > RADIO_VISTA + L.r) continue;
+    mapa.vistos.push(id);
+    if (vuelo && mapa.gps) aviso('¡El GPS descubrió un lugar nuevo! Míralo en el mapa', 3);
+  }
 }
 // el GPS va registrando el camino de la nave
 function registrarRuta(x, y) {
   const r = mapa.ruta, u = r[r.length - 1];
-  if (!u || Math.hypot(u[0] - x, u[1] - y) > 40) { r.push([Math.round(x), Math.round(y)]); if (r.length > 600) r.splice(0, r.length - 600); }
+  if (!u || Math.hypot(u[0] - x, u[1] - y) > 40) {
+    r.push([Math.round(x), Math.round(y)]); if (r.length > 1500) r.splice(0, r.length - 1500);
+    revelarMapa(x, y);
+  }
 }
 function llegarA(id) {
   lugarActual = id;
+  revelarMapa(LUGARES[id].x, LUGARES[id].y);
   if (!mapa.visitados.includes(id)) mapa.visitados.push(id);
   if (mapa.destino === id) mapa.destino = null;
   guardarPartida();
@@ -67,7 +89,7 @@ const gcv = $('gps-cv'), gctx = gcv.getContext('2d');
 function abrirGps() {
   gpsPrev = estado === 'dialogo' ? 'juego' : estado;
   estado = 'gps';
-  gpsSel = mapa.paso === 1 ? lugarActual : (mapa.destino || mapa.visitados.find(id => id !== lugarActual) || lugarActual);
+  gpsSel = mapa.paso === 1 ? lugarActual : (mapa.destino || mapa.vistos.find(id => id !== lugarActual) || lugarActual);
   $('gps').classList.remove('oculto');
   $('hud').classList.add('oculto'); $('cartel').classList.add('oculto'); $('pista').classList.add('oculto');
   $('gps-nombre').classList.add('oculto');
@@ -90,7 +112,7 @@ function cerrarGps() {
 function textoTutorial() {
   if (mapa.paso === 1) return `Paso 1: este es el lugar donde estamos. Toca «Poner nombre» y bautiza este planeta.`;
   if (mapa.paso === 2) return `Paso 2: toca el ${nombreDe('asteroide')} en el mapa y pulsa «Marcar destino».`;
-  if (mapa.paso === 3) return '¡Aprendiste! El mapa está listo. Cierra el mapa y ve a despegar.';
+  if (mapa.paso === 3 && !mapa.felicitado) return '¡Aprendiste! El mapa está listo. Cierra el mapa y ve a despegar.';
   return '';
 }
 function pintarGps() {
@@ -99,38 +121,41 @@ function pintarGps() {
   $('gps-destino').classList.toggle('no', gpsSel === lugarActual && !vuelo);
   dibujarMapaGps();
 }
-// el mapa: marco gris, fondo negro, los lugares visitados y el camino de la nave
+// el mapa: marco gris, fondo negro; solo se ve el espacio explorado, los lugares vistos y el camino de la nave
 function dibujarMapaGps() {
   const w = gcv.width, h = gcv.height, c = gctx;
   c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
-  const rng = mulberry32(5);
-  c.fillStyle = '#3a3f6b';
-  for (let k = 0; k < 60; k++) c.fillRect((rng() * w) | 0, (rng() * h) | 0, 1, 1);
-  const pts = mapa.visitados.map(id => LUGARES[id]);
-  const extra = vuelo ? [[vuelo.x, vuelo.y]] : [];
-  const xs = pts.map(p => p.x).concat(extra.map(p => p[0])), ys = pts.map(p => p.y).concat(extra.map(p => p[1]));
-  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const m = 600; x0 -= m; x1 += m; y0 -= m; y1 += m;
-  const s = Math.min((w - 20) / (x1 - x0), (h - 20) / (y1 - y0));
+  const celdas = mapa.revelado.map(k => k.split(',').map(Number));
+  const xs = celdas.map(([i]) => i * CELDA_MAPA).concat(celdas.map(([i]) => (i + 1) * CELDA_MAPA));
+  const ys = celdas.map(([, j]) => j * CELDA_MAPA).concat(celdas.map(([, j]) => (j + 1) * CELDA_MAPA));
+  if (vuelo) { xs.push(vuelo.x); ys.push(vuelo.y); }
+  let x0 = Math.min(...xs, 0), x1 = Math.max(...xs, 0), y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 0);
+  const m = 200; x0 -= m; x1 += m; y0 -= m; y1 += m;
+  const s = Math.min((w - 16) / (x1 - x0), (h - 16) / (y1 - y0));
   const ox = w / 2 - (x0 + x1) / 2 * s, oy = h / 2 - (y0 + y1) / 2 * s;
   const P = (x, y) => [ox + x * s, oy + y * s];
   gpsEsc = { ox, oy, s };
+  // espacio explorado: un poco menos oscuro, con estrellas
+  const lado = Math.ceil(CELDA_MAPA * s) + 1;
+  for (const [i, j] of celdas) {
+    const [a, b] = P(i * CELDA_MAPA, j * CELDA_MAPA);
+    c.fillStyle = '#0d1130'; c.fillRect(Math.floor(a), Math.floor(b), lado, lado);
+    const rr = mulberry32((i * 7919 + j * 104729) | 0);
+    c.fillStyle = '#5b6ee1';
+    for (let k = 0; k < 2; k++) c.fillRect(Math.floor(a + rr() * lado), Math.floor(b + rr() * lado), 1, 1);
+  }
   // camino recorrido
   c.fillStyle = '#29adff';
   for (const [x, y] of mapa.ruta) { const [a, b] = P(x, y); c.fillRect(Math.round(a), Math.round(b), 1, 1); }
-  if (mapa.ruta.length < 2 && pts.length > 1) { // sin camino guardado: línea entre lugares
-    c.strokeStyle = '#29adff'; c.setLineDash([2, 2]); c.beginPath();
-    pts.forEach((p, i) => { const [a, b] = P(p.x, p.y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke(); c.setLineDash([]);
-  }
   c.font = 'bold 7px sans-serif'; c.textAlign = 'center';
-  for (const id of mapa.visitados) {
-    const L = LUGARES[id], [a, b] = P(L.x, L.y), r = Math.max(5, L.r * s);
+  for (const id of mapa.vistos) {
+    const L = LUGARES[id], [a, b] = P(L.x, L.y), r = Math.max(4, L.r * s), visto = mapa.visitados.includes(id);
     c.fillStyle = L.color; c.beginPath(); c.arc(a, b, r, 0, Math.PI * 2); c.fill();
     c.strokeStyle = '#1d2b53'; c.lineWidth = 1.5; c.stroke();
     if (id === 'verde') { c.fillStyle = '#29adff'; c.beginPath(); c.arc(a - r * 0.3, b - r * 0.2, r * 0.35, 0, Math.PI * 2); c.fill(); }
     if (mapa.destino === id) { c.strokeStyle = '#ffec27'; c.lineWidth = 1.5; c.beginPath(); c.arc(a, b, r + 4, 0, Math.PI * 2); c.stroke(); }
     if (gpsSel === id && Math.floor(tiempo * 3) % 2) { c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.arc(a, b, r + 7, 0, Math.PI * 2); c.stroke(); }
-    c.fillStyle = '#fff'; c.fillText(nombreDe(id), a, b + r + 10);
+    c.fillStyle = visto ? '#fff' : '#8a8fb0'; c.fillText(visto || mapa.nombres[id] ? nombreDe(id) : '?', a, b + r + 9);
   }
   // dónde está el michi
   const yo = vuelo ? [vuelo.x, vuelo.y] : [LUGARES[lugarActual].x, LUGARES[lugarActual].y - LUGARES[lugarActual].r];
@@ -144,7 +169,7 @@ gcv.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const b = gcv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * gcv.width, y = (e.clientY - b.top) / b.height * gcv.height;
   let mejor = null, dm = 40;
-  for (const id of mapa.visitados) {
+  for (const id of mapa.vistos) {
     const L = LUGARES[id], d = Math.hypot(gpsEsc.ox + L.x * gpsEsc.s - x, gpsEsc.oy + L.y * gpsEsc.s - y);
     if (d < dm) { dm = d; mejor = id; }
   }
@@ -181,7 +206,7 @@ $('gps-input').addEventListener('keyup', e => e.stopPropagation());
 function actualizarGps() {
   if (!$('gps-nombre').classList.contains('oculto')) return; // escribiendo un nombre
   if (Math.floor(tiempo * 3) !== Math.floor((tiempo - 1 / 60) * 3)) dibujarMapaGps(); // parpadeo de la selección
-  const ids = mapa.visitados;
+  const ids = mapa.vistos;
   if (pulsado.abajo || pulsado.arriba || (Math.abs(ent.x) > 0.6 && !gpsMovido)) {
     const d = (pulsado.arriba || ent.x < 0) ? -1 : 1;
     gpsSel = ids[(ids.indexOf(gpsSel) + d + ids.length) % ids.length]; SFX.bip(); pintarGps();
@@ -229,7 +254,8 @@ function cargarLugar(id) {
   if (terrenoCargado) liberarTerreno();
   naveCaida = null;
   if (id === 'verde') generarMundo2(semillas.verde);
-  else { MUNDO = 1; generarMundo(semillas.asteroide); }
+  else if (id === 'asteroide') { MUNDO = 1; generarMundo(semillas.asteroide); }
+  else generarPlanetaAleatorio(LUGARES[id]);
   terreno = { x: LUGARES[id].x, y: LUGARES[id].y }; terrenoCargado = true; terrenoDe = id;
 }
 // la nave estacionada en (lx, ly) con el Make-o-matic y su panel al lado
@@ -260,9 +286,8 @@ function iniciarVueloLibre() {
   camara.x = cam[0]; camara.y = cam[1];
   if (MUNDO === 1 && !naveCaida) for (let i = 0; i < N; i++) if (T[i] === NAVE) quitarCelda(i);
   vuelo = {
-    libre: true, origen, x: g[0], y: g[1], vx: 0, vy: 0, ang: Math.atan2(up[1], up[0]), energia: 100, fase: 'salida', t: 0, giro: 0,
+    libre: true, origen, x: g[0], y: g[1], vx: 0, vy: 0, ang: Math.atan2(up[1], up[0]), energia: Math.min(100, nave.carga), fase: 'salida', t: 0, giro: 0,
     balas: [], ast: hacerCampo(), part: [], tDisparo: 0, golpes: 0,
-    imgs: { asteroide: hacerAsteroideLejano(LUGARES.asteroide.r), verde: hacerPlanetaLejano(LUGARES.verde.r) },
   };
   naveCaida = null;
   gato.visible = false;
@@ -299,14 +324,18 @@ function actualizarVueloLibre(dt) {
   } else if (v.fase === 'volar') {
     registrarRuta(v.x, v.y);
     v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
-    if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; v.energia -= 2.5 * dt; fuego(); }
+    if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
+    v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
+    if (v.energia <= 0) { // sin energía, el panel solar da una reserva mínima para no quedar varado
+      if (!v.avisoSin) { v.avisoSin = true; aviso('¡Sin energía! El panel solar da una reserva mínima', 3); SFX.no(); }
+      v.energia = Math.min(3, Math.max(0, v.energia) + 0.4 * dt);
+    }
     if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
-    if (ent.usar && v.tDisparo <= 0 && v.energia > 2.5) {
-      v.tDisparo = 0.22; v.energia -= 2.5;
+    if (ent.usar && v.tDisparo <= 0 && v.energia > 1.5) {
+      v.tDisparo = 0.22; v.energia -= 1.5;
       v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
       tono(900, 0.06, 'square', 0.04, 300);
     }
-    v.energia = Math.min(100, v.energia + 1.5 * dt); // el panel solar recarga en el viaje
     const sp = Math.hypot(v.vx, v.vy);
     if (sp > 130) { v.vx *= 130 / sp; v.vy *= 130 / sp; }
     v.vx *= 1 - 0.12 * dt; v.vy *= 1 - 0.12 * dt;
@@ -348,13 +377,14 @@ function actualizarVueloLibre(dt) {
 }
 
 function aterrizarEnLugar() {
-  const d = vuelo.dest;
+  const vuelo0 = vuelo, d = vuelo.dest;
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
   const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
   SFX.golpe(); camara.temblor = 0.3;
+  const energia = vuelo0.energia;
   estacionarNave(d.lx, d.ly, d.cara);
-  nave.carga = 100;
+  nave.carga = Math.max(0, energia); // al llegar, el panel solar vuelve a cargar la batería
   ponerGatoJuntoANave();
   particulas = []; bombas = []; despegue = null;
   $('hud').classList.remove('oculto');
@@ -372,6 +402,7 @@ function aterrizarEnLugar() {
   } else aviso(primera ? `¡Llegamos a un lugar nuevo: ${nombreDe(d.id)}!` : `Llegamos a ${nombreDe(d.id)}`, 3);
 }
 
+const imgsLejanas = {};
 function dibujarVueloLibre() {
   const v = vuelo, z = camara.z;
   dibujarFondo(1);
@@ -384,7 +415,10 @@ function dibujarVueloLibre() {
   ctx.rotate(-camara.ang);
   ctx.translate(-camara.x, -camara.y);
   for (const id in LUGARES) {
-    const L = LUGARES[id], im = v.imgs[id], d = Math.hypot(v.x - L.x, v.y - L.y) - L.r;
+    const L = LUGARES[id], d = Math.hypot(v.x - L.x, v.y - L.y) - L.r;
+    if (d > 700) continue; // fuera de la pantalla
+    if (!imgsLejanas[id]) imgsLejanas[id] = hacerImagenLejana(L);
+    const im = imgsLejanas[id];
     ctx.drawImage(im, L.x - im.width / 2, L.y - im.height / 2);
     // de cerca se ve el terreno de verdad
     if (terrenoCargado && terrenoDe === id) {
@@ -422,13 +456,27 @@ function guardarPartida() {
   };
   try { localStorage.setItem('am_partida', JSON.stringify(d)); localStorage.setItem('am_capitulo', '2'); } catch (e) { /* sin almacenamiento */ }
 }
+// el universo de la partida guardada (las partidas antiguas reciben uno nuevo)
+function prepararUniverso(sem) {
+  LUGARES = generarUniverso(sem.universo);
+  for (const k in imgsLejanas) delete imgsLejanas[k];
+  reveladoSet = new Set(mapa.revelado);
+  if (!mapa.revelado.length) { for (const [x, y] of mapa.ruta) revelarMapa(x, y); for (const id of mapa.visitados) revelarMapa(LUGARES[id].x, LUGARES[id].y); }
+  for (const id of mapa.visitados) if (!mapa.vistos.includes(id)) mapa.vistos.push(id);
+}
+function nombreGuardado(d) {
+  if (d.mapa && d.mapa.nombres && d.mapa.nombres[d.lugar]) return d.mapa.nombres[d.lugar];
+  const U = d.semillas && d.semillas.universo ? generarUniverso(d.semillas.universo) : universoBase();
+  return U[d.lugar] ? U[d.lugar].nombre0 : 'Planeta verde';
+}
 function leerPartida() { try { return JSON.parse(localStorage.getItem('am_partida') || 'null'); } catch (e) { return null; } }
 function borrarPartida() { try { localStorage.removeItem('am_partida'); localStorage.removeItem('am_capitulo'); } catch (e) { /* nada */ } }
 setInterval(() => { if (estado === 'juego') guardarPartida(); }, 15000);
 
 function continuarPartida(d) {
   mapa = Object.assign(mapaNuevo(), d.mapa || {});
-  semillas = d.semillas || semillas;
+  semillas = Object.assign({}, semillas, d.semillas || {});
+  prepararUniverso(semillas);
   lugarActual = d.lugar || 'verde';
   vuelo = null; despegue = null; particulas = []; bombas = [];
   if (!estrellas.length) { const rng = mulberry32(42); for (let i = 0; i < 90; i++) estrellas.push([rng() * 400, rng() * 260, rng() < 0.15 ? 2 : 1, rng()]); }
@@ -450,3 +498,6 @@ function continuarPartida(d) {
   estado = 'juego';
   aviso(`Seguimos en ${nombreDe(lugarActual)}`, 2.5);
 }
+
+// para las pruebas automáticas
+if (window.AM) Object.assign(window.AM, { LUG: () => LUGARES, abrirGps, cargarLugar, mapa: () => mapa, generarPlanetaAleatorio });

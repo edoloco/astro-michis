@@ -74,9 +74,22 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
    Así se puede volver al asteroide hogar y regresar al planeta verde.
 10. La partida se guarda (lugar, materiales guardados, nave y mapa): en la portada aparece **Continuar**.
 
+## El universo
+
+Cada partida nueva crea su propio universo a partir de una semilla aleatoria: el asteroide hogar y el planeta verde
+siempre están, y alrededor aparecen 18 lugares más. Tipos por ahora:
+
+- **Planeta de bosque**, **planeta árido**, **planeta de agua** (océano con peces), **planeta volcánico** (lava en la superficie),
+  **planeta helado** (sin aire), **planeta de hongos**.
+- **Asteroide de cristal** (vetas de cristal) y **asteroide de roca** (piedra dura: solo se mina con explosivos).
+- Los planetas pueden tener atmósfera o no ("sin aire"), y la cantidad de recursos cambia de un lugar a otro.
+
+El mapa empieza oscuro: el espacio se va revelando a medida que la nave vuela cerca, igual que el interior de los planetas.
+La energía de la nave alcanza justo para ir del asteroide al planeta verde y disparar un poco; al aterrizar se recarga con el sol.
+
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.
@@ -93,5 +106,5 @@ Si cambias los iconos (`www/img/icono.png`) o la portada (`www/img/titulo.png`),
 
 ## Ideas para los próximos mundos
 
-- Nuevos planetas con materiales distintos (y nuevas recetas del Make-o-matic).
+- Tabla de recursos por tipo de planeta y lista de transmutaciones del Make-o-matic.
 - Comida que encontrar en el espacio (¡el michi sigue con hambre!).
