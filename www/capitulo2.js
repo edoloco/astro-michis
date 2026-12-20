@@ -659,6 +659,7 @@ function textoPista2() {
   if (!comioPez && peces.some(p => !p.comido)) return '¡Atrapa el pez del lago! Métete al agua';
   if (inv.bolsa.hierro || inv.bolsa.carbon || inv.bolsa.polvora || inv.bolsa.hojas) return 'Lleva lo que encontraste al Make-o-matic';
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
+  if (nave.rotaLibre) return 'Junta 6 minerales y llévalos al Make-o-matic para reparar la nave';
   if (nave.reparada < 2 && !inv.hierro && !inv.carbon) return 'Busca hierro y carbón bajo tierra';
   return '';
 }

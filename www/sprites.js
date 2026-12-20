@@ -5,6 +5,7 @@ const PALETA = {
   r: '#be1649', R: '#ff004d', w: '#ffffff', g: '#c2c3c7', G: '#9e9e9e',
   o: '#ffa300', l: '#c2c3c7', p: '#9d8fc0', P: '#4a3f6b', n: '#8a5a2b', N: '#5e3a1a',
   Y: '#ffec27', O: '#bfae1f', m: '#a87b4f', t: '#6b6b73', v: '#00e436', V: '#008751',
+  D: '#6b3e26', L: '#ab5236', E: '#5f574f', // barco de las ratas
 };
 
 const SPRITES = {
@@ -41,6 +42,16 @@ const SPRITES = {
   arbolPelado: ['..........', '..........', '...vvvv...', '..vvVvvv..', '...vvvv...', '.....n....', '....nN....', '....nN....', '....nN....', '...nnNN...'],
   // Pez del lago (mira a la izquierda)
   pez: ['.ooo..o', 'okoooOo', '.ooo..o'],
+  // Ratas del espacio con casco (dibujo de la docente; miran a la izquierda)
+  ratonA: ['..cccccc..', '.c......c.', 'c........c', 'c.GG..GG.c', 'c.GG..GG.c', 'c..GGGG..c', 'c..vGvG..c', 'ckGGGGG..c', '.cccccccc.', '...gRRR...', '....RRRG..', '....y.y.GG'],
+  ratonB: ['..cccccc..', '.c......c.', 'c........c', 'c.GG..GG.c', 'c.GG..GG.c', 'c..GGGG..c', 'c..vGvG..c', 'ckGGGGG..c', '.cccccccc.', '...gRRR...', '....RRRG..', '.....y..GG'],
+  // Barco espacial de las ratas (dibujo de la docente; la proa mira a la derecha)
+  barcoRatas: ['...........ww.......................', '.........DD.www.....................', '.........DD..www......w.............', '.........DD...ww...D..ww............', '.........DD...www..DD..ww...........', '.........DD...www..DD...ww..........', '.........DD...www..DD...ww..........', '.........DD...www..DD...www.........', '.........DD...www..DD...www.........', '.........DD...www..DD...www.........', '.........DD...www..DD...www.........', '.........DD..www...DD...www.........', '.........DD.wwww...DD..www..........', '.........DDwwww....DD.wwww..........', '.........DDwww.....DD.www...........', '.........DDww......DD.ww........yyy.', '.........DD........DDww......yyyyLyy', '.........DD........DD.......yDDDLLLy', '.........DD........DD......yDDDDLLLL', '.........DD........DD....yyDDDDLLL..', '...yyyyyyyyyyyyyyyyyyyyyyyDDDDDLL...', '...yyyyyyyyyyyyyyyyyyyyyDDDDDDLL....', '...yyyyyyDDDDDDDDyyyDDDDDDDDDDLL....', '....DEEEEDDDDDDDDDDDDLLLLDLLDLLL....', 'RREEEEEEEEDDDDDDDDDDDDDDDDDDDLLL....', 'RREEEEEEEEEDLLLLLLLDLLLLLLLDLLL.....', 'RRGGGGGEEEEEDDDDDDDDDDDDDDDDLLL.....', 'RRGGGGGGGGGELLLLLLLLDLLLLLLDLL......', 'RRGGGGGGGGLLLLLLLDDDDDDDDDDDLL......', '........LLLLLLLLLLLLLLLDDDLLLL......', '.........LLLLLLLDDLLDDDDDLLLL.......', '............LLLLDDDDDDDLLLLLL.......', '..............LLLLLLLLLLLLL.........', '................LLLLLLLL............'],
+  // Cofre del barco (cerrado y abierto)
+  cofre: ['.DDDDDDDD.', 'DLLLLLLLLD', 'yyyyyyyyyy', 'DLLLyyLLLD', 'DLLLkkLLLD', 'DLLLLLLLLD', 'DDDDDDDDDD'],
+  cofreAbierto: ['DDDDDDDDDD', 'DLLLLLLLLD', '.yyyyyyyy.', '..........', 'DkkkkkkkkD', 'DLLLLLLLLD', 'DDDDDDDDDD'],
+  // Pistola láser
+  laser: ['GGGGR', 'Gk...'],
   // Bomba
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };

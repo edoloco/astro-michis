@@ -245,7 +245,7 @@ function liberarTerreno() {
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
-  rocas = []; andamios = []; ramas = []; arboles = []; peces = [];
+  rocas = []; andamios = []; ramas = []; arboles = []; peces = []; pepitas = [];
   terrenoCargado = false; terrenoDe = null;
 }
 // genera el terreno de un lugar al acercarse (y suelta el anterior)
@@ -323,14 +323,19 @@ function actualizarVueloLibre(dt) {
     if (d > O.r + 45) v.fase = 'volar';
   } else if (v.fase === 'volar') {
     registrarRuta(v.x, v.y);
-    v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
-    if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
-    v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
-    if (v.energia <= 0) { // sin energía, el panel solar da una reserva mínima para no quedar varado
-      if (!v.avisoSin) { v.avisoSin = true; aviso('¡Sin energía! El panel solar da una reserva mínima', 3); SFX.no(); }
+    if (v.rescate) pilotoRescate(v, dt, Lc); // tras chocar con las ratas, el Make-o-matic pilotea (ratas.js)
+    else {
+      v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
+      v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
+    }
+    if (v.energia <= 0 && !v.rescate) {
+      // sin energía lejos de todo: la nave queda varada hasta que el panel solar la cargue (ratas.js)
+      if (dCerca > 150) { vararNave(); return; }
+      if (!v.avisoSin) { v.avisoSin = true; aviso('¡Sin energía! El panel solar da una reserva mínima para aterrizar', 3); SFX.no(); }
       v.energia = Math.min(3, Math.max(0, v.energia) + 0.4 * dt);
     }
-    if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
+    if (ent.b && !v.rescate) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
     if (ent.usar && v.tDisparo <= 0 && v.energia > 1.5) {
       v.tDisparo = 0.22; v.energia -= 1.5;
       v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
@@ -367,6 +372,7 @@ function actualizarVueloLibre(dt) {
     if (Math.random() < 0.7) chispa(v.x, v.y + 4, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#c2c3c7', 0.5);
     if (k >= 1) { aterrizarEnLugar(); return; }
   }
+  actualizarBarcosVuelo(v, dt);
   actualizarCampo(v, dt);
   // cámara
   const k = Math.min(1, dt * 8);
@@ -384,6 +390,7 @@ function aterrizarEnLugar() {
   SFX.golpe(); camara.temblor = 0.3;
   const energia = vuelo0.energia;
   estacionarNave(d.lx, d.ly, d.cara);
+  if (vuelo0.rescate) { nave.reparada = 0; nave.rotaLibre = true; } // la nave llegó destrozada
   nave.carga = Math.max(0, energia); // al llegar, el panel solar vuelve a cargar la batería
   ponerGatoJuntoANave();
   particulas = []; bombas = []; despegue = null;
@@ -398,6 +405,11 @@ function aterrizarEnLugar() {
       ['michi', `¡Volvimos a casa! ¡Mi ${nombreDe('asteroide')}!`],
       ['robot', 'El GPS registró todo el camino. Ahora podemos viajar entre los lugares que conocemos.'],
       ['robot', 'Marca un destino en el mapa y sigue la flecha amarilla. ¡Hay muchos planetas por descubrir!'],
+    ]);
+  } else if (vuelo0.rescate) {
+    decir([
+      ['robot', `Aterrizamos en ${nombreDe(d.id)}. La nave quedó destrozada por el choque.`],
+      ['robot', 'Tráeme 6 minerales de cualquier tipo y los transmuto en piezas nuevas.'],
     ]);
   } else aviso(primera ? `¡Llegamos a un lugar nuevo: ${nombreDe(d.id)}!` : `Llegamos a ${nombreDe(d.id)}`, 3);
 }
@@ -435,6 +447,7 @@ function dibujarVueloLibre() {
   }
   for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
+  dibujarBarcosVuelo(v);
   dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
   if (mapa.destino && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {
     const D = LUGARES[mapa.destino];
@@ -448,11 +461,11 @@ function dibujarVueloLibre() {
 // ============================================================
 function guardarPartida() {
   if (lugarActual !== 'verde' && !mapa.listo) return; // el primer capítulo no se guarda
-  if (vuelo || estado === 'portada') return;
+  if (vuelo || estado === 'portada' || MUNDO === 3) return; // varados en el espacio no se guarda
   const d = {
     v: 1, lugar: lugarActual, semillas, mapa, comioPez,
     inv: Object.assign({}, inv, { bolsa: undefined }),
-    nave: { reparada: nave.reparada, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
+    nave: { reparada: nave.reparada, rotaLibre: !!nave.rotaLibre, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
   };
   try { localStorage.setItem('am_partida', JSON.stringify(d)); localStorage.setItem('am_capitulo', '2'); } catch (e) { /* sin almacenamiento */ }
 }
@@ -484,9 +497,10 @@ function continuarPartida(d) {
   cargarLugar(lugarActual);
   if (d.nave && d.nave.parada) estacionarNave(d.nave.x, d.nave.y, d.nave.cara);
   nave.descubierta = true;
-  if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; }
+  if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; }
   Object.assign(inv, d.inv || {});
-  inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0 };
+  inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
+  varado = null; ratas = []; pepitas = [];
   inv.pxHierro = inv.pxPolvora = inv.pxCarbon = inv.pxHojas = 0;
   comioPez = !!d.comioPez;
   corteT = 1;

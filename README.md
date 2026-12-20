@@ -87,9 +87,20 @@ siempre están, y alrededor aparecen 18 lugares más. Tipos por ahora:
 El mapa empieza oscuro: el espacio se va revelando a medida que la nave vuela cerca, igual que el interior de los planetas.
 La energía de la nave alcanza justo para ir del asteroide al planeta verde y disparar un poco; al aterrizar se recarga con el sol.
 
+## Ratas del espacio
+
+- Si la nave se queda sin energía lejos de todo, el Make-o-matic despliega el panel solar y la nave no se mueve hasta tener 50% de batería.
+  Mientras tanto la nave se comporta como un mundito: el michi puede recorrerla y lleva una **pistola láser** (X).
+- Puede llegar un **barco de ratas del espacio** que se pega a la nave. Las ratas golpean al michi y le roban minerales de la mochila.
+  El láser las empuja: si salen del suelo, flotan en el vacío; con 3 disparos explotan y sus restos quedan flotando unos minutos.
+- Si las derrotas, puedes explorar su barco y abrir el cofre: recursos, oro... o nada.
+- Durante el viaje también hay barcos de ratas: si chocas con uno, la nave queda destrozada y el Make-o-matic la lleva al lugar más cercano;
+  se repara con 6 minerales de cualquier tipo.
+- Con explosivos, los minerales no se pierden: quedan como pepitas sueltas que se recogen.
+
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.
