@@ -390,7 +390,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2;
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0 });
   vistos = {};
   nave.rotaLibre = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
@@ -538,6 +538,7 @@ const QUIEN = {
   mesa: { nombre: 'Mesa de trabajo', spr: 'quieto' },
   pausa: { nombre: 'Pausa', spr: 'quieto' },
   mochila: { nombre: 'Mochila', spr: 'quieto' },
+  comerciante: { nombre: 'Comerciante', spr: 'comerciante' },
 };
 function ponerRetrato(quien) {
   const q = QUIEN[quien], s = SPR[q.spr], rc = $('retrato');
@@ -649,7 +650,7 @@ function camaraHablando(dt) {
 
 function abrirMakeomatic() {
   const op = [];
-  const frases = () => MUNDO === 3 ? (nave.carga < CARGA_VARADO ? `Panel solar desplegado. Con ${CARGA_VARADO}% de batería seguimos el viaje.` : '¡Ya tenemos energía! ¿Seguimos el viaje?')
+  const frases = () => MUNDO === 3 ? (nave.carga < cargaMinima() ? `Panel solar desplegado. Con ${CARGA_VARADO}% de batería seguimos el viaje.` : '¡Ya tenemos energía! ¿Seguimos el viaje?')
     : nave.rotaLibre ? 'La nave quedó destrozada por el choque. Tráeme 6 minerales de cualquier tipo y la reparo.'
     : nave.reparada < 2
     ? (MUNDO === 2 ? 'La nave quedó destrozada. Necesito hierro y carbón para repararla.' : '¡Bip bup! Tráeme hierro y lo transmuto en lo que necesites.')
@@ -691,8 +692,8 @@ function abrirMakeomatic() {
       hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); decirEnPanel(`¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`); } });
     opcionesMapa(ops);
     ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : faltaMapa() ? 'falta el mapa' : nave.carga < cargaMinima() ? `carga ${Math.floor(nave.carga)}% de ${cargaMinima()}%` : '¡listo!',
-      ok: () => nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa(),
-      motivo: () => nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
+      ok: () => nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa() && !ratasABordo(),
+      motivo: () => ratasABordo() ? '¡Hay ratas a bordo! Primero hay que echarlas.' : nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
       hacer: () => { cerrarLista(); empezarDespegue(); } });
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
     return ops;
@@ -716,6 +717,7 @@ function abrirMesa() {
 }
 function abrirMochila() {
   abrirLista('mochila', `Toca un objeto para usarlo con ${tecla('X')}.`, () => [
+    ...opcionesComida(), // comer y usar catnip (vida.js)
     ...Object.entries(OBJETOS).map(([k, o]) => ({
       n: (inv.sel === k ? '► ' : '') + o.nombre + ' × ' + o.cant(), coste: inv.sel === k ? `en la mano: se usa con ${tecla('X')}` : 'tocar para elegir', ok: () => o.cant() > 0,
       motivo: () => `No tienes ${o.nombre.toLowerCase()}s.`,
@@ -733,7 +735,7 @@ function htmlMochila() {
   if (m2) h += ico('carbon', b.carbon || 0, 'carbón') + ico('hojas', b.hojas || 0, 'hojas');
   if (b.cristal || inv.cristal) h += ico('cristal', b.cristal || 0, 'cristal');
   if (b.oro || inv.oro) h += ico('oro', b.oro || 0, 'oro');
-  h += ico('rama', inv.ramas, 'ramas') + ico('cuerda', inv.cuerda, 'cuerda') + '</div>';
+  h += ico('rama', inv.ramas, 'ramas') + ico('cuerda', inv.cuerda, 'cuerda') + htmlComida(ico) + '</div>';
   if (nave.descubierta) {
     h += '<div class="seccion">Guardado en el Make-o-matic</div><div class="items">';
     h += ico('hierro', inv.hierro, 'hierro') + ico('polvora', inv.polvora, 'pólvora');
@@ -756,6 +758,7 @@ function abrirPausa() {
 function actualizarHud() {
   const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
   document.body.classList.toggle('mundo2', MUNDO === 2);
+  document.body.classList.toggle('varado', MUNDO === 3);
   // la mochila muestra cuántos minerales llevas sin guardar (se pierden si mueres)
   let bolsa = 0;
   for (const k in MATERIALES) bolsa += inv.bolsa[k] || 0;
@@ -792,7 +795,7 @@ function tocaAndamio(x, y) {
   return false;
 }
 function arribaLocal(x, y) {
-  if (MUNDO === 3) return [0, -1]; // en la nave varada la gravedad es plana (ratas.js)
+  if (MUNDO === 3) return arribaVarado(x, y); // la nave varada atrae hacia su casco (ratas.js)
   const dx = x - CX, dy = y - CY, l = Math.hypot(dx, dy) || 1;
   return [dx / l, dy / l];
 }
@@ -825,11 +828,12 @@ function enSuelo(up, bajar) {
 function actualizarGato(dt) {
   desatascarGato();
   if (!gato.vivo) return;
-  const ix = ent.x, iy = ent.y;
+  let ix = ent.x, iy = ent.y;
   const hayEnt = Math.hypot(ix, iy) > 0.3;
   const cavando = ent.a && !gato.noCavar;
-  const vel = cavando ? RAPIDEZ * 0.7 : RAPIDEZ;
+  const vel = (cavando ? RAPIDEZ * 0.7 : RAPIDEZ) * (vidaLenta() ? 0.55 : 1); // sin vitalidad el michi va lento (vida.js)
   const up = arribaLocal(gato.x, gato.y), der = [-up[1], up[0]];
+  if (MUNDO === 3) [ix, iy] = joystickPantalla(ix, iy, up, der); // en la nave varada la cámara no gira (ratas.js)
   // La cámara gira con el michi: "abajo" en la pantalla es siempre el centro del asteroide.
   // Por eso el joystick se lee en el marco local: derecha es derecha y arriba es arriba.
   if (hayEnt) {
@@ -853,7 +857,7 @@ function actualizarGato(dt) {
       // en el agua se nada: se cae lento y se puede subir
       vu = Math.abs(sube) > 0.4 ? Math.sign(sube) * 26 : Math.max(vu - GRAV * 0.25 * dt, -18);
       vt *= 0.6;
-    } else vu -= GRAV * dt;
+    } else vu -= GRAV * factorGravedad() * dt; // el catnip da gravedad lunar (vida.js)
     if (gato.suelo && vu < 0) vu = 0;
     vu = Math.max(vu, -120);
   }
@@ -871,7 +875,7 @@ function actualizarGato(dt) {
   gato.cavando = Math.max(0, gato.cavando - dt);
   tCavar -= dt;
   if (cavando && tCavar <= 0) {
-    tCavar = 0.3; // pausa entre cavadas
+    tCavar = vidaLenta() ? 0.6 : 0.3; // pausa entre cavadas
     gato.cavando = 0.2;
     const a = hayEnt ? gato.mira : [-up[0], -up[1]];
     morder(gato.x + a[0] * 5 + up[0] * 1.5, gato.y + a[1] * 5 + up[1] * 1.5, 5);
@@ -1119,6 +1123,8 @@ function interactivo() {
   if (MUNDO === 1 && cercaMesa()) return 'mesa';
   if (MUNDO === 2 && arbolCerca()) return 'arbol';
   if (MUNDO === 3 && cercaCofre()) return 'cofre';
+  if (MUNDO === 3 && cercaComerciante()) return 'comerciante';
+  if (MUNDO === 1 && inv.vitOn && cercaCasa()) return 'sillon';
   return null;
 }
 function cartel(txt) {
@@ -1349,6 +1355,7 @@ function girarCamara(dt, objetivo, rapidez = 6) {
   camara.ang += d * Math.min(1, dt * rapidez);
 }
 function seguirCamara(dt, x, y) {
+  if (MUNDO === 3) { camaraVarado(dt); return; } // en la nave varada la cámara queda quieta (ratas.js)
   // la cámara siempre sigue al michi y gira para que el centro quede abajo
   const k = Math.min(1, dt * 12);
   camara.x = lerp(camara.x, x, k); camara.y = lerp(camara.y, y, k);
@@ -1370,6 +1377,7 @@ function actualizar(dt) {
   if (pulsado.a || pulsado.menu) activarAudio();
   if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('aviso').classList.add('oculto'); }
   tSonidoCavar -= dt; tAvisoRoca -= dt;
+  actualizarVida(dt);
   if (nave.descubierta && nave.carga < 100 && estado !== 'despegue') {
     const antes = Math.floor(nave.carga);
     nave.carga = Math.min(100, nave.carga + dt * 100 / 120);
@@ -1423,6 +1431,9 @@ function actualizar(dt) {
     case 'gps':
       actualizarGps(dt);
       return;
+    case 'durmiendo':
+      actualizarSueno(dt);
+      break;
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
       camara.z = lerp(camara.z, 1, Math.min(1, dt * 1.5));
@@ -1436,11 +1447,13 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón' };
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
       if (cerca && (pulsado.a || pulsado.menu)) {
         if (cerca === 'arbol') recogerArbol();
         else if (cerca === 'cofre') abrirCofre();
+        else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
+        else if (cerca === 'sillon') { cartel(''); dormir(); break; }
         else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
       }
       if (pulsado.menu) { abrirMochila(); break; }
@@ -1501,7 +1514,7 @@ function dibujarGato() {
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
   else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
-  const im = SPR[spr], w = im.width, h = im.height;
+  const im = SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;
   ctx.save();
   ctx.translate(Math.round(gato.x), Math.round(gato.y));
   ctx.rotate(rot);
@@ -1564,6 +1577,7 @@ function dibujar() {
     dibujarGato();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (estado === 'durmiendo') dibujarSueno();
 }
 
 // el planeta o asteroide cargado, en sus coordenadas locales

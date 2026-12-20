@@ -280,6 +280,7 @@ function ponerGatoJuntoANave() {
 }
 
 function iniciarVueloLibre() {
+  mapa.ruta = []; // el mapa muestra solo el último recorrido
   const origen = lugarActual, O = LUGARES[origen];
   const lx = naveCaida ? naveCaida.x : nave.x0 + nave.w / 2, ly = naveCaida ? naveCaida.y : nave.y0 + nave.h / 2;
   const up = arribaLocal(lx, ly), g = aEspacio(lx + up[0] * 8, ly + up[1] * 8), cam = aEspacio(camara.x, camara.y);
@@ -373,6 +374,7 @@ function actualizarVueloLibre(dt) {
     if (k >= 1) { aterrizarEnLugar(); return; }
   }
   actualizarBarcosVuelo(v, dt);
+  if (!vuelo) return; // nos abordaron las ratas (ratas.js)
   actualizarCampo(v, dt);
   // cámara
   const k = Math.min(1, dt * 8);

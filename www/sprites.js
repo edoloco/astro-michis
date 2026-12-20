@@ -6,6 +6,7 @@ const PALETA = {
   o: '#ffa300', l: '#c2c3c7', p: '#9d8fc0', P: '#4a3f6b', n: '#8a5a2b', N: '#5e3a1a',
   Y: '#ffec27', O: '#bfae1f', m: '#a87b4f', t: '#6b6b73', v: '#00e436', V: '#008751',
   D: '#6b3e26', L: '#ab5236', E: '#5f574f', // barco de las ratas
+  Z: '#3b3b3b', C: '#5581f5', Q: '#ff3e78', q: '#ff9ebb', // comerciante y láser
 };
 
 const SPRITES = {
@@ -50,8 +51,12 @@ const SPRITES = {
   // Cofre del barco (cerrado y abierto)
   cofre: ['.DDDDDDDD.', 'DLLLLLLLLD', 'yyyyyyyyyy', 'DLLLyyLLLD', 'DLLLkkLLLD', 'DLLLLLLLLD', 'DDDDDDDDDD'],
   cofreAbierto: ['DDDDDDDDDD', 'DLLLLLLLLD', '.yyyyyyyy.', '..........', 'DkkkkkkkkD', 'DLLLLLLLLD', 'DDDDDDDDDD'],
-  // Pistola láser
-  laser: ['GGGGR', 'Gk...'],
+  // Pistola láser y su rayo (dibujo de la docente)
+  pistola: ['.GGb', 'GGGb', 'G...'],
+  rayo: ['RQqQR'],
+  // Comerciante del espacio y su nave-quiosco (dibujo de la docente)
+  comerciante: ['...DD...', '..DZDD..', '.DoZZoD.', 'DZooooZD', 'DZkokoZD', 'DZooooZD', '.DDDDDD.', '.oDoDD..', '..DDDD..', '.DDDDDD.', 'DDDDDDDD'],
+  naveComerciante: ['..........wwwwwww...........', '........wwwwwwwwwww.........', '.......wwwwwwwwwwwww........', '......wwZwZwZwZwZwZww.......', '.....wwwwwwwwwwwwwwwww......', '....wwwwwwwwwwwwwwwwwww.....', '....CCCCCCCCCCCCCCCCCCC.....', '...wwwwwwwwwwwwwwwwwwwww....', '...wGwGwGwGwwGwGGGGGwGwG....', '...wGGGwGwGGGGwGwGwGwGwG....', '...wGwGwGwgGgGwGwGwGwGww....', '...wGwGwGwGGGGwGwwwGwGwG....', '...wwwwwwwwwwwwwwwwwwwww....', '...CCCGCCCCCCCCCCCCCCCCC....', '....wwwwwwwGGGGGwwwwwww.....', '....wwwwwwwGwwwGwwwwwww.....', '..G..wwwwwwGwwwGwwwwww...G..', '..GGGGwwwwwGwwwGwwwwwGGGGG..', '..G....wwwwGwwwGwwww.....G..', '..G.....wwwGwwwGwww......G..', '.GGG......wGwwwGw.......GGG.', 'GGGGG..................GGGGG'],
   // Bomba
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };

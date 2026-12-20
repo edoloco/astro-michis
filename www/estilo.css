@@ -163,3 +163,11 @@ body.mundo2 .m2 { display: inline-block; }
 #gps-input { font: inherit; font-size: calc(var(--u) * 9); padding: calc(var(--u) * 2) calc(var(--u) * 3); user-select: text; -webkit-user-select: text; touch-action: auto; }
 .ico.cristal { background: linear-gradient(135deg, #e0f7ff 20%, #29adff 20% 55%, #ff77a8 55%); }
 .ico.oro { background: radial-gradient(circle at 35% 35%, #fff6a0 15%, #ffec27 35%, #ffa300 75%); border-radius: 30%; }
+#h-vit { margin-top: calc(var(--u) * 2); }
+#h-vit-b { height: 100%; width: 0; background: #ff004d; }
+#h-vit-b.bajo { background: #ffec27; }
+.ico.corazon { background: radial-gradient(circle at 30% 35%, #ff77a8 20%, #ff004d 60%); border-radius: 40% 40% 50% 50%; }
+.ico.pez { background: linear-gradient(90deg, #ffa300 70%, #29adff 70%); border-radius: 50% 20% 20% 50%; }
+.ico.queso { background: radial-gradient(circle at 30% 40%, #e0a800 12%, #ffec27 14%); clip-path: polygon(0 100%, 100% 100%, 100% 20%); }
+.ico.catnip { background: radial-gradient(circle at 40% 40%, #7aff7a 25%, #008751 70%); border-radius: 50% 0 50% 0; }
+body.varado #cartel { top: auto; bottom: calc(var(--u) * 16); }

@@ -93,46 +93,83 @@ function generarNaveVarada() {
   const f = SPRITES.naveLado, w = Math.max(...f.map(r => r.length)), h = f.length;
   const x0 = Math.round(CX - w), y0 = Math.round(CY - h);
   estamparDibujo(f, x0, y0, 2, () => true);
-  // una escalerita para subir del ala a la cabina
-  const esc = ['#ffec27', '#bfae1f'].map(rgb);
-  for (let y = y0; y < y0 + 26; y++) for (let x = x0 + 10; x < x0 + 14; x++) {
-    const k = idx(x, y);
-    if (T[k] !== VACIO) continue;
-    T[k] = ANDAMIO; colExtra[k] = esc[(x === x0 + 10 || x === x0 + 13) ? 1 : y % 3 === 0 ? 0 : 1]; vis[k] = 1;
-    if (x > x0 + 10 && x < x0 + 13 && y % 3) { T[k] = VACIO; vis[k] = 0; }
-  }
+  void x0; void y0;
+  calcularCampo();
   const pr = techo(CX - 10), pp = techo(CX - 18);
   robot.x = pr[0]; robot.y = pr[1]; robot.panel = pp;
   const pc = techo(CX + 2); casa.x = pc[0]; casa.y = pc[1];
   for (let i = 0; i < N; i++) pintar(i);
 }
-function vararNave() {
-  const v = vuelo;
+// el Make-o-matic avisa de muchas formas distintas que se acabó la energía
+const DIALOGOS_SIN_ENERGIA = [
+  [['robot', '¡Bip! Parece que se nos acabó la energía. Voy a instalar los paneles solares.'], ['robot', 'Llévate la pistola láser de la nave, por si aparecen peligros afuera. El espacio es un lugar peligroso.']],
+  [['robot', 'Bzzzt... Batería en cero. La nave se quedó flotando.'], ['robot', 'Despliego los paneles solares. Tú toma la pistola láser del compartimento: nunca se sabe quién anda por aquí.']],
+  [['michi', '¿Miau? ¿Por qué se apagó todo?'], ['robot', 'Nos quedamos sin energía, michi. Instalaré los paneles solares.'], ['robot', 'Mientras tanto, lleva la pistola láser. El espacio está lleno de sorpresas... y no todas son amables.']],
+  [['robot', 'Alerta: energía agotada. Repito: ENERGÍA AGOTADA.'], ['robot', 'Plan B: paneles solares. Plan C: tú con la pistola láser vigilando afuera. ¡El espacio es peligroso!']],
+  [['robot', 'Uy. Ese sonido no me gustó nada. Creo que gastamos toda la batería.'], ['robot', 'Saco los paneles solares y esperamos. Toma la pistola láser de la nave, por si acaso.']],
+  [['robot', 'Bip bup... la aguja de energía marca cero. ¡Cero!'], ['robot', 'Voy a armar los paneles solares. Agarra la pistola láser: las ratas del espacio huelen las naves apagadas.']],
+  [['michi', '¡Miau! ¡Nos quedamos quietos!'], ['robot', 'Sí, se acabó la energía. Paneles solares, ¡despliéguense!'], ['robot', 'Toma la pistola láser, michi. Afuera puede pasar cualquier cosa.']],
+  [['robot', 'Informe técnico: motor dormido, batería vacía, robot preocupado.'], ['robot', 'Solución: instalo los paneles solares. Recomendación: lleva la pistola láser. El espacio no perdona.']],
+  [['robot', 'Creo que nos excedimos con el acelerador. No queda ni una chispa de energía.'], ['robot', 'Pondré los paneles al sol. Tú lleva la pistola láser de la nave, que estamos en medio de la nada.']],
+  [['robot', 'Glup. La energía se terminó justo aquí, lejos de todo.'], ['robot', 'Instalo los paneles solares ahora mismo. Y tú, ¡no salgas sin la pistola láser! El espacio es un lugar peligroso.']],
+  [['robot', 'Bip... bip... biiiip. Así suena una nave sin energía.'], ['robot', 'A cargar con los paneles solares. La pistola láser está en la nave: llévala, por si vienen visitas.']],
+  [['michi', 'Make-o-matic, ¿qué fue ese ruido?'], ['robot', 'Era el motor apagándose. Se nos acabó la energía.'], ['robot', 'Despliego los paneles solares. Lleva la pistola láser: aquí afuera hay piratas, cometas y quién sabe qué más.']],
+];
+let ultimoDialogo = -1;
+const DIALOGOS_EMBOSCADA = [
+  [['robot', '¡Nos engancharon con un arpón! ¡Son las ratas del espacio!'], ['robot', '¡Toma la pistola láser de la nave! ¡Nos van a abordar!']],
+  [['michi', '¡Miau! ¡Algo nos atrapó!'], ['robot', '¡Arpones de ratas! Agarra la pistola láser y defiende la nave.']],
+  [['robot', 'Alerta: nave enganchada. Ratas del espacio a la vista.'], ['robot', 'La pistola láser está en la nave. ¡Que no se lleven nuestras cosas!']],
+];
+// la nave queda quieta en el espacio y se vuelve un mundito: sin energía, o enganchada por las ratas
+function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
+  const v = vuelo, emboscada = tipoVarado === 'emboscada';
   vuelo = null;
   if (terrenoCargado) liberarTerreno();
   generarNaveVarada();
   terreno = { x: v.x, y: v.y }; terrenoCargado = true; terrenoDe = 'varado';
-  varado = { tRatas: 7 + Math.random() * 12, vienen: Math.random() < 0.85, barco: null, ganado: false, cofre: null, origen: v.origen };
-  nave.carga = 0; nave.descubierta = true; nave.reparada = 2;
+  const r = Math.random(), encuentro = emboscada ? 'ratas' : r < 0.4 ? 'ratas' : r < 0.7 ? 'comerciante' : 'nada';
+  varado = { tRatas: emboscada ? 0 : 7 + Math.random() * 12, encuentro, barco: null, ganado: false, cofre: null, origen: v.origen, comerciante: null,
+    minimo: emboscada && v.energia > 15 ? 0 : CARGA_VARADO, emboscada };
+  nave.carga = emboscada ? Math.max(0, v.energia) : 0; nave.descubierta = true; nave.reparada = 2;
   aparecerEnCasa();
-  camara.x = gato.x; camara.y = gato.y;
+  camara.x = CX; camara.y = CY; camara.ang = 0;
   gato.miraLocal = [1, 0];
-  const up = arribaLocal(gato.x, gato.y); gato.mira = [-up[1], up[0]];
+  const up = arribaLocal(gato.x, gato.y); gato.mira = [-up[1], up[0]]; gato.apunta = gato.mira.slice();
   particulas = []; bombas = []; despegue = null;
   $('hud-vuelo').classList.add('oculto'); $('hud').classList.remove('oculto');
   etiquetasBotones('juego');
   estado = 'juego';
-  SFX.no();
-  if (!vistos.varado) {
-    vistos.varado = true;
-    decir([
-      ['robot', '¡Bip! Nos quedamos sin energía en medio del espacio. Desplegué el panel solar.'],
-      ['robot', `La nave no se moverá hasta tener ${CARGA_VARADO}% de batería. Mientras tanto puedes caminar por la nave.`],
-      ['robot', 'Toma esta pistola láser. Dicen que por aquí navegan las ratas del espacio...'],
-      ['michi', '¿Ratas? ¡Miau! Que vengan.'],
-      ['robot', `Dispara con ${tecla('X')}. El láser las empuja; aguantan 3 disparos. ¡Y cuida la mochila, que roban!`],
-    ]);
-  } else aviso(`¡Sin energía! Esperemos el ${CARGA_VARADO}% de carga del panel solar`, 3);
+  if (emboscada) {
+    SFX.golpe(); camara.temblor = 0.6;
+    if (barcoVuelo) { const [bx, by] = aLocal(barcoVuelo.x, barcoVuelo.y); varado.desde = [bx - 36, by - 34]; }
+    decir(DIALOGOS_EMBOSCADA[Math.floor(Math.random() * DIALOGOS_EMBOSCADA.length)]);
+    return;
+  }
+  sonidoApagado();
+  let k = Math.floor(Math.random() * DIALOGOS_SIN_ENERGIA.length);
+  if (k === ultimoDialogo) k = (k + 1) % DIALOGOS_SIN_ENERGIA.length;
+  ultimoDialogo = k;
+  setTimeout(() => {
+    if (estado !== 'juego' || MUNDO !== 3) return;
+    decir(DIALOGOS_SIN_ENERGIA[k], () => aviso(`Dispara con ${tecla('X')} · la nave se mueve con ${CARGA_VARADO}% de batería`, 4));
+  }, 1400);
+}
+// el sonido de turbina apagándose
+function sonidoApagado() {
+  if (!actx || !sonidoOn) return;
+  const t = actx.currentTime;
+  const voz = (tipo, f0, f1, vol, dur) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(vol * 0.7, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+  };
+  voz('sawtooth', 620, 28, 0.07, 2.8);
+  voz('square', 930, 40, 0.025, 2.6);
+  voz('sine', 180, 22, 0.12, 3);
+  setTimeout(() => { ruidoS(0.25, 0.15, 300); tono(70, 0.25, 'sine', 0.15, 40); }, 2700);
+  setTimeout(() => tono(55, 0.2, 'sine', 0.1, 30), 3100);
 }
 // el primer punto sólido bajando en la columna x (gravedad plana)
 function techo(x) {
@@ -140,11 +177,69 @@ function techo(x) {
   for (let y = 1; y < H; y++) if (solidoGato(tipo(x, y))) return [x, y];
   return [x, CY];
 }
-function hayPisoDebajo(x, y, alcance = 90) {
-  for (let k = 3; k < alcance; k++) if (solidoGato(tipo(Math.floor(x), Math.floor(y + k)))) return true;
-  return false;
+// gravedad de la nave varada: cada lugar es atraído hacia el casco más cercano
+let campoX = new Float32Array(0), campoY = new Float32Array(0);
+function calcularCampo() {
+  let A = new Float32Array(N), B2 = new Float32Array(N);
+  for (let i = 0; i < N; i++) A[i] = solidoGato(T[i]) ? 1 : 0;
+  const rr = 5, n = rr * 2 + 1;
+  const pasada = (src, dst, horiz) => {
+    for (let a = 0; a < (horiz ? H : W); a++) {
+      let s = 0;
+      const at = b => horiz ? src[a * W + b] : src[b * W + a];
+      const L = horiz ? W : H;
+      for (let b = -rr; b <= rr; b++) if (b >= 0 && b < L) s += at(b);
+      for (let b = 0; b < L; b++) {
+        if (horiz) dst[a * W + b] = s / n; else dst[b * W + a] = s / n;
+        const sale = b - rr, entra = b + rr + 1;
+        if (sale >= 0) s -= at(sale);
+        if (entra < L) s += at(entra);
+      }
+    }
+  };
+  for (let k = 0; k < 2; k++) { pasada(A, B2, true); pasada(B2, A, false); }
+  campoX = new Float32Array(N); campoY = new Float32Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, gx = A[i + 1] - A[i - 1], gy = A[i + W] - A[i - W], m = Math.hypot(gx, gy);
+    if (m > 0.0015) { campoX[i] = -gx / m; campoY[i] = -gy / m; }
+  }
 }
-function cargaMinima() { return MUNDO === 3 ? CARGA_VARADO : 100; }
+// dirección "arriba" del campo (suavizada), o null lejos de todo casco
+function arribaCampo(x, y) {
+  const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5), fx = x - 0.5 - x0, fy = y - 0.5 - y0;
+  let ux = 0, uy = 0;
+  for (const [dx, dy, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+    const xx = x0 + dx, yy = y0 + dy;
+    if (!enMundo(xx, yy)) continue;
+    const i = idx(xx, yy); ux += campoX[i] * w; uy += campoY[i] * w;
+  }
+  const m = Math.hypot(ux, uy);
+  return m > 0.2 ? [ux / m, uy / m] : null;
+}
+function arribaVarado(x, y) {
+  const u = arribaCampo(x, y);
+  if (u) return u;
+  const dx = x - CX, dy = y - CY, l = Math.hypot(dx, dy) || 1; // lejos: hacia el centro de la nave
+  return [dx / l, dy / l];
+}
+// con la cámara quieta, el joystick se lee en la pantalla; al dar la vuelta a una esquina se sigue caminando
+function joystickPantalla(ix, iy, up, der) {
+  if (Math.hypot(ix, iy) < 0.3) { gato.joyMemo = null; return [ix, iy]; }
+  let lx = ix * der[0] + iy * der[1], ly = -(ix * up[0] + iy * up[1]);
+  const mismo = gato.joyMemo && Math.hypot(ix - gato.joyMemo[0], iy - gato.joyMemo[1]) < 0.4;
+  if (mismo) { lx = gato.pasoMem; ly = 0; } // mientras no cambie el joystick, sigue en la misma dirección
+  else if (Math.abs(lx) >= 0.45) { gato.pasoMem = Math.sign(lx); gato.joyMemo = [ix, iy]; }
+  return [lx, ly];
+}
+function camaraVarado(dt) {
+  const B = varado && varado.barco, k = Math.min(1, dt * 3);
+  const tx = B && B.fase === 'atracado' ? CX + 34 : varado && varado.comerciante ? CX - 20 : CX;
+  camara.x = lerp(camara.x, tx, k); camara.y = lerp(camara.y, CY - 4, k);
+  camara.z = lerp(camara.z, 1.65, Math.min(1, dt * 3));
+  girarCamara(dt, 0, 4);
+}
+function cargaMinima() { return MUNDO === 3 ? (varado ? varado.minimo : CARGA_VARADO) : 100; }
+function ratasABordo() { return MUNDO === 3 && ratas.some(r => !r.fuera && !r.derrotada); }
 // despegar desde la nave varada: se sigue volando desde donde quedó
 function despegarVarado() {
   const cam = aEspacio(camara.x, camara.y);
@@ -173,13 +268,16 @@ function actualizarVarado(dt) {
   const V = varado;
   if (!V) return;
   tLaser -= dt;
-  if (V.vienen && !V.barco && nave.carga < CARGA_VARADO - 8 && (V.tRatas -= dt) <= 0) {
+  if (V.encuentro === 'comerciante' && !V.comerciante && (V.tRatas -= dt) <= 0) llegarComerciante(); // (vida.js)
+  if (V.encuentro === 'ratas' && !V.barco && (V.emboscada || nave.carga < CARGA_VARADO - 8) && (V.tRatas -= dt) <= 0) {
     const f = SPRITES.barcoRatas, w = f[0].length * BARCO_ESC;
     const x0 = Math.round(CX + 30), y0 = Math.round(CY + 8 - 26.5 * BARCO_ESC);
-    V.barco = { fase: 'llega', t: 0, x0, y0, x: CX + 260, y: CY - 220, xi: CX + 260, yi: CY - 220, w, h: f.length * BARCO_ESC, celdas: [] };
-    aviso('¡Se acerca un barco de ratas del espacio!', 3);
-    SFX.temblor();
+    const [xi, yi] = V.desde || [CX + 260, CY - 220];
+    V.barco = { fase: 'llega', t: V.emboscada ? 2.4 : 0, x0, y0, x: xi, y: yi, xi, yi, w, h: f.length * BARCO_ESC, celdas: [] };
+    if (!V.emboscada) { aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor(); }
+    V.emboscada = false;
   }
+  actualizarComerciante(dt);
   const B = V.barco;
   if (B && B.fase === 'llega') {
     B.t += dt;
@@ -198,11 +296,12 @@ function actualizarVarado(dt) {
     B.x += 40 * dt * B.t; B.y -= 25 * dt * B.t;
     if (B.t > 6) { V.barco = null; V.tRatas = 25 + Math.random() * 25; } // pueden volver más tarde
   }
-  if (gato.vivo && (gato.y > CY + 70 || gato.y < 8 || gato.x < 8 || gato.x > W - 8)) {
-    aparecerEnCasa();
-    aviso('¡Te caías al vacío! El Make-o-matic te atrapó con su brazo extensible', 3);
-    SFX.salto();
-  }
+  if (gato.vivo && (gato.y > H - 8 || gato.y < 8 || gato.x < 8 || gato.x > W - 8)) { aparecerEnCasa(); aviso('¡El Make-o-matic te atrapó con su brazo extensible!', 3); }
+  // con poca vitalidad se apunta más lento
+  const rap = vidaLenta() ? 2.5 : 30, aObj = Math.atan2(gato.mira[1], gato.mira[0]);
+  if (!gato.apunta) gato.apunta = gato.mira.slice();
+  const aAct = Math.atan2(gato.apunta[1], gato.apunta[0]), da = ((aObj - aAct + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  const aN = aAct + clamp(da, -rap * dt, rap * dt); gato.apunta = [Math.cos(aN), Math.sin(aN)];
   actualizarRatas(dt);
   actualizarLaseres(dt);
   for (const p of restos) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }
@@ -220,6 +319,7 @@ function atracarBarco(B) {
     if (T[k] !== VACIO) continue;
     T[k] = NAVE; colExtra[k] = tabla[(y - B.y0) % 4 === 0 ? 2 : (x >> 2) & 1]; vis[k] = 1; pintar(k); B.celdas.push(k);
   }
+  calcularCampo();
   camara.temblor = 0.4; SFX.golpe();
   B.puerta = techo(B.x0 + 52);
   ratas = [];
@@ -234,6 +334,7 @@ function zarparBarco(B) {
   B.fase = 'parte'; B.t = 0;
   for (const k of B.celdas) if (T[k] === NAVE) { T[k] = VACIO; pintar(k); }
   B.celdas = [];
+  calcularCampo();
   for (const p of pepitas) p.quieta = false;
   aviso('Las ratas se fueron con lo que robaron...', 3);
 }
@@ -308,7 +409,7 @@ function actualizarRatas(dt) {
       const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
       if (chocaGato(nx, ny)) { r.estado = 'camina'; r.vx = r.vy = 0; r.vu = 0; }
       else { r.x = nx; r.y = ny; }
-      if (r.estado === 'aire' && !hayPisoDebajo(r.x, r.y)) {
+      if (r.estado === 'aire' && !arribaCampo(r.x, r.y)) {
         r.estado = 'flota'; r.derrotada = true; r.t = 0; r.vgiro = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2);
         const s = Math.hypot(r.vx, r.vy) || 1;
         r.vx = r.vx / s * 14 + up[0] * 8; r.vy = r.vy / s * 14 + up[1] * 8;
@@ -338,7 +439,6 @@ function actualizarRatas(dt) {
     }
     const da = (obj[0] - r.x) * der[0] + (obj[1] - r.y) * der[1], dist = Math.abs(da);
     let vt = dist > 3 && (r.huye || gato.vivo) ? Math.sign(da) * (r.huye ? 30 : 24) : 0;
-    if (vt && !hayPisoDebajo(r.x + der[0] * Math.sign(vt) * 5, r.y + der[1] * Math.sign(vt) * 5, 14)) vt = 0; // no se tiran al vacío solas
     if (vt) { r.mira = Math.sign(vt); r.anim += dt; }
     const suelo = chocaGato(r.x - up[0] * 1.2, r.y - up[1] * 1.2);
     r.vu = suelo && r.vu <= 0 ? 0 : Math.max(r.vu - GRAV * dt, -120);
@@ -365,9 +465,9 @@ function robar(r) {
 }
 function dispararLaser() {
   if (tLaser > 0 || !gato.vivo) return;
-  tLaser = 0.25;
-  const up = arribaLocal(gato.x, gato.y), d = gato.mira;
-  laseres.push({ x: gato.x + up[0] * 1 + d[0] * 4, y: gato.y + up[1] * 1 + d[1] * 4, vx: d[0] * 230, vy: d[1] * 230, t: 0.7 });
+  tLaser = vidaLenta() ? 0.65 : 0.25;
+  const d = gato.apunta || gato.mira, o = puntaPistola();
+  laseres.push({ x: o[0], y: o[1], vx: d[0] * 230, vy: d[1] * 230, t: 0.7 });
   tono(1500, 0.09, 'sawtooth', 0.04, 400);
 }
 function actualizarLaseres(dt) {
@@ -387,6 +487,15 @@ function actualizarLaseres(dt) {
     l.t -= dt;
   }
   laseres = laseres.filter(l => l.t > 0);
+}
+// la mano del michi (a la altura del pecho) y la punta de la pistola
+function manoGato() {
+  const up = arribaLocal(gato.x, gato.y);
+  return [gato.x + up[0] * 1, gato.y + up[1] * 1];
+}
+function puntaPistola() {
+  const d = gato.apunta || gato.mira, [mx, my] = manoGato();
+  return [mx + d[0] * 4.5, my + d[1] * 4.5];
 }
 function golpearRata(r, l) {
   r.hp--; r.golpeT = 0.25;
@@ -440,6 +549,7 @@ function dibujarVarado() {
     ctx.globalAlpha = 1;
   }
   if (V.cofre) dibujarEnSuperficie(V.cofre.abierto ? SPR.cofreAbierto : SPR.cofre, V.cofre.x, V.cofre.y);
+  dibujarComerciante(); // (vida.js)
 }
 function dibujarEncimaVarado() {
   if (!varado) return;
@@ -455,20 +565,21 @@ function dibujarEncimaVarado() {
     ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
     ctx.restore();
   }
-  // la pistola láser en la mano del michi
+  // la pistola láser en la mano del michi (dibujo de la docente)
   if (gato.visible && gato.vivo) {
+    const d = gato.apunta || gato.mira, [mx, my] = manoGato();
     ctx.save();
-    ctx.translate(Math.round(gato.x), Math.round(gato.y));
-    ctx.rotate(Math.atan2(gato.mira[1], gato.mira[0]));
-    if (gato.miraLocal[0] < 0) ctx.scale(1, -1);
-    ctx.drawImage(SPR.laser, 2, -1);
+    ctx.translate(mx, my);
+    ctx.rotate(Math.atan2(d[1], d[0]));
+    if (d[0] * Math.cos(gato.ang) + d[1] * Math.sin(gato.ang) < 0) ctx.scale(1, -1);
+    ctx.drawImage(SPR.pistola, 0, -2);
     ctx.restore();
   }
   for (const l of laseres) {
-    const s = Math.hypot(l.vx, l.vy) || 1;
-    ctx.strokeStyle = '#ff004d'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(l.x - l.vx / s * 7, l.y - l.vy / s * 7); ctx.lineTo(l.x, l.y); ctx.stroke();
-    ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.round(l.x), Math.round(l.y), 1, 1);
+    ctx.save();
+    ctx.translate(l.x, l.y); ctx.rotate(Math.atan2(l.vy, l.vx));
+    ctx.drawImage(SPR.rayo, -5, -0.5);
+    ctx.restore();
   }
   for (const p of restos) {
     ctx.globalAlpha = clamp(p.t / 10, 0, 1);
@@ -516,9 +627,56 @@ function actualizarBarcosVuelo(v, dt) {
       tono(200, 0.08, 'square', 0.05);
       if (b.golpes >= 6 && !b.huye) { b.huye = true; aviso('¡El barco de las ratas huye!', 2.5); }
     }
-    if (v.fase === 'volar' && !v.rescate && !b.huye && d < 24) chocarConBarco(v, b);
+    if (actualizarArpon(v, b, d, dt)) return; // nos engancharon y abordan
+    if (v.fase === 'volar' && !v.rescate && !b.huye && d < 24 && !(b.arpon && b.arpon.estado === 'enganchado')) chocarConBarco(v, b);
   }
   v.barcos = v.barcos.filter(b => !b.fuera);
+}
+// las ratas disparan arpones con cuerda para detener la nave y abordarla
+function distSegmento(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+  const t = clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1);
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+function actualizarArpon(v, b, d, dt) {
+  b.cdArpon = (b.cdArpon === undefined ? 2 : b.cdArpon) - dt;
+  if (!b.arpon && !b.huye && v.fase === 'volar' && !v.rescate && d < 180 && d > 40 && b.cdArpon <= 0) {
+    const tLleg = d / 170, px = v.x + v.vx * tLleg, py = v.y + v.vy * tLleg, l = Math.hypot(px - b.x, py - b.y) || 1;
+    b.arpon = { x: b.x, y: b.y, vx: (px - b.x) / l * 170, vy: (py - b.y) / l * 170, t: 0, estado: 'vuela' };
+    b.cdArpon = 4;
+    tono(400, 0.2, 'square', 0.05, 900);
+    if (!v.avisoArpon) { v.avisoArpon = true; aviso('¡Arpón! Esquívalo o dispárale a la cuerda', 3); }
+  }
+  const a = b.arpon;
+  if (!a) return false;
+  a.t += dt;
+  if (a.estado === 'vuela') {
+    a.x += a.vx * dt; a.y += a.vy * dt;
+    if (Math.hypot(a.x - v.x, a.y - v.y) < 13 && v.fase === 'volar' && !v.rescate) {
+      a.estado = 'enganchado'; a.t = 0; SFX.golpe(); camara.temblor = 0.3;
+      aviso('¡Nos engancharon! Dispara a la cuerda para soltarte', 3);
+    } else if (a.t > 1.5) b.arpon = null;
+  } else {
+    // enganchados: la cuerda tira de la nave hacia el barco
+    a.x = v.x; a.y = v.y;
+    const ux = (b.x - v.x) / (d || 1), uy = (b.y - v.y) / (d || 1);
+    v.vx += ux * 110 * dt; v.vy += uy * 110 * dt;
+    v.vx *= 1 - 1.8 * dt; v.vy *= 1 - 1.8 * dt;
+    if (d < 42 && a.t > 1) { emboscar(v, b); return true; }
+  }
+  // un disparo a la cuerda la corta
+  for (const l of v.balas) {
+    if (l.t <= 0 || !b.arpon || distSegmento(l.x, l.y, b.x, b.y, a.x, a.y) > 4) continue;
+    l.t = 0; b.arpon = null; b.cdArpon = 5;
+    for (let k = 0; k < 8; k++) chispa(l.x, l.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, '#c2c3c7', 0.5);
+    tono(1200, 0.08, 'square', 0.04, 600);
+    if (a.estado === 'enganchado') aviso('¡Cortaste la cuerda! ¡Escapa!', 2);
+  }
+  return false;
+}
+function emboscar(v, b) {
+  v.barcos = v.barcos.filter(o => o !== b);
+  vararNave('emboscada', b);
 }
 function chocarConBarco(v, b) {
   b.huye = true;
@@ -552,6 +710,11 @@ function dibujarBarcosVuelo(v) {
     if (b.vx < 0) ctx.scale(-1, 1);
     ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
     ctx.restore();
+    if (b.arpon) { // la cuerda y la punta del arpón
+      ctx.strokeStyle = '#c2c3c7'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.arpon.x, b.arpon.y); ctx.stroke();
+      ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.round(b.arpon.x - 1), Math.round(b.arpon.y - 1), 3, 3);
+    }
   }
 }
 // reparar la nave tras el choque: el Make-o-matic transmuta cualquier mineral

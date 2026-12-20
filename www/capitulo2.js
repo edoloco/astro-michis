@@ -592,6 +592,7 @@ function actualizarPeces(dt) {
 function comerPez(p) {
   p.comido = true; p.espera = 90;
   SFX.comprar();
+  alimentar(35); // la primera comida enciende la barra de vitalidad (vida.js)
   for (let k = 0; k < 16; k++) particula(p.x, p.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, k % 2 ? '#ffa300' : '#29adff', 0.7);
   if (!comioPez) {
     comioPez = true;

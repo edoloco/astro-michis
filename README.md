@@ -96,11 +96,20 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Si las derrotas, puedes explorar su barco y abrir el cofre: recursos, oro... o nada.
 - Durante el viaje también hay barcos de ratas: si chocas con uno, la nave queda destrozada y el Make-o-matic la lleva al lugar más cercano;
   se repara con 6 minerales de cualquier tipo.
+- Las ratas también atacan en pleno vuelo: lanzan arpones con cuerda para detener la nave y abordarla. Dispara a la cuerda para soltarte.
+- Cuando la nave queda quieta en el espacio puede no pasar nada, llegar ratas o un **comerciante** que cambia oro por pescado (2), queso (3) o catnip (10).
+- En la nave quieta la gravedad apunta al casco: el michi puede darle la vuelta completa y la cámara queda fija.
+
+## Vitalidad y catnip
+
+- La primera vez que el michi come aparece la barra de **vitalidad**, que baja con el hambre (de 100 a 0 en unos 10 minutos).
+- Dormir en el sillón del asteroide hogar la sube, pero solo hasta 30%. Con vitalidad en cero el michi camina, cava, apunta y dispara más lento.
+- El **catnip** quita la mitad del hambre y da 2 minutos de gravedad lunar (y ojos rojos).
 - Con explosivos, los minerales no se pierden: quedan como pepitas sueltas que se recogen.
 
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.
