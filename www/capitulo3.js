@@ -288,7 +288,7 @@ function iniciarVueloLibre() {
   if (MUNDO === 1 && !naveCaida) for (let i = 0; i < N; i++) if (T[i] === NAVE) quitarCelda(i);
   vuelo = {
     libre: true, origen, x: g[0], y: g[1], vx: 0, vy: 0, ang: Math.atan2(up[1], up[0]), energia: Math.min(100, nave.carga), fase: 'salida', t: 0, giro: 0,
-    balas: [], ast: hacerCampo(), part: [], tDisparo: 0, golpes: 0,
+    balas: [], ast: hacerCampo(), part: [], tDisparo: 0, golpes: 0, casco: 100,
   };
   naveCaida = null;
   gato.visible = false;
@@ -327,8 +327,8 @@ function actualizarVueloLibre(dt) {
     if (v.rescate) pilotoRescate(v, dt, Lc); // tras chocar con las ratas, el Make-o-matic pilotea (ratas.js)
     else {
       v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
-      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
-      v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
+      // la energía solo se gasta con los propulsores encendidos
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= 6 * dt; }
     }
     if (v.energia <= 0 && !v.rescate) {
       // sin energía lejos de todo: la nave queda varada hasta que el panel solar la cargue (ratas.js)

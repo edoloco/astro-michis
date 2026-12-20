@@ -718,7 +718,7 @@ function abrirMesa() {
 function abrirMochila() {
   abrirLista('mochila', `Toca un objeto para usarlo con ${tecla('X')}.`, () => [
     ...opcionesComida(), // comer y usar catnip (vida.js)
-    ...Object.entries(OBJETOS).map(([k, o]) => ({
+    ...Object.entries(OBJETOS).filter(([, o]) => !o.visible || o.visible()).map(([k, o]) => ({
       n: (inv.sel === k ? '► ' : '') + o.nombre + ' × ' + o.cant(), coste: inv.sel === k ? `en la mano: se usa con ${tecla('X')}` : 'tocar para elegir', ok: () => o.cant() > 0,
       motivo: () => `No tienes ${o.nombre.toLowerCase()}s.`,
       hacer: () => { inv.sel = k; SFX.bip(); cerrarLista(); } })),
@@ -764,7 +764,7 @@ function actualizarHud() {
   for (const k in MATERIALES) bolsa += inv.bolsa[k] || 0;
   set('h-bolsa', bolsa);
   $('h-bolsa').classList.toggle('oculto', !bolsa);
-  if (typeof vueloActivo !== 'function' || !vueloActivo()) set('x-nombre', MUNDO === 3 ? 'láser' : OBJETOS[inv.sel].nombre.toLowerCase() + ' ' + OBJETOS[inv.sel].cant());
+  if (typeof vueloActivo !== 'function' || !vueloActivo()) set('x-nombre', MUNDO === 3 && inv.sel === 'laser' ? 'láser' : OBJETOS[inv.sel].nombre.toLowerCase() + ' ' + OBJETOS[inv.sel].cant());
   $('hud-der').classList.toggle('oculto', !nave.descubierta);
   set('h-carga-txt', Math.floor(nave.carga) + '%');
   $('h-carga').style.width = nave.carga + '%';
@@ -896,13 +896,19 @@ function actualizarGato(dt) {
 const OBJETOS = {
   andamio: { nombre: 'Andamio', cant: () => inv.andamios, usar: () => ponerAndamio() },
   viga: { nombre: 'Viga', cant: () => inv.vigas, usar: () => ponerViga() },
-  bomba: { nombre: 'Explosivo', cant: () => inv.bombas, usar: () => ponerBomba() },
+  bomba: { nombre: 'Explosivo', cant: () => inv.bombas, usar: () => MUNDO === 3 ? lanzarBomba() : ponerBomba() },
+  laser: { nombre: 'Pistola láser', cant: () => MUNDO === 3 ? 1 : 0, usar: () => dispararLaser(), visible: () => MUNDO === 3 },
+  queso: { nombre: 'Queso', cant: () => inv.queso || 0, usar: () => lanzarQueso(), visible: () => MUNDO === 3 && inv.queso > 0 },
 };
 function rocaTemblandoCerca() {
   return rocas.some(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
 }
 function usarObjeto() {
-  if (MUNDO === 3) { dispararLaser(); return; } // en la nave varada, X dispara el láser
+  if (MUNDO === 3) { // en la nave varada, X usa lo que tienes en la mano: láser, queso o explosivo
+    if (!['laser', 'queso', 'bomba'].includes(inv.sel) || OBJETOS[inv.sel].cant() <= 0) inv.sel = 'laser';
+    OBJETOS[inv.sel].usar(); return;
+  }
+  if (!OBJETOS[inv.sel].cant() && (inv.sel === 'laser' || inv.sel === 'queso')) inv.sel = 'andamio';
   if (inv.vigas > 0 && inv.sel !== 'viga' && rocaTemblandoCerca()) { ponerViga(); return; }
   if (OBJETOS[inv.sel].cant() <= 0) {
     const otro = Object.keys(OBJETOS).find(k => OBJETOS[k].cant() > 0);

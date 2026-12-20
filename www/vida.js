@@ -51,8 +51,6 @@ function opcionesComida() {
     ops.push({ n: `Comer ${c.nombre} × ${inv[k]}`, coste: `+${c.vit} vitalidad`, ok: () => inv[k] > 0,
       hacer: () => { inv[k]--; alimentar(c.vit); SFX.comprar(); cerrarLista(); aviso(c.frase, 2); } });
   }
-  if (MUNDO === 3 && inv.queso > 0) ops.push({ n: `Lanzar queso × ${inv.queso}`, coste: `atrae a las ratas · se lanza hacia donde apuntas`, ok: () => inv.queso > 0,
-    hacer: () => { cerrarLista(); lanzarQueso(); } });
   if (inv.catnip > 0) ops.push({ n: `Usar catnip × ${inv.catnip}`, coste: 'gravedad lunar 2 min', ok: () => inv.catnip > 0,
     hacer: () => { inv.catnip--; usarCatnip(); cerrarLista(); } });
   return ops;
@@ -146,6 +144,7 @@ function actualizarComerciante(dt) {
     c.x = lerp(c.xi, c.x0, e); c.y = lerp(c.yi, c.y0, e);
     if (k >= 1) atracarKiosko(c);
   } else if (c.fase === 'abierto') {
+    if (c.atendido && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
     const antes = c.quedan;
     c.quedan -= dt;
     if (antes > 15 && c.quedan <= 15) aviso('El comerciante dice: "¡Me voy en un ratito!"', 3);
@@ -159,7 +158,7 @@ function actualizarComerciante(dt) {
     }
   } else if (c.fase === 'parte') {
     c.x -= 40 * dt * c.t; c.y -= 20 * dt * c.t;
-    if (c.t > 5) { varado.comerciante = null; varado.encuentro = 'nada'; }
+    if (c.t > 5) { varado.comerciante = null; nuevoEncuentro(varado, 10 + Math.random() * 8); }
   }
 }
 function cercaComerciante() {
@@ -168,6 +167,7 @@ function cercaComerciante() {
 }
 function abrirComerciante() {
   const c = varado.comerciante;
+  c.atendido = true;
   abrirLista('comerciante', SALUDOS[Math.floor(Math.random() * SALUDOS.length)], () => [
     ...['pescado', 'queso', 'catnip'].map(k => ({
       n: `Comprar ${k}`, coste: `${PRECIOS[k]} oro (tienes ${oroTotal()})`, ok: () => oroTotal() >= PRECIOS[k],
@@ -192,6 +192,7 @@ function dibujarComerciante() {
 // ---------- queso para atraer a las ratas ----------
 let quesoSuelto = null;
 function lanzarQueso() {
+  if (!(inv.queso > 0)) return;
   inv.queso--;
   const d = gato.apunta || gato.mira, up = arribaLocal(gato.x, gato.y);
   quesoSuelto = { x: gato.x + d[0] * 5, y: gato.y + d[1] * 5, vx: d[0] * 80 + up[0] * 40, vy: d[1] * 80 + up[1] * 40, t: 18, quieto: false };

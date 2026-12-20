@@ -171,3 +171,4 @@ body.mundo2 .m2 { display: inline-block; }
 .ico.queso { background: radial-gradient(circle at 30% 40%, #e0a800 12%, #ffec27 14%); clip-path: polygon(0 100%, 100% 100%, 100% 20%); }
 .ico.catnip { background: radial-gradient(circle at 40% 40%, #7aff7a 25%, #008751 70%); border-radius: 50% 0 50% 0; }
 body.varado #cartel { top: auto; bottom: calc(var(--u) * 16); }
+#h-casco { height: 100%; width: 100%; background: #c2c3c7; }

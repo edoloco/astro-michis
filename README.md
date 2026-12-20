@@ -100,7 +100,12 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Cuando la nave queda quieta en el espacio puede no pasar nada, llegar ratas o un **comerciante** que cambia oro por pescado (2), queso (3) o catnip (10).
   Su nave-kiosko se pega a la del michi y se puede caminar por ella; se va al rato. En vuelo también aparecen kioskos: acércate para parar a comprar.
 - El **queso** se lanza desde la mochila hacia donde apuntas: las ratas se juntan a comérselo y es más fácil dispararles.
-- En el viaje hay más eventos: lluvias de asteroides, kioskos y barcos de ratas. La nave se detiene mirando hacia donde iba.
+- En el viaje hay más eventos: lluvias de asteroides, kioskos y barcos de ratas (una flechita en el borde muestra dónde vienen).
+  La nave se detiene mirando hacia donde iba. La energía solo se gasta al acelerar.
+- Los choques dañan el **casco**; si llega a cero, la nave queda destrozada y el Make-o-matic aterriza de emergencia en el lugar más cercano.
+- Con la nave detenida también puede llegar una lluvia de asteroides: dispárales, algunos sueltan minerales.
+- Queso y explosivos se eligen en la mochila para tenerlos en la mano y lanzarlos con X. Un explosivo rompe solo la capa de afuera del barco de las ratas.
+- El comerciante se va después de atenderte. Si despegas, el kiosko y el barco de las ratas se quedan donde estaban, y las ratas te persiguen.
 - En la nave quieta la gravedad apunta al casco: el michi puede darle la vuelta completa y la cámara queda fija.
 
 ## Vitalidad y catnip

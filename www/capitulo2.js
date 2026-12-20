@@ -196,8 +196,7 @@ function actualizarVuelo(dt) {
     // controles tipo tanque: el joystick gira la nave, A empuja hacia donde apunta
     v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
     if (v.fase === 'volar') {
-      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); }
-      v.energia -= Math.hypot(v.vx, v.vy) * dt * 0.034; // el motor gasta según lo que se avanza
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= 4 * dt; } // solo gasta al acelerar
       if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
       if (ent.usar && v.tDisparo <= 0 && v.energia > 0) {
         v.tDisparo = 0.22; v.energia -= 1.5;
@@ -276,7 +275,10 @@ function actualizarCampo(v, dt) {
       for (let k = 0; k < 14; k++) chispa(a.x, a.y, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#a9aaaf', 0.6);
       v.vx -= dx / (d || 1) * 50; v.vy -= dy / (d || 1) * 50;
       camara.temblor = 0.3; SFX.golpe();
-      if (v.fase === 'volar') v.energia -= v.libre ? 4 : 10; else v.golpes++;
+      if (v.fase === 'volar' && v.libre) { // en los viajes libres los choques dañan el casco
+        v.casco = (v.casco === undefined ? 100 : v.casco) - 20;
+        if (v.casco <= 0) destruirNave(v, '¡Los asteroides destrozaron la nave!');
+      } else if (v.fase === 'volar') v.energia -= 10; else v.golpes++;
       if (v.libre) v.energia = Math.max(v.energia, 0);
     }
   }
@@ -300,6 +302,8 @@ function actualizarCampo(v, dt) {
   v.part = v.part.filter(p => p.t > 0);
   v.energia = Math.max(0, v.energia);
   $('h-energia').style.width = v.energia + '%';
+  if (v.libre) $('h-casco').style.width = Math.max(0, v.casco === undefined ? 100 : v.casco) + '%';
+  $('fila-casco').classList.toggle('oculto', !v.libre);
 }
 
 // la nave choca contra el planeta verde: sin cortes, se sigue jugando ahí mismo
