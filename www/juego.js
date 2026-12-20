@@ -2,14 +2,19 @@
 // ============================================================
 //  ASTRO MICHIS — mundo 1: el asteroide hogar
 // ============================================================
-const VW = 320, VH = 180;
+let VW = 320; const VH = 180;
 const $ = id => document.getElementById(id);
 const cv = $('juego');
 const ctx = cv.getContext('2d');
 
+function clamp0(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function ajustarPantalla() {
+  // Pantalla completa: la altura del juego es fija (180) y el ancho se adapta al teléfono
+  VW = Math.round(clamp0(VH * innerWidth / innerHeight, 240, 520));
+  if (cv.width !== VW) { cv.width = VW; ctx.imageSmoothingEnabled = false; }
   const u = Math.min(innerWidth / VW, innerHeight / VH);
   document.documentElement.style.setProperty('--u', u + 'px');
+  document.documentElement.style.setProperty('--vw', VW);
 }
 addEventListener('resize', ajustarPantalla);
 ajustarPantalla();
@@ -79,21 +84,32 @@ const SFX = {
 // ============================================================
 //  MUNDO
 // ============================================================
-const W = 360, H = 360, CX = 180, CY = 180, R = 155;
+let W = 360, H = 360, CX = 180, CY = 180, R = 155;
+let MUNDO = 1; // 1 = asteroide hogar, 2 = planeta verde
+const AGUA = 11, LAVA = 12, CARBON = 13, HOJAS = 14, PASTO = 15;
 const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8, NUCLEO = 9, ANDAMIO = 10;
-const R_NUCLEO = 30;
-const N = W * H;
-const T = new Uint8Array(N);      // tipo de celda
-const vis = new Uint8Array(N);    // ¿revelada?
-const dentro = new Uint8Array(N); // ¿dentro del asteroide?
-const ruido = new Uint8Array(N);
-const colExtra = new Uint32Array(N); // color propio (corteza, roca, viga, nave)
-const bid = new Int16Array(N);    // id de roca (1..)
-const imgMundo = new ImageData(W, H);
-const px = new Uint32Array(imgMundo.data.buffer);
+let R_NUCLEO = 30;
+let N = W * H;
+let T = new Uint8Array(N);      // tipo de celda
+let vis = new Uint8Array(N);    // ¿revelada?
+let dentro = new Uint8Array(N); // ¿dentro del asteroide?
+let ruido = new Uint8Array(N);
+let colExtra = new Uint32Array(N); // color propio (corteza, roca, viga, nave)
+let bid = new Int16Array(N);    // id de roca (1..)
+let imgMundo = new ImageData(W, H);
+let px = new Uint32Array(imgMundo.data.buffer);
 const mundoCv = document.createElement('canvas'); mundoCv.width = W; mundoCv.height = H;
 const mctx = mundoCv.getContext('2d');
 const exteriorCv = document.createElement('canvas'); exteriorCv.width = W; exteriorCv.height = H;
+// Cambia el tamaño del mundo (cada planeta tiene su radio)
+function prepararMundo(radio, nucleo) {
+  R = radio; R_NUCLEO = nucleo;
+  W = H = Math.ceil(radio * 2 + 60); CX = CY = W / 2; N = W * H;
+  T = new Uint8Array(N); vis = new Uint8Array(N); dentro = new Uint8Array(N); ruido = new Uint8Array(N);
+  colExtra = new Uint32Array(N); bid = new Int16Array(N);
+  imgMundo = new ImageData(W, H); px = new Uint32Array(imgMundo.data.buffer);
+  mundoCv.width = mundoCv.height = W; exteriorCv.width = exteriorCv.height = W;
+}
 let sucio = true;
 
 const COL = {
@@ -107,9 +123,9 @@ const COL = {
 const idx = (x, y) => y * W + x;
 const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
-const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO;
-const solidoRoca = t => t >= TIERRA;
-const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO;
+const solidoRoca = t => t >= TIERRA && t !== AGUA;
+const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA || t === CARBON || t === HOJAS || t === PASTO;
 
 let rocas = [];
 
@@ -117,11 +133,11 @@ function pintar(i) {
   const t = T[i];
   let c;
   if (t === VACIO) c = 0;
-  else if (t === CORTEZA) c = colExtra[i];
+  else if (t === CORTEZA || t === PASTO) c = colExtra[i];
   else if (!vis[i]) c = COL.negro;
   else switch (t) {
     case TUNEL: c = COL.tunel[ruido[i] % 3]; break;
-    case TIERRA: c = COL.tierra[ruido[i] & 3]; break;
+    case TIERRA: c = MUNDO === 2 ? colExtra[i] : COL.tierra[ruido[i] & 3]; break;
     case HIERRO: { const r = ruido[i]; c = r < 120 ? COL.hierro[0] : r < 215 ? COL.hierro[1] : COL.hierro[2]; break; }
     case POLVORA: { const r = ruido[i]; c = r < 150 ? COL.polvora[0] : r < 220 ? COL.polvora[1] : COL.polvora[2]; break; }
     case ROCA: {
@@ -155,6 +171,7 @@ const nave = { x0: 0, y0: 0, w: 0, h: 0, descubierta: false, carga: 0, reparada:
 const casa = { x: CX, y: 0 };
 
 function generarMundo(semilla) {
+  prepararMundo(155, 30);
   const rng = mulberry32(semilla);
   T.fill(0); vis.fill(0); dentro.fill(0); bid.fill(0); colExtra.fill(0);
   rocas = [];
@@ -297,7 +314,7 @@ function dirCaida(b) {
   if (l < 2.5) return null;
   return [Math.round(dx / l), Math.round(dy / l)];
 }
-const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO; // los andamios de madera se rompen
+const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO || t === CARBON || t === HOJAS; // los andamios de madera se rompen
 // Mira lo que hay justo delante de la roca en la dirección d.
 // Devuelve { base, viga, duro, blandas: [índices] }
 function contactos(b, ox, oy, d, enSuelo) {
@@ -372,7 +389,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2;
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0 }, hierro: 0, polvora: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
   vistos = {};
   particulas = []; bombas = []; despegue = null;
   aparecerEnCasa();
@@ -381,7 +398,8 @@ function nuevaPartida() {
   for (let i = 0; i < 90; i++) estrellas.push([rng() * 400, rng() * 260, rng() < 0.15 ? 2 : 1, rng()]);
 }
 function aparecerEnCasa() {
-  gato.x = casa.x + 0.5; gato.y = casa.y - 3;
+  const up = arribaLocal(casa.x, casa.y);
+  gato.x = casa.x + 0.5 + up[0] * 3; gato.y = casa.y + up[1] * 3;
   gato.vx = gato.vy = gato.vt = gato.vu = 0; gato.vivo = true; gato.visible = true;
 }
 
@@ -477,7 +495,11 @@ for (const [id, n] of [['b-a', 'a'], ['b-b', 'b'], ['b-x', 'usar'], ['b-pausa', 
   const up = () => { tactil[n] = false; el.classList.remove('activo'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
-$('portada').addEventListener('pointerdown', e => { e.preventDefault(); activarAudio(); if (e.pointerType === 'touch') mostrarTactil(); empezar(); });
+$('portada').addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  e.preventDefault(); activarAudio(); if (e.pointerType === 'touch') mostrarTactil();
+  if (!hayGuardado()) empezar();
+});
 $('dialogo').addEventListener('pointerdown', e => {
   e.preventDefault();
   if (estado === 'dialogo') avanzarDialogo();
@@ -501,7 +523,7 @@ function aviso(txt, dur = 2.2) {
 }
 function pista(txt) {
   const el = $('pista');
-  if (!txt) { el.classList.add('oculto'); return; }
+  if (!txt || (typeof vueloActivo === 'function' && vueloActivo())) { el.classList.add('oculto'); return; }
   if (el.textContent !== txt) el.textContent = txt;
   el.classList.remove('oculto');
 }
@@ -575,6 +597,7 @@ function pintarLista() {
   lista.sel = clamp(lista.sel, 0, ops.length - 1);
   const t = [];
   if (inv.hierro || inv.polvora || lista.quien === 'robot') t.push(`${inv.hierro} hierro`, `${inv.polvora} pólvora`);
+  if (MUNDO === 2 && lista.quien === 'robot') t.push(`${inv.carbon || 0} carbón`, `${inv.hojas || 0} hojas`);
   if (lista.quien !== 'robot') t.push(`${inv.ramas} ramas`, `${inv.cuerda} cuerda`);
   $('panel-tienes').textContent = 'Tienes: ' + t.join(' · ');
   const cont = $('panel-lista');
@@ -616,7 +639,7 @@ function camaraHablando(dt) {
 function abrirMakeomatic() {
   const op = [];
   const frases = () => nave.reparada < 2
-    ? '¡Bip bup! Tráeme hierro y lo transmuto en lo que necesites.'
+    ? (MUNDO === 2 ? 'La nave quedó destrozada. Necesito hierro y carbón para repararla.' : '¡Bip bup! Tráeme hierro y lo transmuto en lo que necesites.')
     : nave.carga < 100 ? 'Nave reparada. El panel solar sigue cargando...' : '¡Todo listo, michi! ¿Despegamos?';
   abrirLista('robot', frases(), () => {
     const ops = [
@@ -624,14 +647,27 @@ function abrirMakeomatic() {
         motivo: () => 'Necesito 1 hierro para fabricar vigas.',
         hacer: () => { inv.hierro -= 1; inv.vigas += 2; SFX.comprar(); decirEnPanel('¡Transmutación completa! 2 vigas listas.'); } },
     ];
-    if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
+    if (MUNDO === 2) {
+      ops.push({ n: 'Hacer cuerda', coste: '2 ramas', ok: () => inv.ramas >= 2, motivo: () => 'Necesito 2 ramas. Los árboles tienen.',
+        hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista!'); } });
+      ops.push({ n: 'Hacer 2 andamios', coste: '2 ramas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
+        motivo: () => inv.cuerda < 1 ? 'Primero haz una cuerda.' : 'Necesito 2 ramas más.',
+        hacer: () => { inv.ramas -= 2; inv.cuerda -= 1; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); decirEnPanel('¡2 andamios listos!'); } });
+      if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '4 hierro', ok: () => inv.hierro >= 4,
+        motivo: () => 'El casco necesita 4 hierro.',
+        hacer: () => { inv.hierro -= 4; nave.reparada = 1; SFX.comprar(); decirEnPanel('¡Casco reparado! El motor necesita carbón para funcionar.'); } });
+      else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 carbón + 2 hierro', ok: () => (inv.carbon || 0) >= 3 && inv.hierro >= 2,
+        motivo: () => (inv.carbon || 0) < 3 ? 'Necesito 3 carbón. Búscalo bajo tierra.' : 'Necesito 2 hierro.',
+        hacer: () => { inv.carbon -= 3; inv.hierro -= 2; nave.reparada = 2; SFX.comprar(); decirEnPanel(nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'); } });
+    }
+    else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
       motivo: () => 'El casco necesita 3 hierro.',
       hacer: () => { inv.hierro -= 3; nave.reparada = 1; SFX.comprar(); decirEnPanel('¡Casco reparado! Ahora falta el motor.'); } });
     else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
       motivo: () => 'El motor necesita 3 hierro.',
       hacer: () => { inv.hierro -= 3; nave.reparada = 2; SFX.comprar(); decirEnPanel(nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'); } });
     ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
-      motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo del asteroide.' : 'Necesito 1 hierro para la carcasa.',
+      motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo.' : 'Necesito 1 hierro para la carcasa.',
       hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); decirEnPanel(`¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`); } });
     ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : nave.carga < 100 ? `carga ${Math.floor(nave.carga)}%` : '¡listo!',
       ok: () => nave.reparada >= 2 && nave.carga >= 100,
@@ -678,11 +714,14 @@ function abrirPausa() {
 function actualizarHud() {
   const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
   set('h-bolsa-hierro', inv.bolsa.hierro); set('h-bolsa-polvora', inv.bolsa.polvora);
+  set('h-bolsa-carbon', inv.bolsa.carbon || 0); set('h-bolsa-hojas', inv.bolsa.hojas || 0);
+  set('h-carbon', inv.carbon || 0); set('h-hojas', inv.hojas || 0);
+  document.body.classList.toggle('mundo2', MUNDO === 2);
   set('h-hierro', inv.hierro); set('h-polvora', inv.polvora);
   set('h-vigas', inv.vigas); set('h-bombas', inv.bombas);
   set('h-ramas', inv.ramas); set('h-cuerda', inv.cuerda); set('h-andamios', inv.andamios);
   for (const k of Object.keys(OBJETOS)) $('o-' + k).classList.toggle('sel', inv.sel === k);
-  set('x-nombre', OBJETOS[inv.sel].nombre.toLowerCase());
+  if (typeof vueloActivo !== 'function' || !vueloActivo()) set('x-nombre', OBJETOS[inv.sel].nombre.toLowerCase());
   $('hud-der').classList.toggle('oculto', !nave.descubierta);
   set('h-carga-txt', Math.floor(nave.carga) + '%');
   $('h-carga').style.width = nave.carga + '%';
@@ -696,6 +735,16 @@ function chocaGato(x, y) {
   const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
   for (let yy = y0; yy < y0 + 6; yy++) for (let xx = x0; xx < x0 + 6; xx++) if (solidoGato(tipo(xx, yy))) return true;
   return false;
+}
+function medioGato() {
+  const x0 = Math.floor(gato.x - 3), y0 = Math.floor(gato.y - 3);
+  let agua = false, lava = false;
+  for (let yy = y0 - 1; yy < y0 + 7; yy++) for (let xx = x0 - 1; xx < x0 + 7; xx++) {
+    const t = tipo(xx, yy);
+    if (t === LAVA) lava = true;
+    if (t === AGUA && yy >= y0 && yy < y0 + 6 && xx >= x0 && xx < x0 + 6) agua = true;
+  }
+  return { agua, lava };
 }
 function tocaAndamio(x, y) {
   const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
@@ -747,6 +796,9 @@ function actualizarGato(dt) {
   }
   const camina = ix, sube = -iy;
   gato.enEsc = tocaAndamio(gato.x, gato.y);
+  const medio = medioGato();
+  if (medio.lava) { morir('lava'); return; }
+  gato.enAgua = medio.agua;
   gato.suelo = enSuelo(up, sube < -0.4);
   let vt = Math.abs(camina) > 0.3 ? Math.sign(camina) * vel * Math.min(1, Math.abs(camina) * 1.3) : 0;
   let vu = gato.vu;
@@ -754,7 +806,11 @@ function actualizarGato(dt) {
     // en un andamio se sube y baja con el joystick
     vu = Math.abs(sube) > 0.4 ? Math.sign(sube) * RAPIDEZ * 0.8 : 0;
   } else {
-    vu -= GRAV * dt;
+    if (gato.enAgua) {
+      // en el agua se nada: se cae lento y se puede subir
+      vu = Math.abs(sube) > 0.4 ? Math.sign(sube) * 26 : Math.max(vu - GRAV * 0.25 * dt, -18);
+      vt *= 0.6;
+    } else vu -= GRAV * dt;
     if (gato.suelo && vu < 0) vu = 0;
     vu = Math.max(vu, -120);
   }
@@ -772,7 +828,7 @@ function actualizarGato(dt) {
   gato.cavando = Math.max(0, gato.cavando - dt);
   tCavar -= dt;
   if (cavando && tCavar <= 0) {
-    tCavar = 0.09;
+    tCavar = 0.3; // pausa entre cavadas
     gato.cavando = 0.2;
     const a = hayEnt ? gato.mira : [-up[0], -up[1]];
     morder(gato.x + a[0] * 5 + up[0] * 1.5, gato.y + a[1] * 5 + up[1] * 1.5, 5);
@@ -859,6 +915,8 @@ function morder(bx, by, r) {
     if (cavable(t)) {
       if (t === HIERRO) inv.pxHierro++;
       if (t === POLVORA) inv.pxPolvora++;
+      if (t === CARBON) inv.pxCarbon = (inv.pxCarbon || 0) + 1;
+      if (t === HOJAS) inv.pxHojas = (inv.pxHojas || 0) + 1;
       vis[i] = 1;
       quitarCelda(i);
       quitadas++;
@@ -874,7 +932,15 @@ function morder(bx, by, r) {
   while (inv.pxHierro >= 9) {
     inv.pxHierro -= 9; inv.bolsa.hierro++; SFX.hierro();
     aviso('+1 hierro', 1.2);
-    if (!vistos.hierro) { vistos.hierro = true; setTimeout(() => aviso('¡Hierro! Llévalo a casa o a la nave para guardarlo', 3), 1300); }
+    if (!vistos.hierro) { vistos.hierro = true; setTimeout(() => aviso(nave.descubierta ? '¡Hierro! Llévalo al Make-o-matic para guardarlo' : '¡Hierro! Guárdalo bien: si mueres lo pierdes', 3), 1300); }
+  }
+  while ((inv.pxCarbon || 0) >= 9) {
+    inv.pxCarbon -= 9; inv.bolsa.carbon = (inv.bolsa.carbon || 0) + 1; SFX.polvora();
+    aviso('+1 carbón', 1.2);
+  }
+  while ((inv.pxHojas || 0) >= 9) {
+    inv.pxHojas -= 9; inv.bolsa.hojas = (inv.bolsa.hojas || 0) + 1; SFX.rama();
+    aviso('+1 hojas', 1.2);
   }
   while (inv.pxPolvora >= 9) {
     inv.pxPolvora -= 9; inv.bolsa.polvora++; SFX.polvora();
@@ -980,8 +1046,9 @@ function explotar(bx, by, r) {
 
 function perderMochila() {
   const p = inv.bolsa;
-  const habia = p.hierro + p.polvora;
-  p.hierro = 0; p.polvora = 0; inv.pxHierro = 0; inv.pxPolvora = 0;
+  let habia = 0;
+  for (const k in MATERIALES) { habia += p[k] || 0; p[k] = 0; }
+  inv.pxHierro = inv.pxPolvora = inv.pxCarbon = inv.pxHojas = 0;
   return habia;
 }
 function morir(causa) {
@@ -990,7 +1057,7 @@ function morir(causa) {
   SFX.muerte();
   for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 5 ? '#000' : '#ffec27', 1);
   const habia = perderMochila();
-  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
+  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : causa === 'lava' ? '¡Te quemaste con la lava!' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
   estado = 'muerto'; muerteT = 2.4;
 }
 function aparecerEnBase() { aparecerEnCasa(); }
@@ -1001,7 +1068,8 @@ function cercaNave() {
 }
 function interactivo() {
   if (cercaRobot()) return 'robot';
-  if (cercaMesa()) return 'mesa';
+  if (MUNDO === 1 && cercaMesa()) return 'mesa';
+  if (MUNDO === 2 && arbolCerca()) return 'arbol';
   return null;
 }
 function cartel(txt) {
@@ -1018,13 +1086,11 @@ function cambiarObjeto() {
 function cercaMesa() { return Math.hypot(gato.x - mesa.x, gato.y - (mesa.y - 4)) < 14; }
 function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
 
+const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas' };
 function guardarMochila(donde) {
-  const p = inv.bolsa;
-  if (!p.hierro && !p.polvora) return;
-  const partes = [];
-  if (p.hierro) partes.push(`${p.hierro} hierro`);
-  if (p.polvora) partes.push(`${p.polvora} pólvora`);
-  inv.hierro += p.hierro; inv.polvora += p.polvora; p.hierro = 0; p.polvora = 0;
+  const p = inv.bolsa, partes = [];
+  for (const k in MATERIALES) if (p[k]) { partes.push(`${p[k]} ${MATERIALES[k]}`); inv[k] = (inv[k] || 0) + p[k]; p[k] = 0; }
+  if (!partes.length) return;
   aviso(`Guardado en ${donde}: ${partes.join(' y ')}`);
   SFX.guardar();
 }
@@ -1141,6 +1207,7 @@ function irAPortada() {
 }
 function empezar() {
   if (estado !== 'portada' && estado !== 'final') return;
+  MUNDO = 1;
   activarAudio();
   corteT = 0;
   $('portada').classList.add('oculto');
@@ -1191,18 +1258,22 @@ function actualizarDespegue(dt) {
   for (let k = 0; k < 3; k++) particula(d.x + (Math.random() - 0.5) * 8, d.y + 12, (Math.random() - 0.5) * 20, 40 + Math.random() * 40, ['#ffec27', '#ffa300', '#ff004d'][k], 0.5);
   if (d.y < -80 && !d.fin) {
     d.fin = true;
+    if (MUNDO === 1) { setTimeout(iniciarVuelo, 900); return; }
     setTimeout(() => {
       estado = 'final';
       $('final').classList.remove('oculto');
       $('hud').classList.add('oculto');
       pintarMapa();
+      $('final').querySelector('h1').textContent = '¡La nave despega del planeta verde!';
+      $('final').querySelector('p').textContent = 'Michi y el Make-o-matic siguen su viaje por el espacio.';
+      $('final').querySelector('.peq').textContent = 'Continuará...';
     }, 1200);
   }
 }
 function pintarMapa() {
   const mundos = [
     ['Asteroide hogar', '#8f553b', '✓ explorado'],
-    ['???', '#29adff', 'por descubrir'],
+    MUNDO >= 2 ? ['Planeta verde', '#00e436', '✓ explorado'] : ['???', '#29adff', 'por descubrir'],
     ['???', '#ffa300', 'por descubrir'],
   ];
   $('mapa').innerHTML = mundos.map(([n, c, e]) => `<div class="mundo"><i style="background:${c}"></i>${n}<br><small>${e}</small></div>`).join('');
@@ -1225,7 +1296,7 @@ function actualizar(dt) {
   tiempo += dt;
   leerEntrada();
   // los controles táctiles se ocultan en diálogos y menús (ahí se toca directamente)
-  const verTactil = usaTactil && ['juego', 'muerto', 'introEspera', 'corte'].includes(estado);
+  const verTactil = usaTactil && ['juego', 'muerto', 'introEspera', 'corte', 'vuelo'].includes(estado);
   if (verTactil !== tactilVisible) {
     tactilVisible = verTactil;
     $('tactil').classList.toggle('oculto', !verTactil);
@@ -1243,6 +1314,7 @@ function actualizar(dt) {
 
   switch (estado) {
     case 'portada':
+      if (pulsado.b && hayGuardado()) { continuarGuardado(); return; }
       if (pulsado.a || pulsado.b || pulsado.menu) empezar();
       return;
     case 'dialogo':
@@ -1277,6 +1349,9 @@ function actualizar(dt) {
       actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt);
       if (muerteT <= 0) { aparecerEnBase(); estado = 'juego'; }
       break;
+    case 'vuelo':
+      actualizarVuelo(dt);
+      return;
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
       camara.z = lerp(camara.z, 1, Math.min(1, dt * 1.5));
@@ -1290,8 +1365,12 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      cartel(cerca ? (cerca === 'robot' ? `${tecla('A')}: hablar con el Make-o-matic` : `${tecla('A')}: usar la mesa de trabajo`) : '');
-      if (cerca && (pulsado.a || pulsado.menu)) { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol' };
+      cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
+      if (cerca && (pulsado.a || pulsado.menu)) {
+        if (cerca === 'arbol') recogerArbol();
+        else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
+      }
       if (pulsado.menu) { abrirMochila(); break; }
       if (pulsado.cambiar) cambiarObjeto();
       gato.noCavar = !!cerca;
@@ -1313,6 +1392,7 @@ function actualizar(dt) {
 }
 function textoPista(enNave) {
   if (interactivo()) return '';
+  if (MUNDO === 2) return textoPista2();
   const temblando = rocas.find(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga debajo con ${tecla('B')} o aléjate!` : '¡Aléjate de la roca!';
   if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramas secas por la superficie';
@@ -1365,9 +1445,10 @@ function dibujarEnSuperficie(im, x, y) {
 }
 function dibujar() {
   const z = camara.z;
+  if (vueloActivo()) { dibujarVuelo(); return; }
   dibujarFondo(z);
   if (estado === 'portada') {
-    if (imgTitulo.complete) ctx.drawImage(imgTitulo, 0, 0, VW, VH);
+    if (imgTitulo.complete) ctx.drawImage(imgTitulo, Math.round((VW - 320) / 2), 0, 320, VH);
     return;
   }
   if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
@@ -1378,12 +1459,14 @@ function dibujar() {
   ctx.scale(z, z);
   ctx.rotate(-camara.ang);
   ctx.translate(-camara.x, -camara.y);
+  if (MUNDO === 2) dibujarAtmosfera();
   ctx.drawImage(mundoCv, 0, 0);
-  // casa y panel solar
-  dibujarEnSuperficie(SPR.caja, casa.x - 14, casa.y);
-  dibujarEnSuperficie(SPR.mesa, mesa.x, mesa.y);
-  for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
-  if (nave.descubierta) {
+  if (MUNDO === 1) {
+    dibujarEnSuperficie(SPR.caja, casa.x - 14, casa.y);
+    dibujarEnSuperficie(SPR.mesa, mesa.x, mesa.y);
+    for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
+  } else dibujarPlaneta2();
+  if (nave.descubierta && !despegue) { // al despegar, el Make-o-matic se va en la nave
     dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);
     dibujarEnSuperficie(SPR.makeomatic, robot.x, robot.y);
     if (nave.carga < 100 && Math.floor(tiempo * 2) % 2) dibujarEnSuperficie(SPR.chispa, robot.panel[0], robot.panel[1] - 0);
@@ -1429,4 +1512,4 @@ irAPortada();
 requestAnimationFrame(bucle);
 
 // Exponer para pruebas
-window.AM = { get lista() { return lista; }, gato, inv, nave, mesa, robot, get ramas() { return ramas; }, get andamios() { return andamios; }, usarObjeto, abrirMesa, get rocas() { return rocas; }, get estado() { return estado; }, T, idx, tipo, morder, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };
+window.AM = { get lista() { return lista; }, gato, inv, nave, mesa, robot, get ramas() { return ramas; }, get andamios() { return andamios; }, usarObjeto, abrirMesa, get rocas() { return rocas; }, get estado() { return estado; }, get T() { return T; }, idx, tipo, morder, get MUNDO() { return MUNDO; }, explotar, empezar, abrirMakeomatic, actualizar, dibujar, camara };

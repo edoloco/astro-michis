@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "io.github.edoloco.astromichis"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // en GitHub Actions el número de compilación sube solo, así Android acepta la actualización
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,7 +23,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Firma fija (guardada en la repo) para que cada APK nuevo se instale encima del anterior
+    signingConfigs {
+        fija {
+            storeFile file('astromichis.keystore')
+            storePassword 'astromichis'
+            keyAlias 'astromichis'
+            keyPassword 'astromichis'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.fija
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

@@ -34,6 +34,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Marcar el número de versión (para el aviso de actualización)
+        run: echo "{\"build\":${GITHUB_RUN_NUMBER}}" > www/version.json
+
       - name: Copiar el juego al proyecto Android
         run: npx cap sync android
 
@@ -55,6 +58,6 @@ jobs:
         run: |
           gh release delete apk --cleanup-tag --yes || true
           gh release create apk AstroMichis.apk \
-            --title "Astro Michis (última versión)" \
+            --title "Astro Michis build ${GITHUB_RUN_NUMBER}" \
             --notes "APK de prueba generado automáticamente desde el commit ${GITHUB_SHA::7}. Descárgalo en tu Android y ábrelo (acepta instalar apps de origen desconocido)." \
             --target "$GITHUB_SHA"

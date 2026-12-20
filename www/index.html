@@ -20,11 +20,15 @@
         <span class="etq">Mochila</span>
         <span class="ico hierro"></span><b id="h-bolsa-hierro">0</b>
         <span class="ico polvora"></span><b id="h-bolsa-polvora">0</b>
+        <span class="m2 ico carbon"></span><b class="m2" id="h-bolsa-carbon">0</b>
+        <span class="m2 ico hojas"></span><b class="m2" id="h-bolsa-hojas">0</b>
       </div>
       <div class="fila" title="Guardado a salvo">
         <span class="etq">Guardado</span>
         <span class="ico hierro"></span><b id="h-hierro">0</b>
         <span class="ico polvora"></span><b id="h-polvora">0</b>
+        <span class="m2 ico carbon"></span><b class="m2" id="h-carbon">0</b>
+        <span class="m2 ico hojas"></span><b class="m2" id="h-hojas">0</b>
       </div>
       <div class="fila">
         <span class="ico rama"></span><b id="h-ramas">0</b>
@@ -43,6 +47,9 @@
     </div>
   </div>
 
+  <div id="hud-vuelo" class="oculto">
+    <div class="fila"><span class="etq">Energía</span><div class="barra"><div id="h-energia"></div></div></div>
+  </div>
   <div id="aviso" class="oculto"></div>
   <div id="cartel" class="oculto"></div>
 
@@ -66,6 +73,11 @@
 
   <div id="portada" class="oculto">
     <div id="empezar">Pulsa A o toca para empezar</div>
+    <div id="opciones-portada" class="oculto">
+      <button id="b-continuar">Continuar: planeta verde</button>
+      <button id="b-nuevo">Nuevo juego</button>
+    </div>
+    <button id="b-actualizar" class="oculto">¡Nueva versión! Toca para actualizar</button>
   </div>
 
   <div id="final" class="oculto">
@@ -88,5 +100,6 @@
 </div>
 <script src="sprites.js"></script>
 <script src="juego.js"></script>
+<script src="capitulo2.js"></script>
 </body>
 </html>

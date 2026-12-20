@@ -4,7 +4,7 @@ const PALETA = {
   k: '#000000', y: '#ffec27', c: '#29adff', B: '#29adff', b: '#5b6ee1', W: '#ebedfc',
   r: '#be1649', R: '#ff004d', w: '#ffffff', g: '#c2c3c7', G: '#9e9e9e',
   o: '#ffa300', l: '#c2c3c7', p: '#9d8fc0', P: '#4a3f6b', n: '#8a5a2b', N: '#5e3a1a',
-  Y: '#ffec27', O: '#bfae1f', m: '#a87b4f', t: '#6b6b73',
+  Y: '#ffec27', O: '#bfae1f', m: '#a87b4f', t: '#6b6b73', v: '#00e436', V: '#008751',
 };
 
 const SPRITES = {
@@ -36,6 +36,9 @@ const SPRITES = {
   mesa: ['..t....kk...', '..tt..k..k..', 'mmmmmmmmmmmm', 'NnnnnnnnnnnN', '.N........N.', '.N.mmmmmm.N.', '.N........N.'],
   // Destello de carga sobre el panel
   chispa: ['y', '.', '.', '.', '.', '.', '.', '.'],
+  // Árbol del planeta verde (y sin ramas, mientras vuelven a crecer)
+  arbol: ['...vvvv...', '.vvvVvvvv.', 'vvVvvvvVvv', 'vvvvvVvvvv', '.vVvvvvvV.', '..vvnnvv..', '....nN....', '....nN....', '....nN....', '...nnNN...'],
+  arbolPelado: ['..........', '..........', '...vvvv...', '..vvVvvv..', '...vvvv...', '.....n....', '....nN....', '....nN....', '....nN....', '...nnNN...'],
   // Bomba
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };

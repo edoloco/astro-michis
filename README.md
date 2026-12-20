@@ -5,6 +5,7 @@ La nave funciona con energía solar y está estropeada: mientras se carga, el mi
 para repararla y poder salir a explorar el universo en busca de comida y recursos.
 
 - **Descargar para Android (APK):** https://github.com/edoloco/astro-michis/releases/tag/apk
+- **Actualizar:** cuando hay una versión nueva, la portada del juego muestra el botón *¡Nueva versión!*; al tocarlo se descarga el APK nuevo y se instala encima (se conserva el avance).
 
 ## Cómo se juega
 
@@ -36,13 +37,36 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
     - 1 hierro → 2 vigas
     - 3 hierro → reparar el casco · 3 hierro → reparar el motor
     - 1 pólvora + 1 hierro → 1 explosivo (las rocas solo se rompen con explosivos; la pólvora está en lo profundo)
-11. Con la nave reparada y la batería solar al 100 %, ¡a despegar!
+11. Con la nave reparada y la batería solar al 100 %, ¡a despegar! El Make-o-matic se va en la nave con el michi.
+
+## Viaje guiado: el campo de asteroides
+
+El Make-o-matic sabe que hay muchos planetas con recursos, pero no tiene un mapa espacial; solo recuerda un lugar seguro.
+Michi y el robot viajan **encima de la nave**, que se ve siempre de lado mirando hacia donde vuela.
+
+| Acción | Móvil | Teclado |
+|---|---|---|
+| Dirección | joystick | flechas o WASD |
+| **Acelerar** | **A** | Z o J |
+| **Frenar** | **B** | Espacio, X o K |
+| **Disparar** | **X** | C o L |
+
+Una **flecha amarilla** marca el camino. Hay que romper asteroides a disparos, pero la energía se acaba,
+los asteroides vuelven a romper la nave y esta cae en un planeta…
+
+## Mundo 2: el planeta verde
+
+1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar ramas (vuelven a crecer).
+2. Bajo tierra hay **hierro**, **carbón**, **hojas**, **pólvora** y bolsas de **lava** (¡quema!). El núcleo vuelve a ser de obsidiana.
+3. Aquí no hay mesa de trabajo: el Make-o-matic hace cuerda y andamios, además de vigas y explosivos.
+4. Reparar la nave: casco = 4 hierro · motor = 3 carbón + 2 hierro.
+5. El avance se guarda: en la portada aparece **Continuar: planeta verde**.
 
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene toda la lógica; `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
-- `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal y a pantalla completa).
+- `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.
 
 ## Desarrollo
@@ -59,4 +83,3 @@ Si cambias los iconos (`www/img/icono.png`) o la portada (`www/img/titulo.png`),
 
 - Nuevos planetas con materiales distintos (y nuevas recetas del Make-o-matic).
 - Comida que encontrar en el espacio (¡el michi sigue con hambre!).
-- Guardar la partida.
