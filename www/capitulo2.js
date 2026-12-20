@@ -4,21 +4,25 @@
 // ============================================================
 
 // ---------- guardar avance ----------
-function hayGuardado() { try { return localStorage.getItem('am_capitulo') === '2'; } catch (e) { return false; } }
+function hayGuardado() { try { return !!localStorage.getItem('am_partida') || localStorage.getItem('am_capitulo') === '2'; } catch (e) { return false; } }
 function guardarAvance(cap) { try { localStorage.setItem('am_capitulo', String(cap)); } catch (e) { /* sin almacenamiento */ } }
 function prepararPortada() {
   const g = hayGuardado();
   $('opciones-portada').classList.toggle('oculto', !g);
   $('empezar').classList.toggle('oculto', g);
+  const d = g && leerPartida();
+  const lugar = d ? ((d.mapa && d.mapa.nombres && d.mapa.nombres[d.lugar]) || LUGARES[d.lugar].nombre0) : 'Planeta verde';
+  $('b-continuar').textContent = 'Continuar: ' + lugar;
 }
 function continuarGuardado() {
   activarAudio();
   $('portada').classList.add('oculto');
-  empezarPlaneta2(true);
+  const d = leerPartida();
+  if (d) continuarPartida(d); else empezarPlaneta2(true);
 }
 $('b-continuar').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.pointerType === 'touch') mostrarTactil(); if (estado === 'portada') continuarGuardado(); });
 $('b-nuevo').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.pointerType === 'touch') mostrarTactil(); empezar(); });
-prepararPortada();
+document.addEventListener('DOMContentLoaded', prepararPortada);
 
 // ---------- aviso de versión nueva ----------
 const URL_APK = 'https://github.com/edoloco/astro-michis/releases/download/apk/AstroMichis.apk';
@@ -47,8 +51,8 @@ revisarActualizacion();
 const PLANETA2 = { x: 2900, y: -260, r: 210 };
 let vuelo = null;
 let terreno = { x: 0, y: 0 }; // dónde está en el espacio el centro del terreno cargado
-let terrenoCargado = true;
-function vueloActivo() { return !!vuelo && (estado === 'vuelo' || estado === 'dialogo'); }
+let terrenoCargado = true, terrenoDe = 'asteroide'; // cuál lugar está cargado
+function vueloActivo() { return !!vuelo && (estado === 'vuelo' || estado === 'dialogo' || estado === 'gps'); }
 const aLocal = (x, y) => [x - terreno.x + CX, y - terreno.y + CY];
 const aEspacio = (x, y) => [x - CX + terreno.x, y - CY + terreno.y];
 
@@ -92,7 +96,7 @@ function iniciarVuelo() {
     const i = idx(nave.x0 + x, nave.y0 + y);
     if (T[i] === NAVE) quitarCelda(i);
   }
-  terreno = { x: 0, y: 0 }; terrenoCargado = true;
+  terreno = { x: 0, y: 0 }; terrenoCargado = true; terrenoDe = 'asteroide';
   const p = aEspacio(nave.x0 + nave.w / 2, nave.y0 + nave.h / 2), cam = aEspacio(camara.x, camara.y);
   camara.x = cam[0]; camara.y = cam[1];
   vuelo = {
@@ -147,20 +151,23 @@ function soltarTerreno() {
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
   rocas = []; andamios = []; ramas = [];
-  terrenoCargado = false;
+  terrenoCargado = false; terrenoDe = null;
 }
 // genera el planeta verde cuando la nave se acerca
 function cargarPlaneta() {
   const v = vuelo;
   if (v.planeta.cargado) return;
   if (terrenoCargado) soltarTerreno();
-  generarMundo2((Math.random() * 1e9) | 0);
+  generarMundo2(semillas.verde);
+  terrenoDe = 'verde';
   terreno = { x: v.planeta.x, y: v.planeta.y }; terrenoCargado = true;
   v.planeta.cargado = true;
 }
 
 function actualizarVuelo(dt) {
+  if (vuelo.libre) { actualizarVueloLibre(dt); return; }
   const v = vuelo, P = v.planeta;
+  registrarRuta(v.x, v.y);
   v.t += dt;
   v.tDisparo -= dt;
   const dir = [Math.cos(v.ang), Math.sin(v.ang)];
@@ -243,7 +250,22 @@ function actualizarVuelo(dt) {
     camara.temblor = 0.1;
     if (k >= 1) { estrellarseEnPlaneta(); return; }
   }
-  // asteroides
+  actualizarCampo(v, dt);
+  // cámara: sigue a la nave; cerca de un planeta, "abajo" vuelve a ser su centro
+  const k = Math.min(1, dt * 8);
+  camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
+  let zObj = 1.3, angObj = 0;
+  if (v.fase === 'salida') { zObj = lerp(ZOOM, 1.3, clamp((v.t - 1) / 2.5, 0, 1)); const up = [v.x - v.asteroide.x, v.y - v.asteroide.y]; angObj = Math.atan2(up[0], -up[1]); }
+  if (v.fase === 'caida') {
+    const kk = v.t3 / v.T, up = [v.x - P.x, v.y - P.y];
+    if (kk > 0.45) angObj = Math.atan2(up[0], -up[1]);
+    if (kk > 0.7) zObj = ZOOM;
+  }
+  camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
+  girarCamara(dt, angObj, 2);
+}
+// asteroides, disparos y chispas del viaje
+function actualizarCampo(v, dt) {
   for (const a of v.ast) {
     a.x += a.vx * dt; a.y += a.vy * dt;
     if (a.cazador && v.fase === 'sinEnergia') { const dx = v.x - a.x, dy = v.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx += dx / d * 40 * dt; a.vy += dy / d * 40 * dt; }
@@ -255,6 +277,7 @@ function actualizarVuelo(dt) {
       v.vx -= dx / (d || 1) * 50; v.vy -= dy / (d || 1) * 50;
       camara.temblor = 0.3; SFX.golpe();
       if (v.fase === 'volar') v.energia -= 10; else v.golpes++;
+      if (v.libre) v.energia = Math.max(v.energia, 0);
     }
   }
   for (const b of v.balas) {
@@ -277,18 +300,6 @@ function actualizarVuelo(dt) {
   v.part = v.part.filter(p => p.t > 0);
   v.energia = Math.max(0, v.energia);
   $('h-energia').style.width = v.energia + '%';
-  // cámara: sigue a la nave; cerca de un planeta, "abajo" vuelve a ser su centro
-  const k = Math.min(1, dt * 8);
-  camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
-  let zObj = 1.3, angObj = 0;
-  if (v.fase === 'salida') { zObj = lerp(ZOOM, 1.3, clamp((v.t - 1) / 2.5, 0, 1)); const up = [v.x - v.asteroide.x, v.y - v.asteroide.y]; angObj = Math.atan2(up[0], -up[1]); }
-  if (v.fase === 'caida') {
-    const kk = v.t3 / v.T, up = [v.x - P.x, v.y - P.y];
-    if (kk > 0.45) angObj = Math.atan2(up[0], -up[1]);
-    if (kk > 0.7) zObj = ZOOM;
-  }
-  camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
-  girarCamara(dt, angObj, 2);
 }
 
 // la nave choca contra el planeta verde: sin cortes, se sigue jugando ahí mismo
@@ -309,7 +320,7 @@ function dibujarNaveConTripulacion(x, y, ang, giro) {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.rotate(ang + giro);
-  if (Math.cos(ang) < 0) ctx.scale(1, -1); // apuntando a la izquierda: se voltea para que la tripulación vaya arriba
+  if (Math.cos(ang - camara.ang) < 0) ctx.scale(1, -1); // apuntando a la izquierda en pantalla: se voltea para que la tripulación vaya arriba
   const ox = -17, oy = -10;
   ctx.drawImage(n, ox, oy);
   ctx.drawImage(SPR.quieto, ox + 10, oy + 1 - 10); // el michi arriba de la nave
@@ -325,6 +336,7 @@ function dibujarFlecha(x, y, ang) {
   ctx.restore();
 }
 function dibujarVuelo() {
+  if (vuelo.libre) { dibujarVueloLibre(); return; }
   const v = vuelo, z = camara.z, P = v.planeta, A = v.asteroide;
   dibujarFondo(1);
   if (sucio && terrenoCargado) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
@@ -372,7 +384,7 @@ function generarMundo2(semilla) {
   MUNDO = 2;
   prepararMundo(210, 34);
   const rng = mulberry32(semilla);
-  rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set();
+  rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set(); lavaAct = new Set();
   const ac = -Math.PI / 2 + 0.1; // donde cae la nave: junto a un lago
   const C = s => rgb(s);
   const pasto = ['#00e436', '#3aa335', '#008751', '#2fbf4a'].map(C);
@@ -416,7 +428,7 @@ function generarMundo2(semilla) {
   const lava = ['#ff6a00', '#ffa300', '#ff004d', '#ffec27'].map(C);
   for (let k = 0; k < 34; k++) { const [x, y] = enAnillo(R_NUCLEO + 10, R - 12); mancha(x, y, 2.4 + rng() * 1.6, HIERRO, hierro); }
   for (let k = 0; k < 26; k++) { const [x, y] = enAnillo(R_NUCLEO + 8, R - 30); mancha(x, y, 2.6 + rng() * 1.8, CARBON, carbon); }
-  for (let k = 0; k < 16; k++) { const [x, y] = enAnillo(R * 0.5, R - 14); mancha(x, y, 2.5 + rng() * 1.2, HOJAS, hojas); }
+  for (let k = 0; k < 40; k++) { const [x, y] = enAnillo(R * 0.45, R - 12); mancha(x, y, 3 + rng() * 1.6, HOJAS, hojas); }
   for (let k = 0; k < 10; k++) { const [x, y] = enAnillo(R_NUCLEO + 8, R * 0.6); mancha(x, y, 2.6 + rng() * 1.2, POLVORA, polvora); }
   for (let k = 0; k < 9; k++) { const [x, y] = enAnillo(R_NUCLEO + 10, R * 0.55); mancha(x, y, 4 + rng() * 4, LAVA, lava); }
   // vetas cerca del lugar del choque para empezar
@@ -456,8 +468,8 @@ function generarMundo2(semilla) {
 // al continuar una partida guardada: el planeta se genera de nuevo
 function empezarPlaneta2(desdeGuardado) {
   vuelo = null;
-  generarMundo2((Math.random() * 1e9) | 0);
-  terreno = { x: PLANETA2.x, y: PLANETA2.y }; terrenoCargado = true;
+  generarMundo2(semillas.verde);
+  terreno = { x: PLANETA2.x, y: PLANETA2.y }; terrenoCargado = true; terrenoDe = 'verde';
   prepararLlegada(desdeGuardado);
   camara.x = gato.x; camara.y = gato.y; camara.z = ZOOM;
   const up = arribaLocal(gato.x, gato.y); camara.ang = Math.atan2(up[0], -up[1]);
@@ -468,6 +480,7 @@ function prepararLlegada(desdeGuardado) {
   Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 2, sel: 'andamio', pxHierro: 0, pxPolvora: 0, pxCarbon: 0, pxHojas: 0 });
   bombas = []; despegue = null; comioPez = false;
   aparecerEnCasa();
+  llegarA('verde');
   $('hud').classList.remove('oculto');
   etiquetasBotones('juego');
   guardarAvance(2);
@@ -483,31 +496,52 @@ function prepararLlegada(desdeGuardado) {
   ], () => aviso(desdeGuardado ? 'Busca hierro y carbón bajo tierra' : '¡Atrapa el pez del lago!', 3));
 }
 
-// ---------- agua: cada celda es una partícula que cae hacia el centro ----------
-let aguaAct = new Set(), tAgua = 0;
+// ---------- agua y lava: cada celda es una partícula que cae hacia el centro ----------
+// La lava cae más lento. Si la lava toca el agua, se enfría y se vuelve piedra (y el agua se evapora).
+let aguaAct = new Set(), lavaAct = new Set(), tAgua = 0, tLava = 0;
 const DIR8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-function despertarAgua(i) {
+const COL_PIEDRA = ['#4a4a55', '#5f5f66', '#3a3a44'].map(rgb);
+function despertarAgua(i) { // despierta el agua y la lava vecinas
   const x = i % W, y = (i / W) | 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     if (!enMundo(x + dx, y + dy)) continue;
     const j = idx(x + dx, y + dy);
-    if (T[j] === AGUA) aguaAct.add(j);
+    if (T[j] === AGUA) aguaAct.add(j); else if (T[j] === LAVA) lavaAct.add(j);
   }
 }
 function actualizarAgua(dt) {
-  if (!aguaAct.size) { tAgua = 0; return; }
-  tAgua += dt;
-  let pasos = 0;
-  while (tAgua >= 1 / 45 && pasos < 3) { tAgua -= 1 / 45; pasos++; pasoAgua(); }
-  if (pasos === 3) tAgua = 0;
+  if (aguaAct.size) {
+    tAgua += dt;
+    let pasos = 0;
+    while (tAgua >= 1 / 45 && pasos < 3) { tAgua -= 1 / 45; pasos++; aguaAct = pasoFluido(AGUA, aguaAct); }
+    if (pasos === 3) tAgua = 0;
+  } else tAgua = 0;
+  if (lavaAct.size) {
+    tLava += dt;
+    if (tLava >= 1 / 9) { tLava = 0; lavaAct = pasoFluido(LAVA, lavaAct); }
+  } else tLava = 0;
 }
-function pasoAgua() {
+function vaciarCelda(i) { T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1; pintar(i); despertarAgua(i); }
+// lava + agua = piedra
+function enfriar(iLava, iAgua) {
+  T[iLava] = PIEDRA; colExtra[iLava] = COL_PIEDRA[ruido[iLava] % 3]; vis[iLava] = 1; pintar(iLava);
+  vaciarCelda(iAgua);
+  const x = iAgua % W, y = (iAgua / W) | 0;
+  for (let k = 0; k < 3; k++) particula(x, y, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, '#ebedfc', 0.6); // vapor
+  if (Math.random() < 0.2) ruidoS(0.15, 0.04, 2500);
+}
+function pasoFluido(tf, act) {
+  const otro = tf === AGUA ? LAVA : AGUA, nuevo = new Set();
   const d2 = i => { const x = i % W - CX, y = ((i / W) | 0) - CY; return x * x + y * y; };
-  const lista = [...aguaAct].sort((a, b) => d2(a) - d2(b)); // primero las de más abajo
-  aguaAct = new Set();
+  const lista = [...act].sort((a, b) => d2(a) - d2(b)); // primero las de más abajo
+  const guardar = (t, j) => { if (t === tf) nuevo.add(j); else if (t === otro) (tf === AGUA ? lavaAct : aguaAct).add(j); };
   for (const i of lista) {
-    if (T[i] !== AGUA) continue;
+    if (T[i] !== tf) continue;
     const x = i % W, y = (i / W) | 0;
+    // ¿toca el otro fluido?
+    let mezcla = -1;
+    for (const [dx, dy] of DIR8) { if (!enMundo(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (T[j] === otro) { mezcla = j; break; } }
+    if (mezcla >= 0) { if (tf === LAVA) enfriar(i, mezcla); else enfriar(mezcla, i); continue; }
     const gx = CX - (x + 0.5), gy = CY - (y + 0.5), r0 = Math.hypot(gx, gy);
     const k = Math.round(Math.atan2(gy, gx) / (Math.PI / 4)) & 7; // dirección hacia el centro
     const s = Math.random() < 0.5 ? 1 : -1;
@@ -518,13 +552,19 @@ function pasoAgua() {
       const j = idx(nx, ny), t = T[j];
       if (t !== TUNEL && t !== VACIO) continue;
       if (c >= 3 && Math.hypot(CX - (nx + 0.5), CY - (ny + 0.5)) > r0 - 0.05) continue; // de lado solo si baja
-      T[j] = AGUA; colExtra[j] = colExtra[i]; vis[j] = 1;
+      T[j] = tf; colExtra[j] = colExtra[i]; vis[j] = 1;
       T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1;
       pintar(i); pintar(j);
-      aguaAct.add(j); despertarAgua(i);
+      nuevo.add(j);
+      // despertar a los vecinos de la celda que quedó libre
+      for (let ddy = -1; ddy <= 1; ddy++) for (let ddx = -1; ddx <= 1; ddx++) {
+        if (!enMundo(x + ddx, y + ddy)) continue;
+        const v = idx(x + ddx, y + ddy); guardar(T[v], v);
+      }
       break;
     }
   }
+  return nuevo;
 }
 
 // ---------- peces ----------
@@ -586,11 +626,16 @@ function dibujarAtmosfera() {
 function dibujarPlaneta2() {
   for (const a of arboles) dibujarEnSuperficie(a.cd > 0 ? SPR.arbolPelado : SPR.arbol, a.x, a.y);
   dibujarPeces();
+  dibujarNaveSuelo();
+}
+// la nave en el suelo: estrellada (inclinada y echando humo) o estacionada
+function dibujarNaveSuelo() {
   if (naveCaida && !despegue && !vuelo) {
     const up = arribaLocal(naveCaida.x, naveCaida.y), im = SPR.naveLado;
     ctx.save();
     ctx.translate(Math.round(naveCaida.x), Math.round(naveCaida.y));
     ctx.rotate(Math.atan2(up[0], -up[1]) + (nave.reparada < 2 ? 0.28 : 0));
+    ctx.scale(naveCaida.cara || 1, 1);
     ctx.drawImage(im, -Math.floor(im.width / 2), -im.height + 3);
     ctx.restore();
     if (nave.reparada < 2 && Math.random() < 0.3) {
@@ -617,4 +662,4 @@ function textoPista2() {
 }
 
 // para las pruebas automáticas
-if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ iniciarVuelo, empezarPlaneta2, generarMundo2, cargarPlaneta, get vuelo() { return vuelo; }, get arboles() { return arboles; }, get peces() { return peces; }, get aguaAct() { return aguaAct; }, get terrenoCargado() { return terrenoCargado; }, get comioPez() { return comioPez; } }));
+if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ iniciarVuelo, empezarPlaneta2, generarMundo2, cargarPlaneta, despertarAgua, get vuelo() { return vuelo; }, get arboles() { return arboles; }, get peces() { return peces; }, get aguaAct() { return aguaAct; }, get terrenoCargado() { return terrenoCargado; }, get comioPez() { return comioPez; } }));

@@ -65,11 +65,18 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 3. Aquí no hay mesa de trabajo: el Make-o-matic hace cuerda y andamios, además de vigas y explosivos.
 4. Reparar la nave: casco = 4 hierro · motor = 3 carbón + 2 hierro.
 5. Hojas: 2 hojas → 1 fibra vegetal · 2 fibras vegetales → 1 papel.
-6. El avance se guarda: en la portada aparece **Continuar: planeta verde**.
+6. Para salir del planeta verde hace falta un **mapa**: el Make-o-matic pide **50 hojas** para mejorar la nave con un **GPS**.
+7. El GPS es un mapa (marco gris, fondo negro) que registra los lugares visitados y el camino de la nave. El Make-o-matic
+   enseña a usarlo: **poner nombre** a los planetas y **marcar un destino** para que la flecha amarilla lo indique al volar.
+   Hasta aprenderlo no se puede despegar. En pleno vuelo, el botón **II** (o Esc) abre el mapa.
+8. La **lava** también está hecha de partículas, pero cae más lento. Si toca el agua se enfría y se vuelve **piedra** (el agua se evapora).
+9. Con el mapa listo se viaja libremente entre los lugares conocidos: la nave despega, se pilota y **aterriza sola** al llegar.
+   Así se puede volver al asteroide hogar y regresar al planeta verde.
+10. La partida se guarda (lugar, materiales guardados, nave y mapa): en la portada aparece **Continuar**.
 
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.

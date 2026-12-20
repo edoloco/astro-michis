@@ -86,7 +86,7 @@ const SFX = {
 // ============================================================
 let W = 360, H = 360, CX = 180, CY = 180, R = 155;
 let MUNDO = 1; // 1 = asteroide hogar, 2 = planeta verde
-const AGUA = 11, LAVA = 12, CARBON = 13, HOJAS = 14, PASTO = 15;
+const AGUA = 11, LAVA = 12, CARBON = 13, HOJAS = 14, PASTO = 15, PIEDRA = 16; // PIEDRA: lava enfriada por el agua
 const VACIO = 0, TUNEL = 1, TIERRA = 2, CORTEZA = 3, ROCA = 4, HIERRO = 5, POLVORA = 6, VIGA = 7, NAVE = 8, NUCLEO = 9, ANDAMIO = 10;
 let R_NUCLEO = 30;
 let N = W * H;
@@ -123,7 +123,7 @@ const COL = {
 const idx = (x, y) => y * W + x;
 const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
-const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA;
 const solidoRoca = t => t >= TIERRA && t !== AGUA;
 const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA || t === CARBON || t === HOJAS || t === PASTO;
 
@@ -392,6 +392,7 @@ function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
   Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 });
   vistos = {};
+  reiniciarMapa();
   particulas = []; bombas = []; despegue = null;
   aparecerEnCasa();
   estrellas = [];
@@ -671,7 +672,7 @@ function abrirMakeomatic() {
         hacer: () => { inv.hierro -= 4; nave.reparada = 1; SFX.comprar(); decirEnPanel('¡Casco reparado! El motor necesita carbón para funcionar.'); } });
       else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 carbón + 2 hierro', ok: () => (inv.carbon || 0) >= 3 && inv.hierro >= 2,
         motivo: () => (inv.carbon || 0) < 3 ? 'Necesito 3 carbón. Búscalo bajo tierra.' : 'Necesito 2 hierro.',
-        hacer: () => { inv.carbon -= 3; inv.hierro -= 2; nave.reparada = 2; SFX.comprar(); decirEnPanel(nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'); } });
+        hacer: () => { inv.carbon -= 3; inv.hierro -= 2; nave.reparada = 2; SFX.comprar(); decirEnPanel('¡Motor reparado! Pero sin mapa nos perderíamos en el espacio: tráeme 50 HOJAS y construiré un GPS.'); } });
     }
     else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
       motivo: () => 'El casco necesita 3 hierro.',
@@ -682,9 +683,10 @@ function abrirMakeomatic() {
     ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
       motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo.' : 'Necesito 1 hierro para la carcasa.',
       hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); decirEnPanel(`¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`); } });
-    ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : nave.carga < 100 ? `carga ${Math.floor(nave.carga)}%` : '¡listo!',
-      ok: () => nave.reparada >= 2 && nave.carga >= 100,
-      motivo: () => nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : 'La batería solar aún no está llena. Sigue explorando mientras carga.',
+    opcionesMapa(ops);
+    ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : faltaMapa() ? 'falta el mapa' : nave.carga < 100 ? `carga ${Math.floor(nave.carga)}%` : '¡listo!',
+      ok: () => nave.reparada >= 2 && nave.carga >= 100 && !faltaMapa(),
+      motivo: () => nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || 'La batería solar aún no está llena. Sigue explorando mientras carga.',
       hacer: () => { cerrarLista(); empezarDespegue(); } });
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
     return ops;
@@ -1127,6 +1129,7 @@ function guardarMochila(donde) {
   if (!partes.length) return;
   aviso(`Guardado en ${donde}: ${partes.join(' y ')}`);
   SFX.guardar();
+  guardarPartida();
 }
 
 function descubrirNave() {
@@ -1270,6 +1273,7 @@ function empezar() {
 }
 
 function empezarDespegue() {
+  if (mapa.listo) { iniciarVueloLibre(); return; } // con mapa se viaja libremente entre lugares conocidos
   if (MUNDO === 1) { iniciarVuelo(); return; } // desde el asteroide la nave se pilota (capitulo2.js)
   estado = 'despegue';
   pista('');
@@ -1398,7 +1402,11 @@ function actualizar(dt) {
       if (muerteT <= 0) { aparecerEnBase(); estado = 'juego'; }
       break;
     case 'vuelo':
+      if (pulsado.pausa && mapa.gps) { abrirGps(); return; } // en vuelo, II abre el mapa
       actualizarVuelo(dt);
+      return;
+    case 'gps':
+      actualizarGps(dt);
       return;
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
@@ -1545,6 +1553,7 @@ function dibujarTerreno() {
     dibujarEnSuperficie(SPR.caja, casa.x - 14, casa.y);
     dibujarEnSuperficie(SPR.mesa, mesa.x, mesa.y);
     for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
+    dibujarNaveSuelo(); // la nave estacionada al volver al asteroide
   } else dibujarPlaneta2();
   if (nave.descubierta && !despegue && !vuelo) { // al despegar, el Make-o-matic se va en la nave
     dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);

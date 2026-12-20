@@ -40,6 +40,23 @@
   </div>
   <div id="pista" class="oculto"></div>
 
+  <div id="gps" class="oculto">
+    <canvas id="gps-cv" width="320" height="180"></canvas>
+    <div id="gps-lado">
+      <div id="gps-titulo">Mapa GPS</div>
+      <div id="gps-sel"></div>
+      <div id="gps-texto"></div>
+      <button class="boton" id="gps-destino"><span class="bn">Marcar destino</span><span class="bc">la flecha te guía</span></button>
+      <button class="boton" id="gps-nombre-b"><span class="bn">Poner nombre</span></button>
+      <button class="boton" id="gps-cerrar"><span class="bn">Cerrar</span></button>
+    </div>
+    <div id="gps-nombre" class="oculto">
+      <div>Nombre para <b id="gps-nombre-de"></b>:</div>
+      <input id="gps-input" maxlength="18" autocomplete="off" spellcheck="false">
+      <button class="boton" id="gps-ok"><span class="bn">Listo</span></button>
+    </div>
+  </div>
+
   <div id="dialogo" class="oculto">
     <canvas id="retrato" width="12" height="14"></canvas>
     <div id="dialogo-cuerpo">
@@ -80,5 +97,6 @@
 <script src="sprites.js"></script>
 <script src="juego.js"></script>
 <script src="capitulo2.js"></script>
+<script src="capitulo3.js"></script>
 </body>
 </html>

@@ -146,3 +146,18 @@ body.mundo2 .m2 { display: inline-block; }
 #panel-items .item small { font-size: calc(var(--u) * 5.5); font-weight: 700; color: #c2c3c7; }
 .ico.fibra { background: repeating-linear-gradient(80deg, #7a9a3a 0 25%, #c8d68a 25% 40%); }
 .ico.papel { background: #f4f0e0; box-shadow: inset calc(var(--u) * -1.5) calc(var(--u) * -1.5) 0 #c9c2a8; }
+
+/* Mapa GPS (como el dibujo: marco gris, fondo negro, planetas unidos por el camino) */
+#gps { position: absolute; inset: 0; background: #262b5b; display: flex; gap: calc(var(--u) * 4); padding: calc(var(--u) * 5); z-index: 5; }
+#gps-cv { flex: 1.6; min-width: 0; height: 100%; object-fit: contain; image-rendering: pixelated; touch-action: none; }
+#gps-lado { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 2.5); overflow-y: auto; touch-action: pan-y;
+  background: #306080; border: calc(var(--u) * 1.6) solid #fff; padding: calc(var(--u) * 4); }
+#gps-titulo { font-size: calc(var(--u) * 9); font-weight: 900; color: #ffec27; text-shadow: 0 calc(var(--u) * .6) 0 #000; }
+#gps-sel { font-size: calc(var(--u) * 7.5); font-weight: 900; }
+#gps-texto { font-size: calc(var(--u) * 6.2); font-weight: 600; line-height: 1.25; color: #ffcc66; }
+#gps-lado .boton { min-height: calc(var(--u) * 18); }
+#gps-lado .boton .bn { font-size: calc(var(--u) * 8); }
+#gps-nombre { position: absolute; left: 50%; top: calc(var(--u) * 8); transform: translateX(-50%); width: 60%;
+  background: #1d2b53; border: calc(var(--u) * 1.6) solid #ffec27; padding: calc(var(--u) * 5); display: flex; flex-direction: column; gap: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 7); font-weight: 700; }
+#gps-input { font: inherit; font-size: calc(var(--u) * 9); padding: calc(var(--u) * 2) calc(var(--u) * 3); user-select: text; -webkit-user-select: text; touch-action: auto; }
