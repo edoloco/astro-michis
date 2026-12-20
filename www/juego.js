@@ -1557,9 +1557,9 @@ let ultimo = performance.now();
 function bucle(t) {
   const dt = Math.min((t - ultimo) / 1000, 1 / 30);
   ultimo = t;
-  actualizar(dt);
-  dibujar();
+  // pase lo que pase, el juego sigue corriendo: un error no debe congelarlo
   requestAnimationFrame(bucle);
+  try { actualizar(dt); dibujar(); } catch (e) { console.error(e); }
 }
 ctx.imageSmoothingEnabled = false;
 // arranca cuando todos los scripts (también capitulo2.js) están cargados

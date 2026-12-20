@@ -241,7 +241,7 @@ function actualizarVuelo(dt) {
     v.giro += dt * 6 * (1 - k);
     if (Math.random() < 0.9) chispa(v.x, v.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, Math.random() < 0.5 ? '#5f5f66' : '#ffa300', 0.8);
     camara.temblor = 0.1;
-    if (k >= 1) { aterrizar(); return; }
+    if (k >= 1) { estrellarseEnPlaneta(); return; }
   }
   // asteroides
   for (const a of v.ast) {
@@ -292,7 +292,7 @@ function actualizarVuelo(dt) {
 }
 
 // la nave choca contra el planeta verde: sin cortes, se sigue jugando ahí mismo
-function aterrizar() {
+function estrellarseEnPlaneta() {
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
   const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
