@@ -109,12 +109,15 @@ body.mundo2 .m2 { display: inline-block; }
 /* Panel grande de menús (Make-o-matic, mesa, pausa) */
 #panel { position: absolute; right: calc(var(--u) * 6); top: calc(var(--u) * 6); bottom: calc(var(--u) * 6); width: 56%;
   background: #306080; border: calc(var(--u) * 1.6) solid #fff; padding: calc(var(--u) * 5) calc(var(--u) * 6);
-  display: flex; flex-direction: column; gap: calc(var(--u) * 3); overflow-y: auto; }
+  display: flex; flex-direction: column; gap: calc(var(--u) * 3); overflow-y: auto;
+  touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#panel::-webkit-scrollbar { width: calc(var(--u) * 3); }
+#panel::-webkit-scrollbar-thumb { background: #ffec27; }
 #panel-nombre { font-size: calc(var(--u) * 10); font-weight: 900; color: #ffec27; text-shadow: 0 calc(var(--u) * .6) 0 #000; }
 #panel-texto { font-size: calc(var(--u) * 7.5); font-weight: 600; line-height: 1.25; }
 #panel-tienes { font-size: calc(var(--u) * 6.5); color: #ffcc66; font-weight: 700; }
 #panel-lista { display: flex; flex-direction: column; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 1); }
-.boton { font: inherit; color: #fff; background: #1d2b53; border: calc(var(--u) * 1) solid #1d2b53; text-align: left;
+.boton { touch-action: pan-y; flex: none; font: inherit; color: #fff; background: #1d2b53; border: calc(var(--u) * 1) solid #1d2b53; text-align: left;
   min-height: calc(var(--u) * 22); padding: calc(var(--u) * 2.5) calc(var(--u) * 5);
   display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 1); cursor: pointer; }
 .boton .bn { font-size: calc(var(--u) * 9); font-weight: 900; }

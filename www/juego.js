@@ -613,9 +613,12 @@ function pintarLista() {
     d.className = 'boton' + (k === lista.sel ? ' sel' : '') + (o.ok() ? '' : ' no');
     d.innerHTML = '<span class="bn"></span><span class="bc"></span>';
     d.children[0].textContent = o.n; d.children[1].textContent = o.coste || '';
-    d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lista.sel = k; elegirOpcion(); });
+    // 'click' y no 'pointerdown': así se puede deslizar el dedo para desplazar el menú sin elegir nada
+    d.addEventListener('click', e => { e.stopPropagation(); if (!lista) return; lista.sel = k; elegirOpcion(); });
     cont.appendChild(d);
   });
+  const sel = cont.children[lista.sel];
+  if (sel && lista.mover) { sel.scrollIntoView({ block: 'nearest' }); lista.mover = false; }
 }
 function elegirOpcion() {
   const o = lista.opciones()[lista.sel];
@@ -807,6 +810,8 @@ function enSuelo(up, bajar) {
 }
 
 function actualizarGato(dt) {
+  desatascarGato();
+  if (!gato.vivo) return;
   const ix = ent.x, iy = ent.y;
   const hayEnt = Math.hypot(ix, iy) > 0.3;
   const cavando = ent.a && !gato.noCavar;
@@ -1185,13 +1190,25 @@ function actualizarRocas(dt) {
   }
 }
 function aplastaGato(b) {
-  const gx0 = gato.x - 3, gx1 = gato.x + 3, gy0 = gato.y - 3, gy1 = gato.y + 3;
-  if (b.ox + b.maxx < gx0 || b.ox + b.minx > gx1 || b.oy + b.maxy < gy0 || b.oy + b.miny > gy1) return false;
+  // mismas celdas que usa chocaGato, para que una roca nunca quede encajada en el michi sin aplastarlo
+  const x0 = Math.floor(gato.x - 3), y0 = Math.floor(gato.y - 3);
+  if (b.ox + b.maxx < x0 || b.ox + b.minx > x0 + 5 || b.oy + b.maxy < y0 || b.oy + b.miny > y0 + 5) return false;
   for (const [dx, dy] of b.celdas) {
-    const x = b.ox + dx + 0.5, y = b.oy + dy + 0.5;
-    if (x > gx0 && x < gx1 && y > gy0 && y < gy1) return true;
+    const x = b.ox + dx, y = b.oy + dy;
+    if (x >= x0 && x <= x0 + 5 && y >= y0 && y <= y0 + 5) return true;
   }
   return false;
+}
+// si algo sólido quedó encima del michi (una roca, el andamio, etc.), se le busca el hueco libre más cercano
+function desatascarGato() {
+  if (!chocaGato(gato.x, gato.y)) return;
+  for (let rr = 1; rr <= 8; rr++) {
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2, x = gato.x + Math.cos(a) * rr, y = gato.y + Math.sin(a) * rr;
+      if (!chocaGato(x, y)) { gato.x = x; gato.y = y; gato.vt = gato.vu = 0; return; }
+    }
+  }
+  morir('roca'); // sin ningún hueco: quedó aplastado
 }
 function aterrizar(b) {
   b.estado = 'quieta';
@@ -1352,8 +1369,8 @@ function actualizar(dt) {
       return;
     case 'lista':
       camaraHablando(dt);
-      if (pulsado.arriba) { lista.sel--; SFX.bip(); pintarLista(); }
-      if (pulsado.abajo) { lista.sel++; SFX.bip(); pintarLista(); }
+      if (pulsado.arriba) { lista.sel--; lista.mover = true; SFX.bip(); pintarLista(); }
+      if (pulsado.abajo) { lista.sel++; lista.mover = true; SFX.bip(); pintarLista(); }
       if (pulsado.ok) elegirOpcion();
       else if (pulsado.b || pulsado.pausa) cerrarLista();
       return;
