@@ -39,6 +39,8 @@ const SPRITES = {
   // Árbol del planeta verde (y sin ramas, mientras vuelven a crecer)
   arbol: ['...vvvv...', '.vvvVvvvv.', 'vvVvvvvVvv', 'vvvvvVvvvv', '.vVvvvvvV.', '..vvnnvv..', '....nN....', '....nN....', '....nN....', '...nnNN...'],
   arbolPelado: ['..........', '..........', '...vvvv...', '..vvVvvv..', '...vvvv...', '.....n....', '....nN....', '....nN....', '....nN....', '...nnNN...'],
+  // Pez del lago (mira a la izquierda)
+  pez: ['.ooo..o', 'okoooOo', '.ooo..o'],
   // Bomba
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };

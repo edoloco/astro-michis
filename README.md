@@ -15,7 +15,7 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 | **Cavar** (mantener + dirección) · **hablar / usar** cuando aparece el cartel | **A** | Z o J | A |
 | **Saltar** | **B** | Espacio, X o K | B |
 | Usar objeto (andamio, viga, explosivo) | **X** | C o L | X |
-| Elegir objeto | tocar su icono arriba | Q o E | Y |
+| Abrir la **mochila** (ver lo que llevas y elegir objeto) | botón **Mochila** arriba | E (Q cambia de objeto) | Y |
 | Pausa | II | Esc o P | Start |
 
 ## Reglas del mundo 1: el asteroide hogar
@@ -30,7 +30,7 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 6. Las **rocas caen hacia el centro** del asteroide: si cavas debajo de ellas primero **vibran** y luego **caen**.
    Si te caen encima, el michi muere y **pierde lo que lleva en la mochila** (lo encontrado en esa incursión).
    Las rocas también rompen los andamios de madera.
-7. Las **vigas** de hierro sostienen las rocas: ponte debajo y usa la viga con **X** (va del suelo al techo).
+7. Las **vigas** de hierro sostienen las rocas: elígelas en la mochila y ponlas con **X** (van del suelo al techo). Si una roca tiembla cerca, **X** pone una viga aunque tengas otro objeto en la mano.
 8. En el centro hay un **núcleo de obsidiana** morado oscuro: sirve de piso y es tan duro que ni los explosivos lo rompen.
 9. Al encontrar la nave, el **Make-o-matic** sube a la superficie y se queda junto al **panel solar** (lejos de la mesa de trabajo). Al acercarte aparece un cartel: pulsa **A** para hablar con él. Solo él guarda los minerales: lo que no le entregues se pierde si el michi muere.
 10. El Make-o-matic transmuta materiales:
@@ -42,11 +42,13 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 ## Viaje guiado: el campo de asteroides
 
 El Make-o-matic sabe que hay muchos planetas con recursos, pero no tiene un mapa espacial; solo recuerda un lugar seguro.
-Michi y el robot viajan **encima de la nave**, que se ve siempre de lado mirando hacia donde vuela.
+La nave sale de su agujero en el asteroide y desde ahí **la pilotas tú**, con controles tipo tanque (como el clásico de
+asteroides): el joystick gira la nave y **A** la empuja hacia donde apunta. Michi y el robot viajan **encima de la nave**.
+No hay pantallas de carga: el asteroide se suelta de la memoria cuando queda lejos y el planeta se genera al acercarse.
 
 | Acción | Móvil | Teclado |
 |---|---|---|
-| Dirección | joystick | flechas o WASD |
+| Girar la nave | joystick izquierda/derecha | flechas o A/D |
 | **Acelerar** | **A** | Z o J |
 | **Frenar** | **B** | Espacio, X o K |
 | **Disparar** | **X** | C o L |
@@ -57,10 +59,13 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 ## Mundo 2: el planeta verde
 
 1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar ramas (vuelven a crecer).
+   La nave cae junto a un lago con un **pez**: ¡Michi lo atrapa y se lo come! (después aparecen más).
+   El agua está hecha de partículas: si cavas bajo un lago, se escurre por los túneles.
 2. Bajo tierra hay **hierro**, **carbón**, **hojas**, **pólvora** y bolsas de **lava** (¡quema!). El núcleo vuelve a ser de obsidiana.
 3. Aquí no hay mesa de trabajo: el Make-o-matic hace cuerda y andamios, además de vigas y explosivos.
 4. Reparar la nave: casco = 4 hierro · motor = 3 carbón + 2 hierro.
-5. El avance se guarda: en la portada aparece **Continuar: planeta verde**.
+5. Hojas: 2 hojas → 1 fibra vegetal · 2 fibras vegetales → 1 papel.
+6. El avance se guarda: en la portada aparece **Continuar: planeta verde**.
 
 ## Estructura
 

@@ -5,5 +5,11 @@
   "backgroundColor": "#262b5b",
   "android": {
     "backgroundColor": "#262b5b"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "hidden": true
+    }
   }
 }

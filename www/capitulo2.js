@@ -39,10 +39,18 @@ $('b-actualizar').addEventListener('pointerdown', e => {
 revisarActualizacion();
 
 // ============================================================
-//  VIAJE ESPACIAL
+//  VIAJE ESPACIAL: sin cortes, se pilota desde el asteroide hasta el planeta
 // ============================================================
+// Coordenadas del espacio: el centro del asteroide hogar es (0, 0).
+// Solo un mundo tiene su terreno cargado a la vez: el que queda lejos se suelta de la memoria
+// (queda una imagen para verlo de lejos) y el siguiente se genera al acercarse.
+const PLANETA2 = { x: 2900, y: -260, r: 210 };
 let vuelo = null;
-function vueloActivo() { return vuelo && (estado === 'vuelo' || (estado === 'dialogo' && vuelo.fase !== 'fin')); }
+let terreno = { x: 0, y: 0 }; // dónde está en el espacio el centro del terreno cargado
+let terrenoCargado = true;
+function vueloActivo() { return !!vuelo && (estado === 'vuelo' || estado === 'dialogo'); }
+const aLocal = (x, y) => [x - terreno.x + CX, y - terreno.y + CY];
+const aEspacio = (x, y) => [x - CX + terreno.x, y - CY + terreno.y];
 
 function hacerAsteroide(r, rng) {
   const n = Math.ceil(r) * 2 + 3, c = document.createElement('canvas');
@@ -57,44 +65,54 @@ function hacerAsteroide(r, rng) {
   }
   return c;
 }
+// el planeta verde visto desde lejos (mientras no está cargado su terreno)
 function hacerPlanetaLejano(r) {
-  const n = r * 2 + 40, c = document.createElement('canvas');
+  const n = r * 2 + 80, c = document.createElement('canvas');
   c.width = c.height = n;
   const x = c.getContext('2d'), m = n / 2;
-  const g = x.createRadialGradient(m, m, r * 0.9, m, m, r + 20);
-  g.addColorStop(0, 'rgba(140,200,255,.8)'); g.addColorStop(1, 'rgba(140,200,255,0)');
+  const g = x.createRadialGradient(m, m, r - 6, m, m, r + 40);
+  g.addColorStop(0, 'rgba(150,215,255,.95)'); g.addColorStop(0.4, 'rgba(110,175,245,.6)'); g.addColorStop(1, 'rgba(90,140,230,0)');
   x.fillStyle = g; x.fillRect(0, 0, n, n);
-  x.fillStyle = '#3aa335'; x.beginPath(); x.arc(m, m, r, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#7a4a3a'; x.beginPath(); x.arc(m, m, r, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#9a6a45'; x.beginPath(); x.arc(m, m, r - 2, 0, Math.PI * 2); x.arc(m, m, r * 0.6, 0, Math.PI * 2, true); x.fill();
+  x.fillStyle = '#3b1f4f'; x.beginPath(); x.arc(m, m, 34, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#2fbf4a'; x.lineWidth = 4; x.beginPath(); x.arc(m, m, r - 1, 0, Math.PI * 2); x.stroke();
   const rng = mulberry32(7);
-  for (let k = 0; k < 14; k++) {
-    x.fillStyle = k % 3 ? '#1d8fe0' : '#008751';
-    x.beginPath(); x.arc(m + (rng() - 0.5) * r * 1.4, m + (rng() - 0.5) * r * 1.4, r * (0.08 + rng() * 0.18), 0, Math.PI * 2); x.fill();
+  for (let k = 0; k < 7; k++) { // lagos en la orilla
+    const a = rng() * Math.PI * 2;
+    x.fillStyle = '#29adff'; x.beginPath(); x.ellipse(m + Math.cos(a) * (r - 6), m + Math.sin(a) * (r - 6), 12, 7, a + Math.PI / 2, 0, Math.PI * 2); x.fill();
   }
-  x.globalCompositeOperation = 'destination-in';
-  x.beginPath(); x.arc(m, m, r + 20, 0, Math.PI * 2); x.fill();
   return c;
 }
 
 function iniciarVuelo() {
   const rng = mulberry32(99);
+  // la nave sale de su agujero en el asteroide, con el Make-o-matic encima
+  for (let y = 0; y < nave.h; y++) for (let x = 0; x < nave.w; x++) {
+    const i = idx(nave.x0 + x, nave.y0 + y);
+    if (T[i] === NAVE) quitarCelda(i);
+  }
+  terreno = { x: 0, y: 0 }; terrenoCargado = true;
+  const p = aEspacio(nave.x0 + nave.w / 2, nave.y0 + nave.h / 2), cam = aEspacio(camara.x, camara.y);
+  camara.x = cam[0]; camara.y = cam[1];
   vuelo = {
-    x: 0, y: 0, vx: 45, vy: 0, cara: 1, energia: 100, fase: 'volar', t: 0, giro: 0,
-    balas: [], ast: [], part: [], tDisparo: 0, golpes: 0, destino: { x: 2650, y: -120 }, planeta: hacerPlanetaLejano(150),
+    x: p[0], y: p[1], vx: 0, vy: 0, ang: -Math.PI / 2, energia: 100, fase: 'salida', t: 0, giro: 0,
+    balas: [], ast: [], part: [], tDisparo: 0, golpes: 0,
+    asteroide: { x: 0, y: 0, r: R, img: null },
+    planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, img: hacerPlanetaLejano(PLANETA2.r), cargado: false },
   };
   for (let i = 0; i < 95; i++) {
     const r = 4 + rng() * 11;
-    vuelo.ast.push({ x: 320 + rng() * 2100, y: (rng() - 0.5) * 520, r, vx: (rng() - 0.5) * 14, vy: (rng() - 0.5) * 14, cv: hacerAsteroide(r, rng) });
+    vuelo.ast.push({ x: 420 + rng() * 2000, y: -580 + rng() * 680, r, vx: (rng() - 0.5) * 14, vy: (rng() - 0.5) * 14, cv: hacerAsteroide(r, rng) });
   }
+  gato.visible = false;
   $('hud').classList.add('oculto');
   $('hud-vuelo').classList.remove('oculto');
   $('pista').classList.add('oculto'); $('cartel').classList.add('oculto'); $('aviso').classList.add('oculto');
   etiquetasBotones('vuelo');
   estado = 'vuelo';
-  decir([
-    ['robot', '¡Despegamos! Hay muchos planetas con recursos en el universo... pero no tengo un mapa espacial.'],
-    ['robot', 'Eso sí, en mi memoria guardo un lugar donde seguro encontraremos más recursos. ¡Sigue la flecha amarilla!'],
-    ['robot', `${tecla('A')}: acelerar hacia donde apuntes · ${tecla('B')}: frenar · ${tecla('X')}: disparar. ¡Cuidado con los asteroides!`],
-  ], () => { estado = 'vuelo'; });
+  SFX.motor();
+  aviso('¡3, 2, 1... DESPEGUE!', 2.5);
 }
 function etiquetasBotones(modo) {
   const t = modo === 'vuelo' ? ['acelerar', 'frenar', 'disparar'] : ['cavar', 'saltar', OBJETOS[inv.sel].nombre.toLowerCase()];
@@ -105,61 +123,131 @@ function etiquetasBotones(modo) {
 
 function chispa(x, y, vx, vy, c, t) { if (vuelo.part.length < 500) vuelo.part.push({ x, y, vx, vy, c, t, t0: t }); }
 
-function actualizarVuelo(dt) {
+// la nave abre su camino a través del asteroide al salir
+function excavarConNave(gx, gy) {
+  const [lx, ly] = aLocal(gx, gy);
+  for (let y = Math.floor(ly - 15); y <= ly + 15; y++) for (let x = Math.floor(lx - 15); x <= lx + 15; x++) {
+    if (!enMundo(x, y) || Math.hypot(x - lx, y - ly) > 14) continue;
+    const i = idx(x, y);
+    vis[i] = 1;
+    if (T[i] === ROCA) {
+      const b = rocas[bid[i] - 1];
+      if (b && b.estado !== 'rota') { for (const [dx, dy] of b.celdas) { const xx = b.ox + dx, yy = b.oy + dy; if (enMundo(xx, yy) && bid[idx(xx, yy)] === b.id) quitarCelda(idx(xx, yy)); } b.estado = 'rota'; }
+    } else if (T[i] >= TIERRA && T[i] !== NUCLEO) quitarCelda(i); else pintar(i);
+  }
+}
+// suelta el asteroide de la memoria: queda solo una imagen para verlo de lejos
+function soltarTerreno() {
+  const v = vuelo, img = document.createElement('canvas');
+  img.width = mundoCv.width; img.height = mundoCv.height;
+  if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
+  img.getContext('2d').drawImage(mundoCv, 0, 0);
+  v.asteroide.img = img; v.asteroide.ox = terreno.x - CX; v.asteroide.oy = terreno.y - CY;
+  W = H = N = 0;
+  T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
+  colExtra = new Uint32Array(0); bid = new Int16Array(0);
+  rocas = []; andamios = []; ramas = [];
+  terrenoCargado = false;
+}
+// genera el planeta verde cuando la nave se acerca
+function cargarPlaneta() {
   const v = vuelo;
+  if (v.planeta.cargado) return;
+  if (terrenoCargado) soltarTerreno();
+  generarMundo2((Math.random() * 1e9) | 0);
+  terreno = { x: v.planeta.x, y: v.planeta.y }; terrenoCargado = true;
+  v.planeta.cargado = true;
+}
+
+function actualizarVuelo(dt) {
+  const v = vuelo, P = v.planeta;
   v.t += dt;
   v.tDisparo -= dt;
-  const ix = ent.x, iy = ent.y, hay = Math.hypot(ix, iy) > 0.3;
-  const dir = hay ? [ix / Math.hypot(ix, iy), iy / Math.hypot(ix, iy)] : [v.cara, 0];
-  if (v.fase === 'volar') {
-    if (ent.a && v.energia > 0) {
-      v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; v.energia -= 4 * dt;
-      if (Math.random() < 0.8) chispa(v.x - v.cara * 17, v.y + 3, -v.vx * 0.3 - v.cara * 30, (Math.random() - 0.5) * 20, ['#ffec27', '#ffa300', '#ff004d'][Math.floor(Math.random() * 3)], 0.35);
+  const dir = [Math.cos(v.ang), Math.sin(v.ang)];
+  const fuego = (k = 0.8) => {
+    if (Math.random() < k) chispa(v.x - dir[0] * 16 + (Math.random() - 0.5) * 4, v.y - dir[1] * 16 + (Math.random() - 0.5) * 4,
+      v.vx * 0.5 - dir[0] * 60 + (Math.random() - 0.5) * 20, v.vy * 0.5 - dir[1] * 60 + (Math.random() - 0.5) * 20,
+      ['#ffec27', '#ffa300', '#ff004d'][Math.floor(Math.random() * 3)], 0.35);
+  };
+  const dPlaneta = Math.hypot(v.x - P.x, v.y - P.y);
+  if (v.fase === 'salida') {
+    // la nave sale sola del asteroide; después la pilotas tú
+    if (v.t > 1) v.vy = Math.max(v.vy - 80 * dt, -90);
+    v.x += v.vx * dt; v.y += v.vy * dt;
+    if (terrenoCargado && MUNDO === 1) excavarConNave(v.x, v.y);
+    camara.temblor = v.t < 3 ? 0.12 : 0;
+    fuego(1);
+    if (Math.hypot(v.x - v.asteroide.x, v.y - v.asteroide.y) > v.asteroide.r + 40) {
+      v.fase = 'volar';
+      decir([
+        ['robot', '¡Estamos en el espacio! Hay muchos planetas con recursos... pero no tengo un mapa espacial.'],
+        ['robot', 'Eso sí, en mi memoria guardo un lugar donde seguro encontraremos más recursos. ¡Sigue la flecha amarilla!'],
+        ['robot', `Joystick: girar la nave · ${tecla('A')}: acelerar · ${tecla('B')}: frenar · ${tecla('X')}: disparar. ¡Cuidado con los asteroides!`],
+      ], () => { estado = 'vuelo'; });
     }
-    if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
-    if (ent.usar && v.tDisparo <= 0 && v.energia > 0) {
-      v.tDisparo = 0.22; v.energia -= 2.5;
-      v.balas.push({ x: v.x + dir[0] * 16, y: v.y + dir[1] * 6, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
-      tono(900, 0.06, 'square', 0.04, 300);
-    }
-    v.energia -= 0.9 * dt;
-    if (v.energia <= 0 || v.x > 1950) {
-      v.energia = 0; v.fase = 'sinEnergia'; v.t2 = 0;
-      aviso('Make-o-matic: ¡Nos quedamos sin energía!', 3); SFX.no();
-      for (let k = 0; k < 9; k++) {
-        const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 60, r = 6 + Math.random() * 7;
-        v.ast.push({ x: v.x + Math.cos(a) * d, y: v.y + Math.sin(a) * d, r, vx: -Math.cos(a) * 55, vy: -Math.sin(a) * 55, cv: hacerAsteroide(r, Math.random), cazador: true });
+  } else if (v.fase === 'volar' || v.fase === 'sinEnergia') {
+    // controles tipo tanque: el joystick gira la nave, A empuja hacia donde apunta
+    v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
+    if (v.fase === 'volar') {
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; v.energia -= 4 * dt; fuego(); }
+      if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
+      if (ent.usar && v.tDisparo <= 0 && v.energia > 0) {
+        v.tDisparo = 0.22; v.energia -= 2.5;
+        v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
+        tono(900, 0.06, 'square', 0.04, 300);
+      }
+      v.energia -= 0.9 * dt;
+      if (v.energia <= 0 || dPlaneta < P.r + 650) {
+        v.energia = 0; v.fase = 'sinEnergia'; v.t2 = 0;
+        aviso('Make-o-matic: ¡Nos quedamos sin energía!', 3); SFX.no();
+        for (let k = 0; k < 9; k++) {
+          const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 60, r = 6 + Math.random() * 7;
+          v.ast.push({ x: v.x + Math.cos(a) * d, y: v.y + Math.sin(a) * d, r, vx: -Math.cos(a) * 55, vy: -Math.sin(a) * 55, cv: hacerAsteroide(r, Math.random), cazador: true });
+        }
+      }
+    } else {
+      v.t2 += dt;
+      v.vx *= 1 - 0.5 * dt; v.vy *= 1 - 0.5 * dt;
+      if (v.golpes >= 3 || v.t2 > 5) {
+        cargarPlaneta(); // por si aún no estaba cargado
+        const [lx, ly] = [naveCaida.x, naveCaida.y], up = arribaLocal(lx, ly), g = aEspacio(lx, ly);
+        const rf = Math.atan2(up[0], -up[1]) + 0.28;
+        v.fase = 'caida'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y;
+        v.xf = g[0] + Math.sin(rf) * 8; v.yf = g[1] - Math.cos(rf) * 8; // donde queda la nave estrellada
+        v.T = clamp(Math.hypot(v.xf - v.x, v.yf - v.y) / 260, 4, 9);
+        aviso('¡Los asteroides rompieron la nave! ¡Caemos!', 3);
+        SFX.boom();
       }
     }
-  } else if (v.fase === 'sinEnergia') {
-    v.t2 += dt;
-    v.vx *= 1 - 0.5 * dt; v.vy *= 1 - 0.5 * dt;
-    if (v.golpes >= 3 || v.t2 > 5) {
-      v.fase = 'caida'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y;
-      aviso('¡Los asteroides rompieron la nave! ¡Caemos!', 3);
-      SFX.boom();
+    // al acercarse al planeta se genera su terreno; el asteroide lejano se suelta de la memoria
+    if (terrenoCargado && MUNDO === 1 && Math.hypot(v.x - v.asteroide.x, v.y - v.asteroide.y) > v.asteroide.r + 450) soltarTerreno();
+    if (!P.cargado && dPlaneta < P.r + 900) cargarPlaneta();
+    const sp = Math.hypot(v.vx, v.vy);
+    if (sp > 130) { v.vx *= 130 / sp; v.vy *= 130 / sp; }
+    v.vx *= 1 - 0.12 * dt; v.vy *= 1 - 0.12 * dt;
+    v.x += v.vx * dt; v.y += v.vy * dt;
+    // no se puede atravesar el asteroide
+    const A = v.asteroide, da = Math.hypot(v.x - A.x, v.y - A.y);
+    if (da < A.r + 14) {
+      const nx = (v.x - A.x) / da, ny = (v.y - A.y) / da, vn = v.vx * nx + v.vy * ny;
+      v.x = A.x + nx * (A.r + 14); v.y = A.y + ny * (A.r + 14);
+      if (vn < 0) { v.vx -= vn * nx * 1.5; v.vy -= vn * ny * 1.5; }
     }
   } else if (v.fase === 'caida') {
     v.t3 += dt;
-    const k = Math.min(1, v.t3 / 4), e = k * k;
-    v.x = lerp(v.x0, v.destino.x - 150, e); v.y = lerp(v.y0, v.destino.y - 60, e);
-    v.giro += dt * 5;
+    const k = Math.min(1, v.t3 / v.T), e = k * k;
+    const px = v.xf - v.x0, py = v.yf - v.y0, l = Math.hypot(px, py) || 1, ond = Math.sin(k * Math.PI) * Math.min(120, l * 0.25);
+    v.x = lerp(v.x0, v.xf, e) - py / l * ond; v.y = lerp(v.y0, v.yf, e) + px / l * ond;
+    v.giro += dt * 6 * (1 - k);
     if (Math.random() < 0.9) chispa(v.x, v.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, Math.random() < 0.5 ? '#5f5f66' : '#ffa300', 0.8);
     camara.temblor = 0.1;
-    if (v.t3 > 4.3 && v.fase !== 'fin') { v.fase = 'fin'; empezarPlaneta2(false); return; }
+    if (k >= 1) { aterrizar(); return; }
   }
-  const sp = Math.hypot(v.vx, v.vy);
-  if (sp > 130) { v.vx *= 130 / sp; v.vy *= 130 / sp; }
-  if (v.fase !== 'caida') {
-    v.vx *= 1 - 0.12 * dt; v.vy *= 1 - 0.12 * dt;
-    v.x += v.vx * dt; v.y += v.vy * dt;
-  }
-  if (Math.abs(v.vx) > 4) v.cara = Math.sign(v.vx);
   // asteroides
   for (const a of v.ast) {
     a.x += a.vx * dt; a.y += a.vy * dt;
     if (a.cazador && v.fase === 'sinEnergia') { const dx = v.x - a.x, dy = v.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx += dx / d * 40 * dt; a.vy += dy / d * 40 * dt; }
-    if (a.muerto || v.fase === 'caida') continue;
+    if (a.muerto || v.fase === 'caida' || v.fase === 'salida') continue;
     const dx = a.x - v.x, dy = a.y - v.y, d = Math.hypot(dx, dy);
     if (d < a.r + 10) {
       a.muerto = true;
@@ -184,20 +272,44 @@ function actualizarVuelo(dt) {
     }
   }
   v.balas = v.balas.filter(b => b.t > 0);
-  v.ast = v.ast.filter(a => !a.muerto && Math.abs(a.x - v.x) < 1600);
+  v.ast = v.ast.filter(a => !a.muerto && Math.abs(a.x - v.x) < 2600);
   for (const p of v.part) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }
   v.part = v.part.filter(p => p.t > 0);
   v.energia = Math.max(0, v.energia);
   $('h-energia').style.width = v.energia + '%';
-  camara.x = v.x; camara.y = v.y;
+  // cámara: sigue a la nave; cerca de un planeta, "abajo" vuelve a ser su centro
+  const k = Math.min(1, dt * 8);
+  camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
+  let zObj = 1.3, angObj = 0;
+  if (v.fase === 'salida') { zObj = lerp(ZOOM, 1.3, clamp((v.t - 1) / 2.5, 0, 1)); const up = [v.x - v.asteroide.x, v.y - v.asteroide.y]; angObj = Math.atan2(up[0], -up[1]); }
+  if (v.fase === 'caida') {
+    const kk = v.t3 / v.T, up = [v.x - P.x, v.y - P.y];
+    if (kk > 0.45) angObj = Math.atan2(up[0], -up[1]);
+    if (kk > 0.7) zObj = ZOOM;
+  }
+  camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
+  girarCamara(dt, angObj, 2);
 }
 
-function dibujarNaveConTripulacion(x, y, cara, giro) {
+// la nave choca contra el planeta verde: sin cortes, se sigue jugando ahí mismo
+function aterrizar() {
+  vuelo = null;
+  $('hud-vuelo').classList.add('oculto');
+  const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
+  SFX.boom(); camara.temblor = 0.6;
+  for (let k = 0; k < 50; k++) {
+    const a = Math.random() * Math.PI * 2, s = 20 + Math.random() * 70;
+    particula(naveCaida.x, naveCaida.y - 6, Math.cos(a) * s, Math.sin(a) * s, ['#ffec27', '#ffa300', '#ff004d', '#5f5f66', '#8a8b91'][k % 5], 0.8 + Math.random() * 0.6);
+  }
+  prepararLlegada(false);
+}
+
+function dibujarNaveConTripulacion(x, y, ang, giro) {
   const n = SPR.naveLado;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(giro);
-  ctx.scale(cara, 1);
+  ctx.rotate(ang + giro);
+  if (Math.cos(ang) < 0) ctx.scale(1, -1); // apuntando a la izquierda: se voltea para que la tripulación vaya arriba
   const ox = -17, oy = -10;
   ctx.drawImage(n, ox, oy);
   ctx.drawImage(SPR.quieto, ox + 10, oy + 1 - 10); // el michi arriba de la nave
@@ -208,23 +320,35 @@ function dibujarFlecha(x, y, ang) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(ang);
   ctx.fillStyle = '#ffec27'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(20, -7); ctx.lineTo(20, -3); ctx.lineTo(12, -3); ctx.lineTo(12, 3); ctx.lineTo(20, 3); ctx.lineTo(20, 7); ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(24, -7); ctx.lineTo(24, -3); ctx.lineTo(16, -3); ctx.lineTo(16, 3); ctx.lineTo(24, 3); ctx.lineTo(24, 7); ctx.closePath();
   ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 function dibujarVuelo() {
-  const v = vuelo, z = 1.3;
+  const v = vuelo, z = camara.z, P = v.planeta, A = v.asteroide;
   dibujarFondo(1);
+  if (sucio && terrenoCargado) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
   let tx = 0, ty = 0;
   if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.translate(VW / 2 + tx, VH / 2 + ty);
   ctx.scale(z, z);
-  ctx.translate(-Math.round(v.x), -Math.round(v.y));
-  const pl = v.planeta;
-  ctx.drawImage(pl, v.destino.x - pl.width / 2, v.destino.y - pl.height / 2);
+  ctx.rotate(-camara.ang);
+  ctx.translate(-camara.x, -camara.y);
+  // planeta verde: de lejos su imagen; al final de la caída aparece su terreno real
+  ctx.drawImage(P.img, P.x - P.img.width / 2, P.y - P.img.height / 2);
+  if (terrenoCargado && MUNDO === 2 && v.fase === 'caida') {
+    ctx.save();
+    ctx.globalAlpha = clamp((v.t3 / v.T - 0.55) / 0.35, 0, 1);
+    ctx.translate(terreno.x - CX, terreno.y - CY);
+    dibujarTerreno();
+    ctx.restore();
+  }
+  // asteroide hogar: su terreno mientras está cargado, después una imagen
+  if (terrenoCargado && MUNDO === 1) {
+    ctx.save(); ctx.translate(terreno.x - CX, terreno.y - CY); dibujarTerreno(); ctx.restore();
+  } else if (A.img) ctx.drawImage(A.img, A.ox, A.oy);
   for (const a of v.ast) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
-  ctx.fillStyle = '#ffec27';
   for (const b of v.balas) {
     const a = Math.atan2(b.vy, b.vx);
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a);
@@ -234,22 +358,22 @@ function dibujarVuelo() {
   }
   for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
-  dibujarNaveConTripulacion(v.x, v.y, v.cara, v.giro);
-  if (v.fase === 'volar' && Math.floor(tiempo * 3) % 3) dibujarFlecha(v.x, v.y, Math.atan2(v.destino.y - v.y, v.destino.x - v.x));
+  dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
+  if (v.fase === 'volar' && Math.floor(tiempo * 3) % 3) dibujarFlecha(v.x, v.y, Math.atan2(P.y - v.y, P.x - v.x));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (v.fase === 'caida' && v.t3 > 3) { ctx.fillStyle = `rgba(255,255,255,${clamp((v.t3 - 3) / 1.2, 0, 1)})`; ctx.fillRect(0, 0, VW, VH); }
 }
 
 // ============================================================
 //  PLANETA VERDE
 // ============================================================
-let arboles = [], naveCaida = null, arbolSel = null;
+let arboles = [], naveCaida = null, arbolSel = null, peces = [], comioPez = false;
 
 function generarMundo2(semilla) {
   MUNDO = 2;
   prepararMundo(210, 34);
   const rng = mulberry32(semilla);
-  rocas = []; andamios = []; ramas = []; arboles = [];
+  rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set();
+  const ac = -Math.PI / 2 + 0.1; // donde cae la nave: junto a un lago
   const C = s => rgb(s);
   const pasto = ['#00e436', '#3aa335', '#008751', '#2fbf4a'].map(C);
   const tierraS = ['#9a6a45', '#8f603e', '#a3714a'].map(C), tierraP = ['#7a4a3a', '#704436', '#82503e'].map(C);
@@ -278,8 +402,9 @@ function generarMundo2(semilla) {
   const enAnillo = (dmin, dmax) => { const a = rng() * Math.PI * 2, d = dmin + rng() * (dmax - dmin); return [CX + Math.cos(a) * d, CY + Math.sin(a) * d]; };
   // lagos en la superficie
   const agua = ['#29adff', '#1d8fe0', '#3fb8ff'].map(C);
-  for (const ang of [-Math.PI / 2 + 0.55, -Math.PI / 2 - 0.75, 0.4, Math.PI - 0.3]) {
+  for (const ang of [ac + 0.17, -Math.PI / 2 + 0.75, -Math.PI / 2 - 0.75, 0.4, Math.PI - 0.3]) {
     const s = reffDe(ang), cx = CX + Math.cos(ang) * (s - 2), cy = CY + Math.sin(ang) * (s - 2);
+    peces.push({ x: CX + Math.cos(ang) * (s - 8), y: CY + Math.sin(ang) * (s - 8), vx: 7, t: 0, x0: 0, y0: 0, espera: 0 });
     for (let y = Math.floor(cy - 16); y <= cy + 16; y++) for (let x = Math.floor(cx - 16); x <= cx + 16; x++) {
       if (!enMundo(x, y)) continue;
       const i = idx(x, y);
@@ -295,8 +420,7 @@ function generarMundo2(semilla) {
   for (let k = 0; k < 10; k++) { const [x, y] = enAnillo(R_NUCLEO + 8, R * 0.6); mancha(x, y, 2.6 + rng() * 1.2, POLVORA, polvora); }
   for (let k = 0; k < 9; k++) { const [x, y] = enAnillo(R_NUCLEO + 10, R * 0.55); mancha(x, y, 4 + rng() * 4, LAVA, lava); }
   // vetas cerca del lugar del choque para empezar
-  const ac = -Math.PI / 2 + 0.1;
-  mancha(CX + Math.cos(ac + 0.12) * (R - 22), CY + Math.sin(ac + 0.12) * (R - 22), 3.4, HIERRO, hierro);
+  mancha(CX + Math.cos(ac + 0.02) * (R - 22), CY + Math.sin(ac + 0.02) * (R - 22), 3.4, HIERRO, hierro);
   mancha(CX + Math.cos(ac - 0.2) * (R - 30), CY + Math.sin(ac - 0.2) * (R - 30), 3.4, CARBON, carbon);
   // rocas
   let intentos = 0;
@@ -312,7 +436,7 @@ function generarMundo2(semilla) {
   nave.descubierta = true; nave.carga = 0; nave.reparada = 0;
   const pr = superficie(ac - 0.13), pp = superficie(ac - 0.18);
   robot.x = pr[0]; robot.y = pr[1]; robot.panel = pp;
-  const pc = superficie(ac - 0.26);
+  const pc = superficie(ac + 0.085); // el michi aparece entre la nave y el lago
   casa.x = pc[0]; casa.y = pc[1];
   // árboles
   let ia = 0;
@@ -320,23 +444,30 @@ function generarMundo2(semilla) {
     const ang = rng() * Math.PI * 2, p = superficie(ang);
     const debajo = tipo(Math.floor(CX + (p[0] - CX) * 0.97), Math.floor(CY + (p[1] - CY) * 0.97));
     if (debajo === AGUA) continue;
-    if ([naveCaida, robot, { x: pp[0], y: pp[1] }, casa].some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
+    if ([naveCaida, robot, { x: pp[0], y: pp[1] }, casa, ...peces].some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
     if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
     arboles.push({ x: p[0], y: p[1], cd: 0 });
   }
+  for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
+  peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
   for (let i = 0; i < N; i++) pintar(i);
 }
 
+// al continuar una partida guardada: el planeta se genera de nuevo
 function empezarPlaneta2(desdeGuardado) {
-  generarMundo2((Math.random() * 1e9) | 0);
   vuelo = null;
-  $('hud-vuelo').classList.add('oculto');
-  // en el choque se perdió casi todo; el Make-o-matic rescató 2 andamios
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 2, sel: 'andamio', pxHierro: 0, pxPolvora: 0, pxCarbon: 0, pxHojas: 0 });
-  particulas = []; bombas = []; despegue = null;
-  aparecerEnCasa();
+  generarMundo2((Math.random() * 1e9) | 0);
+  terreno = { x: PLANETA2.x, y: PLANETA2.y }; terrenoCargado = true;
+  prepararLlegada(desdeGuardado);
   camara.x = gato.x; camara.y = gato.y; camara.z = ZOOM;
   const up = arribaLocal(gato.x, gato.y); camara.ang = Math.atan2(up[0], -up[1]);
+}
+function prepararLlegada(desdeGuardado) {
+  $('hud-vuelo').classList.add('oculto');
+  // en el choque se perdió casi todo; el Make-o-matic rescató 2 andamios
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 2, sel: 'andamio', pxHierro: 0, pxPolvora: 0, pxCarbon: 0, pxHojas: 0 });
+  bombas = []; despegue = null; comioPez = false;
+  aparecerEnCasa();
   $('hud').classList.remove('oculto');
   etiquetasBotones('juego');
   guardarAvance(2);
@@ -345,11 +476,101 @@ function empezarPlaneta2(desdeGuardado) {
     ['robot', 'Seguimos en el planeta verde. Necesito HIERRO y CARBÓN para reparar la nave.'],
   ] : [
     ['robot', '¡Uf! Los asteroides destrozaron la nave y caímos en este planeta.'],
-    ['michi', '¡Qué lindo! Hay pasto, agua y árboles... ¿habrá algo rico para comer?'],
+    ['michi', '¡Qué lindo! Hay pasto, agua y árboles... ¡Y en el lago nada un PEZ! ¡Tengo tanta hambre!'],
     ['robot', 'Tiene atmósfera y sol, así que el panel solar cargará igual. Para reparar la nave necesito HIERRO y CARBÓN.'],
-    ['robot', 'Bajo tierra también hay pólvora, hojas... y LAVA. ¡No la toques o te quemarás!'],
+    ['robot', 'Bajo tierra también hay pólvora, hojas... y LAVA. ¡No la toques o te quemarás! Y si cavas bajo un lago, el agua se escurre.'],
     ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. De los árboles puedes sacar ramas y yo te hago más.'],
-  ], () => aviso('Busca hierro y carbón bajo tierra', 3));
+  ], () => aviso(desdeGuardado ? 'Busca hierro y carbón bajo tierra' : '¡Atrapa el pez del lago!', 3));
+}
+
+// ---------- agua: cada celda es una partícula que cae hacia el centro ----------
+let aguaAct = new Set(), tAgua = 0;
+const DIR8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+function despertarAgua(i) {
+  const x = i % W, y = (i / W) | 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!enMundo(x + dx, y + dy)) continue;
+    const j = idx(x + dx, y + dy);
+    if (T[j] === AGUA) aguaAct.add(j);
+  }
+}
+function actualizarAgua(dt) {
+  if (!aguaAct.size) { tAgua = 0; return; }
+  tAgua += dt;
+  let pasos = 0;
+  while (tAgua >= 1 / 45 && pasos < 3) { tAgua -= 1 / 45; pasos++; pasoAgua(); }
+  if (pasos === 3) tAgua = 0;
+}
+function pasoAgua() {
+  const d2 = i => { const x = i % W - CX, y = ((i / W) | 0) - CY; return x * x + y * y; };
+  const lista = [...aguaAct].sort((a, b) => d2(a) - d2(b)); // primero las de más abajo
+  aguaAct = new Set();
+  for (const i of lista) {
+    if (T[i] !== AGUA) continue;
+    const x = i % W, y = (i / W) | 0;
+    const gx = CX - (x + 0.5), gy = CY - (y + 0.5), r0 = Math.hypot(gx, gy);
+    const k = Math.round(Math.atan2(gy, gx) / (Math.PI / 4)) & 7; // dirección hacia el centro
+    const s = Math.random() < 0.5 ? 1 : -1;
+    const cand = [k, (k + s) & 7, (k - s) & 7, (k + 2 * s) & 7, (k - 2 * s) & 7];
+    for (let c = 0; c < 5; c++) {
+      const [dx, dy] = DIR8[cand[c]], nx = x + dx, ny = y + dy;
+      if (!enMundo(nx, ny)) continue;
+      const j = idx(nx, ny), t = T[j];
+      if (t !== TUNEL && t !== VACIO) continue;
+      if (c >= 3 && Math.hypot(CX - (nx + 0.5), CY - (ny + 0.5)) > r0 - 0.05) continue; // de lado solo si baja
+      T[j] = AGUA; colExtra[j] = colExtra[i]; vis[j] = 1;
+      T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1;
+      pintar(i); pintar(j);
+      aguaAct.add(j); despertarAgua(i);
+      break;
+    }
+  }
+}
+
+// ---------- peces ----------
+function actualizarPeces(dt) {
+  for (const p of peces) {
+    if (p.comido) { // vuelve a aparecer un pez después de un rato
+      if ((p.espera -= dt) <= 0 && tipo(Math.floor(p.x0), Math.floor(p.y0)) === AGUA) { p.comido = false; p.x = p.x0; p.y = p.y0; }
+      continue;
+    }
+    p.t += dt;
+    const up = arribaLocal(p.x, p.y), der = [-up[1], up[0]];
+    if (tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA) {
+      const nx = p.x + der[0] * p.vx * dt, ny = p.y + der[1] * p.vx * dt, sg = Math.sign(p.vx);
+      const adelante = tipo(Math.floor(nx + der[0] * sg * 4), Math.floor(ny + der[1] * sg * 4));
+      if (adelante !== AGUA || Math.random() < dt * 0.3) p.vx = -p.vx; else { p.x = nx; p.y = ny; }
+    } else {
+      // sin agua: cae hacia el centro y da saltitos
+      const nx = p.x - up[0] * 30 * dt, ny = p.y - up[1] * 30 * dt;
+      if (!solidoGato(tipo(Math.floor(nx), Math.floor(ny)))) { p.x = nx; p.y = ny; }
+    }
+    if (gato.vivo && Math.hypot(p.x - gato.x, p.y - gato.y) < 7) comerPez(p);
+  }
+}
+function comerPez(p) {
+  p.comido = true; p.espera = 90;
+  SFX.comprar();
+  for (let k = 0; k < 16; k++) particula(p.x, p.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, k % 2 ? '#ffa300' : '#29adff', 0.7);
+  if (!comioPez) {
+    comioPez = true;
+    decir([
+      ['michi', '¡Ñam ñam! ¡Un pez fresquito! ¡Por fin comí algo rico!'],
+      ['robot', 'Bip bup. Con la panza llena se excava mejor. ¡Ahora a buscar hierro y carbón!'],
+    ]);
+  } else aviso('¡Ñam! Michi se comió otro pez', 2);
+}
+function dibujarPeces() {
+  for (const p of peces) {
+    if (p.comido) continue;
+    const up = arribaLocal(p.x, p.y);
+    ctx.save();
+    ctx.translate(Math.round(p.x), Math.round(p.y));
+    ctx.rotate(Math.atan2(up[0], -up[1]));
+    if (p.vx > 0) ctx.scale(-1, 1);
+    ctx.drawImage(SPR.pez, -3, -1 + Math.round(Math.sin(p.t * 3) * 0.6));
+    ctx.restore();
+  }
 }
 
 function dibujarAtmosfera() {
@@ -364,7 +585,8 @@ function dibujarAtmosfera() {
 }
 function dibujarPlaneta2() {
   for (const a of arboles) dibujarEnSuperficie(a.cd > 0 ? SPR.arbolPelado : SPR.arbol, a.x, a.y);
-  if (naveCaida && !despegue) {
+  dibujarPeces();
+  if (naveCaida && !despegue && !vuelo) {
     const up = arribaLocal(naveCaida.x, naveCaida.y), im = SPR.naveLado;
     ctx.save();
     ctx.translate(Math.round(naveCaida.x), Math.round(naveCaida.y));
@@ -387,6 +609,7 @@ function recogerArbol() {
 }
 function textoPista2() {
   for (const a of arboles) if (a.cd > 0) a.cd -= 0.25; // (se llama cada 0,25 s)
+  if (!comioPez && peces.some(p => !p.comido)) return '¡Atrapa el pez del lago! Métete al agua';
   if (inv.bolsa.hierro || inv.bolsa.carbon || inv.bolsa.polvora || inv.bolsa.hojas) return 'Lleva lo que encontraste al Make-o-matic';
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
   if (nave.reparada < 2 && !inv.hierro && !inv.carbon) return 'Busca hierro y carbón bajo tierra';
@@ -394,4 +617,4 @@ function textoPista2() {
 }
 
 // para las pruebas automáticas
-if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ iniciarVuelo, empezarPlaneta2, generarMundo2, get vuelo() { return vuelo; }, get arboles() { return arboles; } }));
+if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ iniciarVuelo, empezarPlaneta2, generarMundo2, cargarPlaneta, get vuelo() { return vuelo; }, get arboles() { return arboles; }, get peces() { return peces; }, get aguaAct() { return aguaAct; }, get terrenoCargado() { return terrenoCargado; }, get comioPez() { return comioPez; } }));

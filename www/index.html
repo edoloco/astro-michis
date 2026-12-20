@@ -16,29 +16,7 @@
 
   <div id="hud" class="oculto">
     <div id="hud-izq">
-      <div class="fila" title="Lo que llevas en esta incursión (se pierde si mueres)">
-        <span class="etq">Mochila</span>
-        <span class="ico hierro"></span><b id="h-bolsa-hierro">0</b>
-        <span class="ico polvora"></span><b id="h-bolsa-polvora">0</b>
-        <span class="m2 ico carbon"></span><b class="m2" id="h-bolsa-carbon">0</b>
-        <span class="m2 ico hojas"></span><b class="m2" id="h-bolsa-hojas">0</b>
-      </div>
-      <div class="fila" title="Guardado a salvo">
-        <span class="etq">Guardado</span>
-        <span class="ico hierro"></span><b id="h-hierro">0</b>
-        <span class="ico polvora"></span><b id="h-polvora">0</b>
-        <span class="m2 ico carbon"></span><b class="m2" id="h-carbon">0</b>
-        <span class="m2 ico hojas"></span><b class="m2" id="h-hojas">0</b>
-      </div>
-      <div class="fila">
-        <span class="ico rama"></span><b id="h-ramas">0</b>
-        <span class="ico cuerda"></span><b id="h-cuerda">0</b>
-      </div>
-      <div class="fila">
-        <span id="o-andamio" class="obj"><span class="ico andamio"></span><b id="h-andamios">0</b></span>
-        <span id="o-viga" class="obj"><span class="ico viga"></span><b id="h-vigas">0</b></span>
-        <span id="o-bomba" class="obj"><span class="ico bomba"></span><b id="h-bombas">0</b></span>
-      </div>
+      <button id="b-mochila"><span class="ico mochila"></span>Mochila<b id="h-bolsa" class="globo oculto">0</b></button>
     </div>
     <div id="hud-der" class="oculto">
       <div class="fila"><span class="etq">Nave</span></div>
@@ -56,6 +34,7 @@
   <div id="panel" class="oculto">
     <div id="panel-nombre"></div>
     <div id="panel-texto"></div>
+    <div id="panel-items" class="oculto"></div>
     <div id="panel-tienes"></div>
     <div id="panel-lista"></div>
   </div>
