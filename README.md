@@ -98,6 +98,9 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
   se repara con 6 minerales de cualquier tipo.
 - Las ratas también atacan en pleno vuelo: lanzan arpones con cuerda para detener la nave y abordarla. Dispara a la cuerda para soltarte.
 - Cuando la nave queda quieta en el espacio puede no pasar nada, llegar ratas o un **comerciante** que cambia oro por pescado (2), queso (3) o catnip (10).
+  Su nave-kiosko se pega a la del michi y se puede caminar por ella; se va al rato. En vuelo también aparecen kioskos: acércate para parar a comprar.
+- El **queso** se lanza desde la mochila hacia donde apuntas: las ratas se juntan a comérselo y es más fácil dispararles.
+- En el viaje hay más eventos: lluvias de asteroides, kioskos y barcos de ratas. La nave se detiene mirando hacia donde iba.
 - En la nave quieta la gravedad apunta al casco: el michi puede darle la vuelta completa y la cámara queda fija.
 
 ## Vitalidad y catnip
