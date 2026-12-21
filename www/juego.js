@@ -412,7 +412,7 @@ function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
   Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0 });
   vistos = {};
-  nave.rotaLibre = false; varado = null; ratas = []; pepitas = [];
+  nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
   particulas = []; bombas = []; despegue = null;
   aparecerEnCasa();
@@ -670,7 +670,7 @@ function camaraHablando(dt) {
 
 function abrirMakeomatic() {
   const op = [];
-  const frases = () => MUNDO === 3 ? (nave.carga < cargaMinima() ? `Panel solar desplegado. Con ${CARGA_VARADO}% de batería seguimos el viaje.` : '¡Ya tenemos energía! ¿Seguimos el viaje?')
+  const frases = () => nave.sinAlas ? `Las ratas se llevaron el ala de la nave. Con ${COSTE_ALAS} de hierro fabrico alas nuevas.` : MUNDO === 3 ? (nave.carga < cargaMinima() ? `Panel solar desplegado. Con ${CARGA_VARADO}% de batería seguimos el viaje.` : '¡Ya tenemos energía! ¿Seguimos el viaje?')
     : nave.rotaLibre ? 'La nave quedó destrozada por el choque. Tráeme 6 minerales de cualquier tipo y la reparo.'
     : nave.reparada < 2
     ? (MUNDO === 2 ? 'La nave quedó destrozada. Necesito hierro y carbón para repararla.' : '¡Bip bup! Tráeme hierro y lo transmuto en lo que necesites.')
@@ -682,6 +682,7 @@ function abrirMakeomatic() {
         hacer: () => { inv.hierro -= 1; inv.vigas += 2; SFX.comprar(); decirEnPanel('¡Transmutación completa! 2 vigas listas.'); } },
     ];
     opcionReparacionChoque(ops);
+    opcionAlas(ops); // (alas.js)
     if (MUNDO === 2) {
       ops.push({ n: 'Hacer cuerda', coste: '2 ramas', ok: () => inv.ramas >= 2, motivo: () => 'Necesito 2 ramas. Los árboles tienen.',
         hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista!'); } });
@@ -711,9 +712,9 @@ function abrirMakeomatic() {
       motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo.' : 'Necesito 1 hierro para la carcasa.',
       hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); decirEnPanel(`¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`); } });
     opcionesMapa(ops);
-    ops.push({ n: '¡Despegar!', coste: nave.reparada < 2 ? 'nave rota' : faltaMapa() ? 'falta el mapa' : nave.carga < cargaMinima() ? `carga ${Math.floor(nave.carga)}% de ${cargaMinima()}%` : '¡listo!',
-      ok: () => nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa() && !ratasABordo(),
-      motivo: () => ratasABordo() ? '¡Hay ratas a bordo! Primero hay que echarlas.' : nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
+    ops.push({ n: '¡Despegar!', coste: nave.sinAlas ? 'sin alas' : nave.reparada < 2 ? 'nave rota' : faltaMapa() ? 'falta el mapa' : nave.carga < cargaMinima() ? `carga ${Math.floor(nave.carga)}% de ${cargaMinima()}%` : '¡listo!',
+      ok: () => !nave.sinAlas && nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa() && !ratasABordo(),
+      motivo: () => ratasABordo() ? '¡Hay ratas a bordo! Primero hay que echarlas.' : nave.sinAlas ? `Sin alas la nave no puede volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.` : nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
       hacer: () => { cerrarLista(); empezarDespegue(); } });
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
     return ops;
@@ -1630,6 +1631,7 @@ function textoPista(enNave) {
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga con ${tecla('X')} o aléjate!` : '¡Aléjate de la roca!';
   if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramas secas por la superficie';
   if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`;
+  if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
   if (nave.descubierta && (inv.bolsa.hierro || inv.bolsa.polvora)) return 'Lleva lo que encontraste al Make-o-matic (superficie)';
   return '';
@@ -1696,6 +1698,7 @@ function dibujar() {
   const aCorte = estado === 'corte' ? clamp(corteT / 0.9, 0, 1) : afuera ? 0 : 1;
   // en el mundo desenrollado se dibuja todo tres veces (una vuelta a cada lado) para que no se vea el borde (plano.js)
   if (PLANO && MUNDO === 2 && aCorte > 0) dibujarAtmosferaPlana();
+  if (PLANO && aCorte > 0) dibujarFondoNucleo(aCorte);
   if (aCorte > 0) dibujarEnvuelto(() => { ctx.globalAlpha = PLANO ? aCorte : 1; dibujarEscena(); ctx.globalAlpha = 1; });
   // vista exterior del asteroide (antes de partirlo por la mitad)
   if (afuera) {

@@ -206,6 +206,7 @@ function actualizarVueloPausado(V, dt) {
       continue;
     }
     const ocupada = V.barco || V.comerciante, obj = ocupada && d < 170 ? 0 : 50; // espera a la vista si la nave está ocupada
+    if (ocupada && d < 175 && !b.mando) { const [lx, ly] = aLocal(b.x, b.y); mandarRatasJet(b, lx, ly); } // el otro barco también embosca: sus ratas cruzan volando (alas.js)
     b.vx = dx / d * obj; b.vy = dy / d * obj;
     b.x += b.vx * dt; b.y += b.vy * dt;
   }

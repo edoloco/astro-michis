@@ -126,7 +126,7 @@ function atracarKiosko(c) {
   c.celdas = estamparDibujo(SPRITES.naveComerciante, c.x0, c.y0, KIOSKO_ESC, () => true, true);
   // una pasarela hasta el ala de la nave del michi
   const tabla = ['#c2c3c7', '#9e9e9e'].map(rgb);
-  for (let y = CY + 4; y <= CY + 12; y++) for (let x = c.x0 + 40; x <= CX - 30; x++) {
+  for (let y = CY + 4; y <= CY + 12; y++) for (let x = c.x0 + 40; x <= (nave.sinAlas ? CX + 2 : CX - 30); x++) { // sin ala, la pasarela llega hasta el casco
     const k = idx(mxc(x), y);
     if (T[k] !== VACIO) continue;
     T[k] = NAVE; colExtra[k] = tabla[(x >> 2) & 1]; vis[k] = 1; pintar(k); c.celdas.push(k);
@@ -145,7 +145,7 @@ function actualizarComerciante(dt) {
     c.x = lerp(c.xi, c.x0, e); c.y = lerp(c.yi, c.y0, e);
     if (k >= 1) atracarKiosko(c);
   } else if (c.fase === 'abierto') {
-    if (c.atendido && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
+    if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
     const antes = c.quedan;
     c.quedan -= dt;
     if (antes > 15 && c.quedan <= 15) aviso('El comerciante dice: "¡Me voy en un ratito!"', 3);
@@ -169,16 +169,22 @@ function cercaComerciante() {
 function abrirComerciante() {
   const c = varado.comerciante;
   c.atendido = true;
-  abrirLista('comerciante', SALUDOS[Math.floor(Math.random() * SALUDOS.length)], () => [
+  const saludo = nave.sinAlas ? `¿Las ratas te robaron el ala? Te remolco al planeta más cercano por ${COSTE_REMOLQUE} de hierro.` : SALUDOS[Math.floor(Math.random() * SALUDOS.length)];
+  abrirLista('comerciante', saludo, () => opcionesComerciante());
+  lista.foco = [c.px, c.py];
+  ponerGatoAlLado(c.px, c.py);
+}
+function opcionesComerciante() {
+  const ops = [
     ...['pescado', 'queso', 'catnip'].map(k => ({
       n: `Comprar ${k}`, coste: `${PRECIOS[k]} oro (tienes ${oroTotal()})`, ok: () => oroTotal() >= PRECIOS[k],
       motivo: () => `Necesitas ${PRECIOS[k]} de oro. Las ratas del espacio esconden oro en sus cofres...`,
       hacer: () => { pagarOro(PRECIOS[k]); inv[k] = (inv[k] || 0) + 1; SFX.comprar(); decirEnPanel(`¡Gracias! Un ${k} para el michi. Úsalo desde la mochila.`); },
     })),
     { n: 'Adiós', ok: () => true, hacer: () => cerrarLista() },
-  ]);
-  lista.foco = [c.px, c.py];
-  ponerGatoAlLado(c.px, c.py);
+  ];
+  opcionRemolque(ops); // (alas.js)
+  return ops;
 }
 function dibujarComerciante() {
   const c = varado && varado.comerciante;

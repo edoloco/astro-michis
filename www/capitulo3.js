@@ -405,7 +405,7 @@ function aterrizarEnLugar() {
   SFX.golpe(); camara.temblor = 0.3;
   const energia = vuelo0.energia;
   estacionarNave(d.lx, d.ly, d.cara);
-  if (vuelo0.rescate) { nave.reparada = 0; nave.rotaLibre = true; } // la nave llegó destrozada
+  if (vuelo0.rescate && !vuelo0.remolque) { nave.reparada = 0; nave.rotaLibre = true; } // la nave llegó destrozada
   nave.carga = Math.max(0, energia); // al llegar, el panel solar vuelve a cargar la batería
   ponerGatoJuntoANave();
   particulas = []; bombas = []; despegue = null;
@@ -420,6 +420,11 @@ function aterrizarEnLugar() {
       ['michi', `¡Volvimos a casa! ¡Mi ${nombreDe('asteroide')}!`],
       ['robot', 'El GPS registró todo el camino. Ahora podemos viajar entre los lugares que conocemos.'],
       ['robot', 'Marca un destino en el mapa y sigue la flecha amarilla. ¡Hay muchos planetas por descubrir!'],
+    ]);
+  } else if (vuelo0.remolque) {
+    decir([
+      ['robot', `El comerciante nos dejó en ${nombreDe(d.id)}. ¡Qué amable! (y qué caro...)`],
+      ['robot', `Sin alas no podemos volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.`],
     ]);
   } else if (vuelo0.rescate) {
     decir([
@@ -481,7 +486,7 @@ function guardarPartida() {
   const d = {
     v: 2, lugar: lugarActual, semillas, mapa, comioPez,
     inv: Object.assign({}, inv, { bolsa: undefined }),
-    nave: { reparada: nave.reparada, rotaLibre: !!nave.rotaLibre, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
+    nave: { reparada: nave.reparada, rotaLibre: !!nave.rotaLibre, sinAlas: !!nave.sinAlas, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
   };
   try { localStorage.setItem('am_partida', JSON.stringify(d)); localStorage.setItem('am_capitulo', '2'); } catch (e) { /* sin almacenamiento */ }
 }
@@ -520,7 +525,7 @@ function continuarPartida(d) {
     estacionarNave(nx, ny, d.nave.cara);
   }
   nave.descubierta = true;
-  if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; }
+  if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
   Object.assign(inv, d.inv || {});
   inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
   varado = null; ratas = []; pepitas = [];

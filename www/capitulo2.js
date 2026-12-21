@@ -321,7 +321,7 @@ function estrellarseEnPlaneta() {
 }
 
 function dibujarNaveConTripulacion(x, y, ang, giro) {
-  const n = SPR.naveLado;
+  const n = sprNave(); // sin alas si las ratas se las llevaron (alas.js)
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.rotate(ang + giro);
@@ -641,7 +641,7 @@ function dibujarPlaneta2() {
 // la nave en el suelo: estrellada (inclinada y echando humo) o estacionada
 function dibujarNaveSuelo() {
   if (naveCaida && !despegue && !vuelo) {
-    const up = arribaLocal(naveCaida.x, naveCaida.y), im = SPR.naveLado;
+    const up = arribaLocal(naveCaida.x, naveCaida.y), im = sprNave();
     ctx.save();
     ctx.translate(Math.round(naveCaida.x), Math.round(naveCaida.y));
     ctx.rotate(Math.atan2(up[0], -up[1]) + (nave.reparada < 2 ? 0.28 : 0));
@@ -666,6 +666,7 @@ function textoPista2() {
   for (const a of arboles) if (a.cd > 0) a.cd -= 0.25; // (se llama cada 0,25 s)
   if (!comioPez && peces.some(p => !p.comido)) return '¡Atrapa el pez del lago! Métete al agua';
   if (inv.bolsa.hierro || inv.bolsa.carbon || inv.bolsa.polvora || inv.bolsa.hojas) return 'Lleva lo que encontraste al Make-o-matic';
+  if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
   if (nave.rotaLibre) return 'Junta 6 minerales y llévalos al Make-o-matic para reparar la nave';
   if (nave.reparada < 2 && !inv.hierro && !inv.carbon) return 'Busca hierro y carbón bajo tierra';

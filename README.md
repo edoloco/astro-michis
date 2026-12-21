@@ -67,6 +67,16 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 - Si cavas bajo buena parte de una roca, tiembla y se cae por el túnel, salvo que una **viga** la sujete.
 - Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
+- Debajo del mundo plano todo es negro, para que no se vea el núcleo que falta.
+
+## Las alas de la nave
+
+- Si hay dos barcos de ratas, los dos emboscan: uno se pega a la nave y las ratas del otro cruzan volando con sus propulsores.
+- Una de las ratas va directo a la punta del ala. Si la deja trabajar 3 segundos, la desatornilla y todas se van.
+  Si le disparas antes de que llegue a su barco, recuperas el ala.
+- Sin alas la nave no vuela. Al rato llega el comerciante y ofrece **remolcarte** al planeta más cercano por **10 de hierro**
+  (si no tienes, se queda con todo tu hierro y tu oro).
+- En el **Make-o-matic** se fabrican **alas nuevas** con **50 de hierro**.
 
 ## Mundo 2: el planeta verde
 

@@ -103,4 +103,11 @@ function dibujarAtmosferaPlana() {
   ctx.fillStyle = g;
   ctx.fillRect(camara.x - 2000, sup - 400, 4000, 420);
 }
+// bajo el mundo plano (donde estaría el resto del núcleo) todo es negro, para que no se vea el truco
+function dibujarFondoNucleo(alfa) {
+  ctx.globalAlpha = alfa;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(camara.x - 3000, H - 1, 6000, 3000);
+  ctx.globalAlpha = 1;
+}
 if (window.AM) Object.assign(window.AM, { polarDe, dePolar, get PLANO() { return PLANO; } });

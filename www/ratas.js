@@ -101,7 +101,7 @@ function generarNaveVarada() {
   rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set(); lavaAct = new Set();
   naveCaida = null; pepitas = []; ratas = []; laseres = []; restos = [];
   atmosfera = null;
-  const f = SPRITES.naveLado, w = Math.max(...f.map(r => r.length)), h = f.length;
+  const f = filasNave(), w = Math.max(...f.map(r => r.length)), h = f.length;
   const x0 = Math.round(CX - w), y0 = Math.round(CY - h);
   estamparDibujo(f, x0, y0, 2, () => true);
   void x0; void y0;
@@ -356,7 +356,7 @@ function despegarVarado() {
   const quedan = { barcos: [], kioscos: [] }, V = varado;
   if (V && V.comerciante && V.comerciante.fase !== 'parte') {
     const c = V.comerciante, [kx, ky] = aEspacio(mx(c.x + c.w / 2), c.y + c.h / 2);
-    quedan.kioscos.push({ x: kx, y: ky, vx: 0, vy: 0, t: 0, espera: 5 });
+    quedan.kioscos.push({ x: kx, y: ky, vx: 0, vy: 0, t: 0, espera: 5, remolca: !!c.remolque });
   }
   if (V && V.barco && V.barco.fase !== 'parte') {
     const B = V.barco, [bx, by] = aEspacio(mx(B.x + B.w / 2), B.y + B.h / 2);
@@ -442,6 +442,7 @@ function actualizarVarado(dt) {
   const aAct = Math.atan2(gato.apunta[1], gato.apunta[0]), da = ((aObj - aAct + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   const aN = aAct + clamp(da, -rap * dt, rap * dt); gato.apunta = [Math.cos(aN), Math.sin(aN)];
   actualizarRatas(dt);
+  actualizarAlas(dt); // (alas.js)
   actualizarLaseres(dt);
   for (const p of restos) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }
   restos = restos.filter(p => p.t > 0);
@@ -462,12 +463,14 @@ function atracarBarco(B) {
   camara.temblor = 0.4; SFX.golpe();
   B.puerta = techo(mx(B.x0 + 52));
   B.set = new Set(B.celdas); B.danio = 0;
-  ratas = [];
-  const n = 2 + Math.floor(Math.random() * 3);
+  ratas = ratas.filter(r => r.de && !r.fuera); // las del otro barco siguen
+  const n = 2 + Math.floor(Math.random() * 3), propias = [];
   for (let i = 0; i < n; i++) {
     const up = arribaLocal(B.puerta[0], B.puerta[1]);
-    ratas.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0 });
+    propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0 });
   }
+  ratas.push(...propias);
+  elegirRataAlas(propias); // una va directo a desatornillar el ala (alas.js)
   aviso(`¡Abordaje! ${n} ratas del espacio. Dispárales con ${tecla('X')}`, 3.5);
 }
 function zarparBarco(B) {
@@ -568,7 +571,8 @@ function actualizarRatas(dt) {
     }
     // camina: hacia el michi, o de vuelta al barco si ya robó
     const B = varado && varado.barco;
-    const obj = r.huye && B && B.puerta ? B.puerta : quesoSuelto ? [quesoSuelto.x, quesoSuelto.y] : [gato.x, gato.y]; // el queso las atrae (vida.js)
+    const casa = r.casa || (B && B.puerta); // las que cruzaron volando vuelven a su barco
+    const obj = r.huye && casa ? casa : r.alas === 'va' ? puntaAla() : quesoSuelto ? [quesoSuelto.x, quesoSuelto.y] : [gato.x, gato.y]; // el queso las atrae (vida.js)
     if (r.estado === 'jet') { // atascada: usa el propulsor del traje y vuela derecho
       const dx = obj[0] - r.x, dy = obj[1] - r.y, d = Math.hypot(dx, dy) || 1;
       r.x += dx / d * 32 * dt; r.y += dy / d * 32 * dt; r.tj -= dt; r.mira = Math.sign(dx * der[0] + dy * der[1]) || r.mira;
@@ -591,8 +595,8 @@ function actualizarRatas(dt) {
     if (suelo && !r.huye && Math.random() < dt * 0.3) r.vu = 45; // saltitos
     if (!moverCuerpo(r, der, vt * dt, suelo, up) && suelo && vt) r.vu = 55; // un obstáculo: salta
     if (!moverCuerpo(r, up, r.vu * dt, false, up)) r.vu = 0;
-    if (r.huye && B && B.puerta && Math.hypot(r.x - B.puerta[0], r.y - B.puerta[1]) < 8) { r.fuera = true; r.escapo = true; }
-    if (!r.huye && gato.vivo && r.cd <= 0 && Math.hypot(r.x - gato.x, r.y - gato.y) < 8) robar(r);
+    if (r.huye && casa && Math.hypot(r.x - casa[0], r.y - casa[1]) < 8) { r.fuera = true; r.escapo = true; }
+    if (!r.huye && !r.alas && gato.vivo && r.cd <= 0 && Math.hypot(r.x - gato.x, r.y - gato.y) < 8) robar(r);
   }
 }
 function robar(r) {
@@ -719,6 +723,7 @@ function dibujarEncimaVarado() {
     ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
     ctx.restore();
   }
+  dibujarAlasRobadas(); // (alas.js)
   // la pistola láser en la mano del michi (dibujo de la docente)
   if (gato.visible && gato.vivo) {
     const d = gato.apunta || gato.mira, [mx, my] = manoGato();
@@ -746,7 +751,9 @@ function dibujarEncimaVarado() {
 function textoPistaVarado() {
   const V = varado;
   if (!V) return '';
+  if (ratas.some(r => r.alas === 'lleva' && !r.fuera)) return '¡Dispárale a la rata que lleva el ala!';
   if (ratas.some(r => !r.fuera && !r.derrotada)) return `¡Ratas! Dispárales con ${tecla('X')}: el láser las empuja`;
+  if (nave.sinAlas) return V.comerciante && V.comerciante.remolque ? 'Habla con el comerciante: ofrece remolcarte' : 'Sin alas no podemos volar... ¿pasará alguien a ayudarnos?';
   if (V.lluvia) return `¡Asteroides! Dispárales con ${tecla('X')}`;
   if (V.cofre && !V.cofre.abierto) return 'Busca el cofre en el barco de las ratas';
   if (pepitas.length) return 'Recoge lo que quedó flotando';
@@ -906,7 +913,9 @@ function pilotoRescate(v, dt, Lc) {
   const dx = Lc.x - v.x, dy = Lc.y - v.y, d = Math.hypot(dx, dy) || 1;
   const objetivo = Math.atan2(dy, dx), da = ((objetivo - v.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   v.ang += clamp(da, -2 * dt, 2 * dt);
-  v.vx = lerp(v.vx, dx / d * 70, Math.min(1, dt)); v.vy = lerp(v.vy, dy / d * 70, Math.min(1, dt));
+  const vel = v.remolque ? 120 : 70; // remolcados por el comerciante se va más rápido
+  v.vx = lerp(v.vx, dx / d * vel, Math.min(1, dt)); v.vy = lerp(v.vy, dy / d * vel, Math.min(1, dt));
+  if (v.remolque) { moverRemolque(v, dt); return; } // (alas.js)
   if (Math.random() < 0.4) chispa(v.x, v.y, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, '#5f5f66', 0.8);
 }
 // una flechita al borde de la vista apunta a lo que se acerca y aún no se ve
@@ -920,6 +929,7 @@ function marcarFuera(v, x, y, col) {
   ctx.restore();
 }
 function dibujarBarcosVuelo(v) {
+  dibujarCuerdaRemolque(v); // (alas.js)
   for (const k of v.kioscos || []) {
     marcarFuera(v, k.x, k.y, '#5581f5');
     const im = SPR.naveComerciante; // al doble: el mismo tamaño que cuando se pega a la nave
