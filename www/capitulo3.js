@@ -405,7 +405,7 @@ function aterrizarEnLugar() {
   SFX.golpe(); camara.temblor = 0.3;
   const energia = vuelo0.energia;
   estacionarNave(d.lx, d.ly, d.cara);
-  if (vuelo0.rescate && !vuelo0.remolque) { nave.reparada = 0; nave.rotaLibre = true; } // la nave llegó destrozada
+  if ((vuelo0.rescate && !vuelo0.remolque) || vuelo0.casco <= 0) { nave.reparada = 0; nave.rotaLibre = true; } // con el casco roto (aunque nos remolquen) // la nave llegó destrozada
   nave.carga = Math.max(0, energia); // al llegar, el panel solar vuelve a cargar la batería
   ponerGatoJuntoANave();
   particulas = []; bombas = []; despegue = null;
@@ -425,6 +425,7 @@ function aterrizarEnLugar() {
     decir([
       ['robot', `El comerciante nos dejó en ${nombreDe(d.id)}. ¡Qué amable! (y qué caro...)`],
       ['robot', `Sin alas no podemos volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.`],
+      ...(nave.rotaLibre ? [['robot', 'Y el casco sigue roto: también necesito 6 minerales de cualquier tipo para repararlo.']] : []),
     ]);
   } else if (vuelo0.rescate) {
     decir([

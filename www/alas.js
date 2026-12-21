@@ -116,6 +116,7 @@ function actualizarAlas(dt) {
     if (!b.mando || b.huye) continue;
     if (ratas.filter(r => r.de === b).every(r => r.fuera || r.derrotada)) { b.huye = true; aviso('El otro barco de ratas se aleja...', 2.5); }
   }
+  reanudarEmergencia(dt);
   // sin alas, al rato llega el comerciante a ofrecer remolque
   if (nave.sinAlas && !V.comerciante && !V.remolcador && !ratasABordo() && !(V.barco && V.barco.fase !== 'parte')) {
     V.tRemolque = (V.tRemolque === undefined ? 20 : V.tRemolque) - dt;
@@ -125,6 +126,23 @@ function actualizarAlas(dt) {
       Object.assign(V.comerciante, { remolque: true, quedan: 1e9 });
       if (V.encuentro === 'comerciante') V.encuentro = 'nada';
     }
+  }
+}
+// la nave venía rota con el piloto automático: pasada la emboscada, el Make-o-matic retoma el aterrizaje de emergencia
+function reanudarEmergencia(dt) {
+  const V = varado;
+  if (!V.rescateEmergencia || nave.sinAlas || ratasABordo() || estado !== 'juego') return;
+  if (V.barco && !V.ganado && V.barco.fase !== 'parte') return;
+  if (V.tReanudar === undefined) {
+    V.tReanudar = V.ganado && V.cofre && !V.cofre.abierto ? 15 : 6;
+    decir([['robot', V.tReanudar > 10 ? '¡Bien hecho! Abre el cofre rápido: en 15 segundos retomo el aterrizaje de emergencia.' : 'Las ratas se fueron. Retomo el aterrizaje de emergencia...']]);
+    return;
+  }
+  if (V.cofre && V.cofre.abierto && V.tReanudar > 3) V.tReanudar = 3;
+  V.tReanudar -= dt;
+  if (V.tReanudar <= 0) {
+    despegarVarado();
+    if (vuelo) { vuelo.rescate = true; aviso('El Make-o-matic nos lleva al lugar más cercano para aterrizar', 3); }
   }
 }
 function dibujarAlasRobadas() {

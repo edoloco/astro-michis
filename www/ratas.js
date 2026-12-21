@@ -144,7 +144,7 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
   generarNaveVarada();
   terreno = { x: v.x, y: v.y }; terrenoCargado = true; terrenoDe = 'varado';
   const encuentro = emboscada ? 'ratas' : parada ? 'nada' : sortearEncuentro();
-  varado = { tRatas: emboscada ? 0 : parada ? 9999 : 3 + Math.random() * 4, lluvia: null, encuentro, barco: null, ganado: false, cofre: null, origen: v.origen, comerciante: null,
+  varado = { tRatas: emboscada ? 0 : parada ? 9999 : 3 + Math.random() * 4, lluvia: null, encuentro, barco: null, ganado: false, cofre: null, origen: v.origen, comerciante: null, rescateEmergencia: !!v.rescate && !v.remolque,
     minimo: !sinEnergia && v.energia > 15 ? 0 : CARGA_VARADO, emboscada, camAng, vuelo: v }; // el viaje queda en pausa, con todo lo que había alrededor
   nave.carga = sinEnergia ? 0 : Math.max(0, v.energia); nave.descubierta = true; nave.reparada = 2;
   nave.casco = v.casco === undefined ? 100 : v.casco;
@@ -370,6 +370,7 @@ function despegarVarado() {
   if (pausado) { // se retoma el mismo viaje: los asteroides, barcos y kioskos siguen donde estaban
     vuelo = pausado;
     Object.assign(vuelo, { x, y, vx: 0, vy: 0, ang: espejoVarado ? Math.PI : 0, energia: Math.min(100, nave.carga), fase: 'volar', t: 3, rescate: false, casco: nave.casco === undefined ? 100 : nave.casco, avisoSin: false });
+    if (V.rescateEmergencia) vuelo.rescate = true; // la nave sigue rota: el Make-o-matic retoma el aterrizaje de emergencia
     vuelo.barcos = (vuelo.barcos || []).concat(quedan.barcos); vuelo.kioscos = (vuelo.kioscos || []).concat(quedan.kioscos);
     for (const b of vuelo.barcos) { b.arpon = null; b.cdArpon = Math.max(b.cdArpon || 0, 3); }
   } else vuelo = {
@@ -786,7 +787,7 @@ function distSegmento(px, py, ax, ay, bx, by) {
 }
 function actualizarArpon(v, b, d, dt) {
   b.cdArpon = (b.cdArpon === undefined ? 2 : b.cdArpon) - dt;
-  if (!b.arpon && !b.huye && v.fase === 'volar' && !v.rescate && d < 180 && d > 40 && b.cdArpon <= 0) {
+  if (!b.arpon && !b.huye && v.fase === 'volar' && !v.remolque && d < 180 && d > 40 && b.cdArpon <= 0) {
     const tLleg = d / 170, px = v.x + v.vx * tLleg, py = v.y + v.vy * tLleg, l = Math.hypot(px - b.x, py - b.y) || 1;
     b.arpon = { x: b.x, y: b.y, vx: (px - b.x) / l * 170, vy: (py - b.y) / l * 170, t: 0, estado: 'vuela' };
     b.cdArpon = 4;
@@ -798,7 +799,7 @@ function actualizarArpon(v, b, d, dt) {
   a.t += dt;
   if (a.estado === 'vuela') {
     a.x += a.vx * dt; a.y += a.vy * dt;
-    if (Math.hypot(a.x - v.x, a.y - v.y) < 24 && v.fase === 'volar' && !v.rescate) {
+    if (Math.hypot(a.x - v.x, a.y - v.y) < 24 && v.fase === 'volar' && !v.remolque) { // también con la nave rota (piloto automático)
       a.estado = 'enganchado'; a.t = 0; SFX.golpe(); camara.temblor = 0.3;
       aviso('¡Nos engancharon! Dispara a la cuerda para soltarte', 3);
     } else if (a.t > 1.5) b.arpon = null;
@@ -892,6 +893,7 @@ function destruirNave(v, frase) {
 }
 // piloto automático del Make-o-matic hasta el lugar más cercano
 function pilotoRescate(v, dt, Lc) {
+  if ((v.barcos || []).some(b => b.arpon && b.arpon.estado === 'enganchado')) return; // nos tiene enganchados un arpón: nos llevan hacia su barco
   const dx = Lc.x - v.x, dy = Lc.y - v.y, d = Math.hypot(dx, dy) || 1;
   const objetivo = Math.atan2(dy, dx), da = ((objetivo - v.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   v.ang += clamp(da, -2 * dt, 2 * dt);

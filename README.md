@@ -73,6 +73,9 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
   y te enseña que, si le traes materiales, él fabrica cosas por ti (por ejemplo 2 andamios con 3 ramas).
 - Debajo del mundo plano todo es negro, para que no se vea el núcleo que falta.
 
+- Con la nave rota y el piloto automático, las ratas igual pueden engancharte y abordarte. Si les ganas, el Make-o-matic
+  retoma el aterrizaje de emergencia (15 segundos para abrir el cofre). Si se llevan el ala, viene el comerciante a remolcarte.
+
 ## Lo que llevas en la mano
 
 - En la **Mochila** eliges qué llevar en la mano y lo usas con **X**: pistola láser, explosivo, queso, pescado, catnip,
