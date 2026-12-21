@@ -386,7 +386,7 @@ let estrellas = [];
 let tCavar = 0, tSonidoCavar = 0, tRevisarRocas = 0, tAvisoRoca = 0, tPista = 0;
 let muerteT = 0, corteT = 0, despegue = null;
 let vistos = {};
-const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2;
+const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4; // ZOOM_CAVAR: el mismo acercamiento de los menús
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
@@ -863,7 +863,11 @@ function actualizarGato(dt) {
   }
   if (pulsado.b && (gato.suelo || gato.enEsc)) { vu = SALTO; SFX.salto(); }
   moverDir(der, vt * dt, gato.suelo || gato.enEsc, up);
-  if (!moverDir(up, vu * dt, false, up)) vu = 0;
+  if (!moverDir(up, vu * dt, false, up)) {
+    // en los pozos derechos de la grilla la gravedad inclinada hace resbalar por la pared
+    const uq = eje4(up);
+    if (!(vu < 0 && !gato.enEsc && moverDir(uq, vu * dt, false, up))) vu = 0;
+  }
   gato.vt = vt; gato.vu = vu;
   gato.vx = der[0] * vt + up[0] * vu; gato.vy = der[1] * vt + up[1] * vu;
   gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4);
@@ -881,6 +885,7 @@ function actualizarGato(dt) {
     cavarBloque(gato.x, gato.y, a, up);
   }
   gato.dirCavar = hayEnt ? gato.mira : [-up[0], -up[1]];
+  gato.tZoom = cavando ? 1.5 : Math.max(0, (gato.tZoom || 0) - dt); // al cavar la cámara se acerca como en los menús
   if (pulsado.usar) usarObjeto();
 
   // ramas secas de la superficie
@@ -1005,34 +1010,30 @@ function morder(bx, by, r) {
   convertirMinerales();
 }
 
-// ---------- minado en grilla de anillos ----------
-// el planeta se divide en bloques que siguen su curva (anillos y sectores);
-// los bordes tienen un poco de ruido para que los túneles no se vean cuadriculados
-const BLOQUE = 11, ANCHO_BLOQUE = 10; // alto de cada anillo y ancho mínimo de cada bloque
+// ---------- minado en grilla cuadrada ----------
+// el mundo se divide en bloques de 10x10 todos iguales (como Minecraft);
+// los bordes tienen un poco de ruido para que los túneles no se vean de regla
+const BLOQUE = 10;
 function ruidoBorde(x, y) {
   let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
-  return 0.5 * Math.sin(x * 0.61 + y * 0.37) + 0.35 * Math.sin(x * 0.23 - y * 0.71) + ((h & 255) / 255 - 0.5) * 0.6;
+  return 0.4 * Math.sin(x * 0.61 + y * 0.37) + 0.3 * Math.sin(x * 0.23 - y * 0.71) + ((h & 255) / 255 - 0.5) * 0.5;
 }
-// los sectores se duplican de anillo en anillo (6, 12, 24...): así un bloque queda justo debajo de otro y los pozos son rectos
-function sectoresAnillo(rc) { return 6 * 2 ** Math.max(0, Math.floor(Math.log2(2 * Math.PI * rc / (6 * ANCHO_BLOQUE)))); }
 function bloqueDe(x, y) {
-  const n = ruidoBorde(x, y), dx = x + 0.5 - CX, dy = y + 0.5 - CY;
-  const rho = Math.hypot(dx, dy) + n, i = Math.max(0, Math.floor(rho / BLOQUE));
-  const rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc);
-  let th = Math.atan2(dy, dx) + ruidoBorde(y + 71, x + 13) / rc;
-  th = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  return i * 4096 + Math.floor(th / (2 * Math.PI) * sect) % sect;
+  const ix = Math.floor((x + 0.5 + ruidoBorde(y, x)) / BLOQUE), iy = Math.floor((y + 0.5 + ruidoBorde(x + 31, y + 17)) / BLOQUE);
+  return (iy + 8) * 4096 + ix + 8;
 }
+// la dirección de los 4 ejes más parecida (los túneles van derechos por la grilla)
+function eje4(v) { return Math.abs(v[0]) > Math.abs(v[1]) ? [Math.sign(v[0]), 0] : [0, Math.sign(v[1]) || 1]; }
 // quita un bloque entero; devuelve cuántas celdas sacó
-// centro de un bloque y su contorno (para encajar objetos y construcciones en la grilla)
+// centro y bordes de un bloque (para encajar objetos y construcciones en la grilla)
 function geoBloque(id) {
-  const i = Math.floor(id / 4096), j = id % 4096, rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc);
-  return { r0: i * BLOQUE, r1: (i + 1) * BLOQUE, a0: j / sect * 2 * Math.PI, a1: (j + 1) / sect * 2 * Math.PI };
+  const ix = id % 4096 - 8, iy = Math.floor(id / 4096) - 8;
+  return { x0: ix * BLOQUE, y0: iy * BLOQUE, cx: (ix + 0.5) * BLOQUE, cy: (iy + 0.5) * BLOQUE };
 }
-// lleva un punto al centro de su bloque a lo largo del anillo (se queda a la misma altura)
+// lleva un punto al centro de su bloque, de lado (se queda a la misma altura respecto del suelo)
 function encajarEnGrilla(x, y) {
-  const g = geoBloque(bloqueDe(Math.floor(x), Math.floor(y))), r = Math.hypot(x - CX, y - CY), a = (g.a0 + g.a1) / 2;
-  return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+  const g = geoBloque(bloqueDe(Math.floor(x), Math.floor(y))), uq = eje4(arribaLocal(x, y));
+  return uq[0] === 0 ? [g.cx, y] : [x, g.cy];
 }
 function dibujarBloqueApuntado() {
   if (estado !== 'juego' || MUNDO === 3 || !gato.vivo || !gato.dirCavar) return;
@@ -1041,7 +1042,7 @@ function dibujarBloqueApuntado() {
   ctx.strokeStyle = '#fff1e8'; ctx.lineWidth = 0.6; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(tiempo * 5);
   for (const [x, y] of pts) {
     const g = geoBloque(bloqueDe(Math.floor(x), Math.floor(y)));
-    ctx.beginPath(); ctx.arc(CX, CY, g.r1, g.a0, g.a1); ctx.arc(CX, CY, g.r0, g.a1, g.a0, true); ctx.closePath(); ctx.stroke();
+    ctx.strokeRect(g.x0 + 0.3, g.y0 + 0.3, BLOQUE - 0.6, BLOQUE - 0.6);
   }
   ctx.restore();
 }
@@ -1071,10 +1072,11 @@ function tieneTierra(x, y) {
   return false;
 }
 function puntosApuntados(gx, gy, a, up) {
-  for (let d = 6; d <= 12; d += 6) {
+  const aq = eje4(a), uq = eje4(up), vertical = aq[0] === uq[0] && aq[1] === uq[1] || aq[0] === -uq[0] && aq[1] === -uq[1];
+  for (const d of [4, 9, 13]) {
     const pts = [], vistos = new Set();
-    for (const h of [-1.5, 2.5]) {
-      const x = gx + a[0] * d + up[0] * h, y = gy + a[1] * d + up[1] * h;
+    for (const h of vertical ? [0] : [-2, 2.5]) {
+      const x = gx + aq[0] * d + uq[0] * h, y = gy + aq[1] * d + uq[1] * h;
       if (!enMundo(Math.floor(x), Math.floor(y))) continue;
       const id = bloqueDe(Math.floor(x), Math.floor(y));
       if (vistos.has(id)) continue;
@@ -1089,14 +1091,14 @@ function cavarBloque(gx, gy, a, up) {
   let total = 0, roca = false;
   for (const [x, y] of puntosApuntados(gx, gy, a, up)) { const q = morderBloque(x, y); if (q > 0) total += q; else if (q < 0) roca = true; }
   if (!total) { const q = morderBloque(gx + a[0] * 6, gy + a[1] * 6); if (q < 0) roca = true; }
-  // al cavar hacia abajo el michi se acomoda al centro del bloque para caber por el pozo
-  if (a[0] * up[0] + a[1] * up[1] < -0.7) {
-    const bx = Math.floor(gx - up[0] * 7), by = Math.floor(gy - up[1] * 7);
+  // al cavar hacia abajo el michi se acomoda al centro del pozo para caber
+  const aq = eje4(a), uq = eje4(up);
+  if (aq[0] === -uq[0] && aq[1] === -uq[1]) {
+    const bx = Math.floor(gx - uq[0] * 7), by = Math.floor(gy - uq[1] * 7);
     if (enMundo(bx, by)) {
-      const id = bloqueDe(bx, by), i = Math.floor(id / 4096), j = id % 4096;
-      const rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc), ang = (j + 0.5) / sect * 2 * Math.PI;
-      const rg = Math.hypot(gx - CX, gy - CY), der = [-up[1], up[0]];
-      const off = (CX + Math.cos(ang) * rg - gx) * der[0] + (CY + Math.sin(ang) * rg - gy) * der[1];
+      const g = geoBloque(bloqueDe(bx, by)), der = [-up[1], up[0]];
+      const lado = uq[0] === 0 ? [g.cx - gx, 0] : [0, g.cy - gy];
+      const off = lado[0] * der[0] + lado[1] * der[1];
       if (Math.abs(off) > 0.5) moverDir(der, clamp(off, -2.5, 2.5), true, up);
     }
   }
@@ -1473,7 +1475,7 @@ function seguirCamara(dt, x, y) {
   // la cámara siempre sigue al michi y gira para que el centro quede abajo
   const k = Math.min(1, dt * 12);
   camara.x = lerp(camara.x, x, k); camara.y = lerp(camara.y, y, k);
-  camara.z = lerp(camara.z, ZOOM, Math.min(1, dt * 4));
+  camara.z = lerp(camara.z, gato.tZoom > 0 ? ZOOM_CAVAR : ZOOM, Math.min(1, dt * 3));
   const up = arribaLocal(x, y);
   girarCamara(dt, Math.atan2(up[0], -up[1]));
 }

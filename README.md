@@ -56,12 +56,12 @@ No hay pantallas de carga: el asteroide se suelta de la memoria cuando queda lej
 Una **flecha amarilla** marca el camino. Hay que romper asteroides a disparos, pero la energía se acaba,
 los asteroides vuelven a romper la nave y esta cae en un planeta…
 
-## Minado en grilla de anillos
+## Minado en grilla cuadrada
 
-- Cada planeta y asteroide está dividido en **bloques que siguen su curva**: anillos de 11 píxeles de alto, partidos en sectores
-  que se duplican hacia afuera (6, 12, 24...) para que un bloque quede justo debajo de otro y los pozos salgan rectos.
-- Al cavar se saca un bloque entero; los bordes tienen un poco de ruido para que los túneles se vean naturales.
-  Un contorno suave marca el bloque que vas a cavar. Cavando hacia abajo, el michi se acomoda al centro del pozo.
+- El mundo está dividido en **bloques de 10x10 todos iguales**, como en Minecraft. Al cavar se saca un bloque entero
+  y los túneles van derechos por la grilla; los bordes tienen un poco de ruido para que se vean naturales.
+- Un contorno suave marca el bloque que vas a cavar. Cavando hacia abajo, el michi se acomoda al centro del pozo y resbala por sus paredes.
+- Mientras cavas, la cámara se acerca igual que en los menús.
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 
 ## Mundo 2: el planeta verde
