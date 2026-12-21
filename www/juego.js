@@ -333,7 +333,7 @@ const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAM
 // Devuelve { base, viga, duro, blandas: [índices] }
 function contactos(b, ox, oy, d, enSuelo) {
   if (!b.set) b.set = new Set(b.celdas.map(([x, y]) => x + ',' + y));
-  const r = { base: 0, viga: false, duro: 0, blandas: [] };
+  const r = { base: 0, viga: false, duro: 0, blandas: [], finas: 0 };
   for (const [dx, dy] of b.celdas) {
     if (b.set.has((dx + d[0]) + ',' + (dy + d[1]))) continue;
     const x = ox + dx + d[0], y = oy + dy + d[1];
@@ -342,10 +342,22 @@ function contactos(b, ox, oy, d, enSuelo) {
     const i = idx(x, y), t = T[i];
     if (enSuelo && bid[i] === b.id) continue;
     if (t === VIGA) r.viga = true;
-    else if (blando(t)) r.blandas.push(i);
+    else if (blando(t)) { r.blandas.push(i); if (capaFina(x, y, d)) r.finas++; }
     else if (solidoRoca(t)) r.duro++;
   }
   return r;
+}
+// una capita de tierra con un hueco justo debajo no sostiene una roca: se rompe con el peso
+const CAPA_FINA = 7;
+function capaFina(x, y, d) {
+  for (let s = 1; s <= CAPA_FINA; s++) {
+    const xx = x + d[0] * s, yy = y + d[1] * s;
+    if (!enMundo(xx, yy)) return false;
+    const t = T[idx(xx, yy)];
+    if (t === VACIO || t === TUNEL || t === AGUA) return true;
+    if (!blando(t)) return false; // abajo hay algo duro: la tierra está bien apoyada
+  }
+  return false;
 }
 // Una roca está sujeta si toca una viga o si tiene apoyo bajo
 // al menos el 40% de su base (lo duro cuenta triple).
@@ -354,7 +366,7 @@ function rocaApoyada(b) {
   if (!d) return true;
   const c = contactos(b, b.ox, b.oy, d, true);
   if (c.viga) return true;
-  const peso = c.blandas.length + c.duro * 3;
+  const peso = c.blandas.length - c.finas + c.duro * 3; // la tierra fina sobre un túnel no cuenta
   return peso > 0 && peso >= c.base * 0.75; // si se cava bajo buena parte de la roca, se cae (salvo que una viga la sujete)
 }
 // ¿Puede la roca (fuera de la rejilla) avanzar un paso en d? Si la tierra
@@ -362,7 +374,7 @@ function rocaApoyada(b) {
 function rocaPuedeAvanzar(b, d) {
   const c = contactos(b, b.ox, b.oy, d, false);
   if (c.viga || c.duro) return null;
-  if (c.blandas.length && c.blandas.length >= c.base * 0.4) return null;
+  if (c.blandas.length - c.finas > 0 && c.blandas.length - c.finas >= c.base * 0.4) return null; // la capa fina se rompe y la roca sigue
   return c.blandas;
 }
 
@@ -1127,7 +1139,7 @@ function morderBloque(bx, by) {
     } else if (t === ROCA && vis[i]) roca = true;
   }
   // las rocas que tocan el bloque sacado se revisan: si quedaron sin apoyo, se caen
-  if (quitadas) despertarRocas((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2 + 2);
+  if (quitadas) despertarRocas((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2 + CAPA_FINA + 3); // también las que quedaron sobre una capa fina
   if (quitadas) limpiarMigas(x0 - 3, y0 - 3, x1 + 3, y1 + 3);
   return quitadas || (roca ? -1 : 0);
 }

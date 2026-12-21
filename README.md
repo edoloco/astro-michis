@@ -66,6 +66,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Un contorno suave marca el bloque que vas a cavar. Mientras cavas, la cámara se acerca igual que en los menús.
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 - Si cavas bajo buena parte de una roca, tiembla y se cae por el túnel, salvo que una **viga** la sujete.
+- Una capa fina de tierra (menos de 7 píxeles) sobre un túnel no sostiene una roca: se rompe con el peso y la roca cae.
 - Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
 - Al cavar se limpian los pedacitos sueltos de 1 píxel que trababan al michi, y puede subir escalones de hasta 4 píxeles.
 - En el tutorial la nave está siempre al fondo, sobre el núcleo. Al encontrarla, el Make-o-matic te da **50 andamios** para subir
