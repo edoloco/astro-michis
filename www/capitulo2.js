@@ -200,7 +200,7 @@ function actualizarVuelo(dt) {
       if (ent.b) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
       if (ent.usar && v.tDisparo <= 0 && v.energia > 0) {
         v.tDisparo = 0.22; v.energia -= 1.5;
-        v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
+        v.balas.push({ x: v.x + dir[0] * 34, y: v.y + dir[1] * 34, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
         tono(900, 0.06, 'square', 0.04, 300);
       }
       if (v.energia <= 0 || dPlaneta < P.r + 650) {
@@ -270,7 +270,7 @@ function actualizarCampo(v, dt) {
     if (a.cazador && v.fase === 'sinEnergia') { const dx = v.x - a.x, dy = v.y - a.y, d = Math.hypot(dx, dy) || 1; a.vx += dx / d * 40 * dt; a.vy += dy / d * 40 * dt; }
     if (a.muerto || v.fase === 'caida' || v.fase === 'salida') continue;
     const dx = a.x - v.x, dy = a.y - v.y, d = Math.hypot(dx, dy);
-    if (d < a.r + 10) {
+    if (d < a.r + 16) {
       a.muerto = true;
       for (let k = 0; k < 14; k++) chispa(a.x, a.y, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, '#a9aaaf', 0.6);
       v.vx -= dx / (d || 1) * 50; v.vy -= dy / (d || 1) * 50;
@@ -325,10 +325,11 @@ function dibujarNaveConTripulacion(x, y, ang, giro) {
   ctx.translate(Math.round(x), Math.round(y));
   ctx.rotate(ang + giro);
   if (Math.cos(ang - camara.ang) < 0) ctx.scale(1, -1); // apuntando a la izquierda en pantalla: se voltea para que la tripulación vaya arriba
-  const ox = -17, oy = -10;
-  ctx.drawImage(n, ox, oy);
-  ctx.drawImage(SPR.quieto, ox + 10, oy + 1 - 10); // el michi arriba de la nave
-  ctx.drawImage(SPR.makeomatic, ox + 1, oy + 13 - 6); // y el Make-o-matic sobre el ala
+  // la nave se dibuja al doble, igual que cuando queda varada y el michi camina en ella (solo cambia el zoom)
+  const ox = -n.width, oy = -n.height;
+  ctx.drawImage(n, ox, oy, n.width * 2, n.height * 2);
+  ctx.drawImage(SPR.quieto, ox + 22, oy + 2 - 10); // el michi arriba de la nave
+  ctx.drawImage(SPR.makeomatic, ox + 4, oy + 24 - 6); // y el Make-o-matic sobre el ala
   ctx.restore();
 }
 function dibujarFlecha(x, y, ang) {
@@ -643,7 +644,7 @@ function dibujarNaveSuelo() {
     ctx.translate(Math.round(naveCaida.x), Math.round(naveCaida.y));
     ctx.rotate(Math.atan2(up[0], -up[1]) + (nave.reparada < 2 ? 0.28 : 0));
     ctx.scale(naveCaida.cara || 1, 1);
-    ctx.drawImage(im, -Math.floor(im.width / 2), -im.height + 3);
+    ctx.drawImage(im, -im.width, -im.height * 2 + 6, im.width * 2, im.height * 2); // al doble, como en el espacio
     ctx.restore();
     if (nave.reparada < 2 && Math.random() < 0.3) {
       particula(naveCaida.x + up[0] * 12, naveCaida.y + up[1] * 12, up[0] * 40 + (Math.random() - 0.5) * 8, up[1] * 40 + (Math.random() - 0.5) * 8, Math.random() < 0.5 ? '#5f5f66' : '#8a8b91', 0.9);

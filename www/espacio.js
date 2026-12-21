@@ -12,7 +12,7 @@ function chispaEn(v, x, y, vx, vy, c, t) { if (v.part.length < 500) v.part.push(
 // ---------- disparos al barco en vuelo ----------
 function balasABarco(v, b) {
   for (const l of v.balas || []) {
-    if (l.t <= 0 || Math.hypot(l.x - b.x, l.y - b.y) > 17) continue;
+    if (l.t <= 0 || Math.hypot(l.x - b.x, l.y - b.y) > 30) continue;
     l.t = 0; b.golpes = (b.golpes || 0) + 1; b.blanco = 0.15;
     for (let k = 0; k < 6; k++) chispaEn(v, l.x, l.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 2 ? '#ab5236' : '#ffa300', 0.5);
     tono(260, 0.08, 'square', 0.05, 120);
@@ -45,7 +45,7 @@ function actualizarFlotantes(v, dt, recoger) {
   for (const f of v.flotantes) {
     f.x += f.vx * dt; f.y += f.vy * dt; f.giro += f.vgiro * dt; f.t -= dt;
     f.vx *= 1 - 0.05 * dt; f.vy *= 1 - 0.05 * dt;
-    if (f.tipo === 'tesoro' && recoger && v.fase === 'volar' && !v.rescate && Math.hypot(f.x - v.x, f.y - v.y) < 16) {
+    if (f.tipo === 'tesoro' && recoger && v.fase === 'volar' && !v.rescate && Math.hypot(f.x - v.x, f.y - v.y) < 28) {
       f.t = 0;
       const partes = premiosTesoro(k => { inv.bolsa[k] = (inv.bolsa[k] || 0) + 1; }, Math.random() < 0.6);
       SFX.comprar();
@@ -244,7 +244,7 @@ function naufragiosAqui() {
 function posNaufragio(w) {
   const p = superficie(w.a), up = arribaLocal(p[0], p[1]), der = [-up[1], up[0]];
   // el cofre salió despedido del barco y quedó a un costado, a la vista
-  const c = superficie(w.a + 26 / Math.max(30, Math.hypot(p[0] - CX, p[1] - CY)));
+  const c = superficie(w.a + 44 / Math.max(30, Math.hypot(p[0] - CX, p[1] - CY)));
   return { p, up, cofre: c };
 }
 function dibujarNaufragios() {
@@ -255,7 +255,7 @@ function dibujarNaufragios() {
     ctx.save();
     ctx.translate(Math.round(p[0] - up[0] * 3), Math.round(p[1] - up[1] * 3));
     ctx.rotate(Math.atan2(up[0], -up[1]) + 0.35);
-    ctx.drawImage(im, -Math.floor(im.width / 2), -im.height + 2);
+    ctx.drawImage(im, -im.width, -im.height * 2 + 4, im.width * 2, im.height * 2);
     ctx.restore();
     if (!w.abierto) {
       dibujarEnSuperficie(SPR.cofre, cofre[0], cofre[1]);

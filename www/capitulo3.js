@@ -332,14 +332,14 @@ function actualizarVueloLibre(dt) {
     }
     if (v.energia <= 0 && !v.rescate) {
       // sin energía lejos de todo: la nave queda varada hasta que el panel solar la cargue (ratas.js)
-      if (dCerca > 150) { vararNave(); return; }
+      if (dCerca > 150) { pedirVarado(v, 'sinEnergia'); return; }
       if (!v.avisoSin) { v.avisoSin = true; aviso('¡Sin energía! El panel solar da una reserva mínima para aterrizar', 3); SFX.no(); }
       v.energia = Math.min(3, Math.max(0, v.energia) + 0.4 * dt);
     }
     if (ent.b && !v.rescate) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
     if (ent.usar && v.tDisparo <= 0 && v.energia > 1.5) {
       v.tDisparo = 0.22; v.energia -= 1.5;
-      v.balas.push({ x: v.x + dir[0] * 18, y: v.y + dir[1] * 18, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
+      v.balas.push({ x: v.x + dir[0] * 34, y: v.y + dir[1] * 34, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
       tono(900, 0.06, 'square', 0.04, 300);
     }
     const sp = Math.hypot(v.vx, v.vy);
@@ -364,6 +364,14 @@ function actualizarVueloLibre(dt) {
       const vn = v.vx * upC[0] + v.vy * upC[1];
       if (vn < 0) { v.vx -= vn * upC[0] * 1.5; v.vy -= vn * upC[1] * 1.5; }
     }
+  } else if (v.fase === 'nivelar') {
+    // antes de quedar quieta, la nave se endereza y frena: después solo se acerca la cámara (ratas.js)
+    const obj = Math.cos(v.ang) >= 0 ? 0 : Math.PI, da = ((obj - v.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    v.ang += clamp(da, -2.5 * dt, 2.5 * dt);
+    const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f;
+    v.x += v.vx * dt; v.y += v.vy * dt;
+    v.tNivel = (v.tNivel || 0) + dt;
+    if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
     v.t3 += dt;
     const k = Math.min(1, v.t3 / 1.8), e = k * k * (3 - 2 * k);

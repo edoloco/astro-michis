@@ -114,6 +114,8 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Con la nave detenida también puede llegar una lluvia de asteroides: dispárales, algunos sueltan minerales.
 - Queso y explosivos se eligen en la mochila para tenerlos en la mano y lanzarlos con X. Un explosivo rompe solo la capa de afuera del barco de las ratas.
 - El comerciante se va después de atenderte. Si despegas, el kiosko y el barco de las ratas se quedan donde estaban, y las ratas te persiguen.
+- Vuelo y nave varada son la misma escena: todas las naves (la del michi, los barcos y los kioskos) tienen el mismo tamaño en vuelo y quietas.
+  Al quedar varada, la nave se endereza y frena, y solo se acerca la cámara; el kiosko y los barcos llegan desde donde estaban.
 - En la nave quieta la gravedad apunta al casco: el michi puede darle la vuelta completa y la cámara queda fija.
 - El barco de las ratas no es inmune: en vuelo, con 6 disparos huye y con 12 explota; las ratas, las tablas y el **tesoro** quedan flotando
   (pasa volando sobre el tesoro para recogerlo). Atracado a la nave, el láser también lo rompe: explota, las ratas salen flotando y el cofre cae en la nave.
