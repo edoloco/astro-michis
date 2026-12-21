@@ -263,9 +263,12 @@ function camaraVarado(dt) {
   camara.z = lerp(camara.z, 1.65, Math.min(1, dt * 3));
   girarCamara(dt, varado ? varado.camAng : 0, 4);
 }
+// en el tutorial (hasta volver a casa por primera vez con el GPS) no hay ratas
+function ratasPermitidas() { return !!mapa.volvio; }
 function sortearEncuentro() {
   const r = Math.random();
-  return r < 0.35 ? 'ratas' : r < 0.65 ? 'comerciante' : r < 0.9 ? 'asteroides' : 'nada';
+  if (r < 0.2 && ratasPermitidas()) return 'ratas';
+  return r < 0.55 ? 'comerciante' : r < 0.85 ? 'asteroides' : 'nada';
 }
 function nuevoEncuentro(V, espera) {
   if (!V) return;
@@ -376,7 +379,7 @@ function despegarVarado() {
   } else vuelo = {
     libre: true, origen, x, y, vx: 0, vy: 0, ang: espejoVarado ? Math.PI : 0, energia: Math.min(100, nave.carga), fase: 'volar', t: 3, giro: 0,
     balas: [], ast: [], part: [], tDisparo: 0, golpes: 0, casco: nave.casco === undefined ? 100 : nave.casco,
-    barcos: quedan.barcos, tBarco: 10 + Math.random() * 6, kioscos: quedan.kioscos,
+    barcos: quedan.barcos, tBarco: 25 + Math.random() * 15, kioscos: quedan.kioscos,
   };
 
   gato.visible = false;
@@ -748,18 +751,18 @@ function textoPistaVarado() {
 //  BARCOS DE RATAS EN EL ESPACIO (se pueden chocar)
 // ============================================================
 function actualizarBarcosVuelo(v, dt) {
-  if (!v.barcos) { v.barcos = []; v.tBarco = 6 + Math.random() * 6; }
+  if (!v.barcos) { v.barcos = []; v.tBarco = 25 + Math.random() * 15; }
   eventosDeViaje(v, dt);
   if (!vuelo) return;
   if (v.fase === 'volar' && !v.rescate) {
     v.tBarco -= dt;
     if (v.tBarco <= 0) {
-      v.tBarco = 8 + Math.random() * 8;
+      v.tBarco = 35 + Math.random() * 25; // las ratas aparecen de vez en cuando, no todo el tiempo
       // aparece adelante, a la vista, y viene a buscarnos
       const sp = Math.hypot(v.vx, v.vy), a0 = sp > 10 ? Math.atan2(v.vy, v.vx) : v.ang;
       const a = a0 + (Math.random() - 0.5) * 2, x = v.x + Math.cos(a) * 230, y = v.y + Math.sin(a) * 230;
       const lejos = Object.values(LUGARES).every(L => Math.hypot(x - L.x, y - L.y) - L.r > 250 && Math.hypot(v.x - L.x, v.y - L.y) - L.r > 200);
-      if (lejos && v.barcos.length < 2) { v.barcos.push({ x, y, vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0 }); aviso('¡Un barco de ratas se acerca! No choques con él', 3); }
+      if (lejos && ratasPermitidas() && !v.barcos.some(b => !b.abandonado && !b.huye)) { v.barcos.push({ x, y, vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0 }); aviso('¡Un barco de ratas se acerca! No choques con él', 3); }
     }
   }
   for (const b of v.barcos) {
