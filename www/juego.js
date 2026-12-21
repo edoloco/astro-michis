@@ -878,8 +878,9 @@ function actualizarGato(dt) {
     tCavar = vidaLenta() ? 0.6 : 0.3; // pausa entre cavadas
     gato.cavando = 0.2;
     const a = hayEnt ? gato.mira : [-up[0], -up[1]];
-    morder(gato.x + a[0] * 5 + up[0] * 1.5, gato.y + a[1] * 5 + up[1] * 1.5, 5);
+    cavarBloque(gato.x, gato.y, a, up);
   }
+  gato.dirCavar = hayEnt ? gato.mira : [-up[0], -up[1]];
   if (pulsado.usar) usarObjeto();
 
   // ramas secas de la superficie
@@ -937,7 +938,8 @@ function ponerAndamio() {
     }
     B = [base.B[0] + up[0] * 10, base.B[1] + up[1] * 10];
   } else {
-    const x0 = Math.floor(gato.x), y0 = Math.floor(gato.y);
+    const [gx0, gy0] = MUNDO === 3 ? [gato.x, gato.y] : encajarEnGrilla(gato.x, gato.y);
+    const x0 = Math.floor(gx0), y0 = Math.floor(gy0);
     for (let s = 0; s <= 14; s++) {
       if (solidoGato(tipo(x0 - up[0] * s, y0 - up[1] * s))) { if (s > 0) B = [x0 - up[0] * (s - 1), y0 - up[1] * (s - 1)]; break; }
     }
@@ -1003,6 +1005,109 @@ function morder(bx, by, r) {
   convertirMinerales();
 }
 
+// ---------- minado en grilla de anillos ----------
+// el planeta se divide en bloques que siguen su curva (anillos y sectores);
+// los bordes tienen un poco de ruido para que los túneles no se vean cuadriculados
+const BLOQUE = 11, ANCHO_BLOQUE = 10; // alto de cada anillo y ancho mínimo de cada bloque
+function ruidoBorde(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return 0.5 * Math.sin(x * 0.61 + y * 0.37) + 0.35 * Math.sin(x * 0.23 - y * 0.71) + ((h & 255) / 255 - 0.5) * 0.6;
+}
+// los sectores se duplican de anillo en anillo (6, 12, 24...): así un bloque queda justo debajo de otro y los pozos son rectos
+function sectoresAnillo(rc) { return 6 * 2 ** Math.max(0, Math.floor(Math.log2(2 * Math.PI * rc / (6 * ANCHO_BLOQUE)))); }
+function bloqueDe(x, y) {
+  const n = ruidoBorde(x, y), dx = x + 0.5 - CX, dy = y + 0.5 - CY;
+  const rho = Math.hypot(dx, dy) + n, i = Math.max(0, Math.floor(rho / BLOQUE));
+  const rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc);
+  let th = Math.atan2(dy, dx) + ruidoBorde(y + 71, x + 13) / rc;
+  th = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return i * 4096 + Math.floor(th / (2 * Math.PI) * sect) % sect;
+}
+// quita un bloque entero; devuelve cuántas celdas sacó
+// centro de un bloque y su contorno (para encajar objetos y construcciones en la grilla)
+function geoBloque(id) {
+  const i = Math.floor(id / 4096), j = id % 4096, rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc);
+  return { r0: i * BLOQUE, r1: (i + 1) * BLOQUE, a0: j / sect * 2 * Math.PI, a1: (j + 1) / sect * 2 * Math.PI };
+}
+// lleva un punto al centro de su bloque a lo largo del anillo (se queda a la misma altura)
+function encajarEnGrilla(x, y) {
+  const g = geoBloque(bloqueDe(Math.floor(x), Math.floor(y))), r = Math.hypot(x - CX, y - CY), a = (g.a0 + g.a1) / 2;
+  return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+}
+function dibujarBloqueApuntado() {
+  if (estado !== 'juego' || MUNDO === 3 || !gato.vivo || !gato.dirCavar) return;
+  const up = arribaLocal(gato.x, gato.y), pts = puntosApuntados(gato.x, gato.y, gato.dirCavar, up);
+  ctx.save();
+  ctx.strokeStyle = '#fff1e8'; ctx.lineWidth = 0.6; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(tiempo * 5);
+  for (const [x, y] of pts) {
+    const g = geoBloque(bloqueDe(Math.floor(x), Math.floor(y)));
+    ctx.beginPath(); ctx.arc(CX, CY, g.r1, g.a0, g.a1); ctx.arc(CX, CY, g.r0, g.a1, g.a0, true); ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function morderBloque(bx, by) {
+  bx = Math.floor(bx); by = Math.floor(by);
+  if (!enMundo(bx, by)) return 0;
+  const id = bloqueDe(bx, by), r = BLOQUE + 4;
+  let quitadas = 0, roca = false;
+  for (let y = by - r; y <= by + r; y++) for (let x = bx - r; x <= bx + r; x++) {
+    if (!enMundo(x, y)) continue;
+    const i = idx(x, y), t = T[i];
+    if (t === VACIO || bloqueDe(x, y) !== id) continue;
+    if (cavable(t)) {
+      sumarMineral(t); vis[i] = 1; quitarCelda(i); quitadas++;
+      if (Math.random() < 0.08) particula(x, y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, t === HIERRO ? '#d98b5a' : '#8f553b', 0.4);
+    } else if (t === ROCA && vis[i]) roca = true;
+  }
+  return quitadas || (roca ? -1 : 0);
+}
+// el bloque de enfrente que todavía tenga tierra (a la altura del cuerpo y de la cabeza)
+function tieneTierra(x, y) {
+  x = Math.floor(x); y = Math.floor(y);
+  if (!enMundo(x, y)) return false;
+  const id = bloqueDe(x, y), r = BLOQUE + 4;
+  for (let yy = y - r; yy <= y + r; yy += 1) for (let xx = x - r; xx <= x + r; xx += 1)
+    if (enMundo(xx, yy) && cavable(T[idx(xx, yy)]) && bloqueDe(xx, yy) === id) return true;
+  return false;
+}
+function puntosApuntados(gx, gy, a, up) {
+  for (let d = 6; d <= 12; d += 6) {
+    const pts = [], vistos = new Set();
+    for (const h of [-1.5, 2.5]) {
+      const x = gx + a[0] * d + up[0] * h, y = gy + a[1] * d + up[1] * h;
+      if (!enMundo(Math.floor(x), Math.floor(y))) continue;
+      const id = bloqueDe(Math.floor(x), Math.floor(y));
+      if (vistos.has(id)) continue;
+      vistos.add(id);
+      if (tieneTierra(x, y)) pts.push([x, y]);
+    }
+    if (pts.length) return pts;
+  }
+  return [];
+}
+function cavarBloque(gx, gy, a, up) {
+  let total = 0, roca = false;
+  for (const [x, y] of puntosApuntados(gx, gy, a, up)) { const q = morderBloque(x, y); if (q > 0) total += q; else if (q < 0) roca = true; }
+  if (!total) { const q = morderBloque(gx + a[0] * 6, gy + a[1] * 6); if (q < 0) roca = true; }
+  // al cavar hacia abajo el michi se acomoda al centro del bloque para caber por el pozo
+  if (a[0] * up[0] + a[1] * up[1] < -0.7) {
+    const bx = Math.floor(gx - up[0] * 7), by = Math.floor(gy - up[1] * 7);
+    if (enMundo(bx, by)) {
+      const id = bloqueDe(bx, by), i = Math.floor(id / 4096), j = id % 4096;
+      const rc = (i + 0.5) * BLOQUE, sect = sectoresAnillo(rc), ang = (j + 0.5) / sect * 2 * Math.PI;
+      const rg = Math.hypot(gx - CX, gy - CY), der = [-up[1], up[0]];
+      const off = (CX + Math.cos(ang) * rg - gx) * der[0] + (CY + Math.sin(ang) * rg - gy) * der[1];
+      if (Math.abs(off) > 0.5) moverDir(der, clamp(off, -2.5, 2.5), true, up);
+    }
+  }
+  if (total) { despertarRocas(gx + a[0] * 9, gy + a[1] * 9, BLOQUE); if (tSonidoCavar <= 0) { SFX.cavar(); tSonidoCavar = 0.13; } }
+  if (!total && roca && tAvisoRoca <= 0) {
+    aviso(inv.bombas > 0 ? `Roca muy dura: usa un explosivo (${tecla('X')})` : 'Roca muy dura: necesitas explosivos');
+    tAvisoRoca = 3;
+  }
+  convertirMinerales();
+}
+
 function despertarRocas(cx, cy, r) {
   for (const b of rocas) {
     if (!b.estable) continue;
@@ -1029,7 +1134,8 @@ function ponerViga() {
   const rot = ((gato.rot % 4) + 4) % 4;
   const up = [[0, -1], [1, 0], [0, 1], [-1, 0]][rot];
   const perp = [up[1], -up[0]];
-  const x0 = Math.floor(gato.x), y0 = Math.floor(gato.y);
+  const [gx0, gy0] = MUNDO === 3 ? [gato.x, gato.y] : encajarEnGrilla(gato.x, gato.y);
+  const x0 = Math.floor(gx0), y0 = Math.floor(gy0);
   // buscar techo
   let techo = -1;
   for (let s = 1; s <= 44; s++) {
@@ -1064,7 +1170,8 @@ function ponerViga() {
 function ponerBomba() {
   if (inv.bombas <= 0) { aviso('No tienes explosivos'); SFX.no(); return; }
   inv.bombas--;
-  bombas.push({ x: gato.x, y: gato.y, t: 2.5 });
+  const [bx, by] = MUNDO === 3 ? [gato.x, gato.y] : encajarEnGrilla(gato.x, gato.y);
+  bombas.push({ x: bx, y: by, t: 2.5 });
   aviso('¡Explosivo encendido! ¡Aléjate!', 1.6);
   tono(1200, 0.05);
 }
@@ -1564,6 +1671,7 @@ function dibujar() {
       ctx.drawImage(b.cv, b.ox + b.minx + j, b.oy + b.miny);
     } else if (b.estado === 'cae') ctx.drawImage(b.cv, b.ox + b.minx, b.oy + b.miny);
   }
+  dibujarBloqueApuntado();
   dibujarPepitas();
   for (const b of bombas) {
     if (b.t > 0.6 || Math.floor(tiempo * 12) % 2) ctx.drawImage(SPR.bomba, Math.round(b.x - 2), Math.round(b.y - 3));

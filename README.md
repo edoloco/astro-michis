@@ -56,6 +56,14 @@ No hay pantallas de carga: el asteroide se suelta de la memoria cuando queda lej
 Una **flecha amarilla** marca el camino. Hay que romper asteroides a disparos, pero la energía se acaba,
 los asteroides vuelven a romper la nave y esta cae en un planeta…
 
+## Minado en grilla de anillos
+
+- Cada planeta y asteroide está dividido en **bloques que siguen su curva**: anillos de 11 píxeles de alto, partidos en sectores
+  que se duplican hacia afuera (6, 12, 24...) para que un bloque quede justo debajo de otro y los pozos salgan rectos.
+- Al cavar se saca un bloque entero; los bordes tienen un poco de ruido para que los túneles se vean naturales.
+  Un contorno suave marca el bloque que vas a cavar. Cavando hacia abajo, el michi se acomoda al centro del pozo.
+- Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
+
 ## Mundo 2: el planeta verde
 
 1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar ramas (vuelven a crecer).
