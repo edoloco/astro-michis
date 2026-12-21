@@ -102,13 +102,16 @@ const mundoCv = document.createElement('canvas'); mundoCv.width = W; mundoCv.hei
 const mctx = mundoCv.getContext('2d');
 const exteriorCv = document.createElement('canvas'); exteriorCv.width = W; exteriorCv.height = H;
 // Cambia el tamaño del mundo (cada planeta tiene su radio)
-function prepararMundo(radio, nucleo) {
+function prepararMundo(radio, nucleo, plano = true) {
   R = radio; R_NUCLEO = nucleo;
-  W = H = Math.ceil(radio * 2 + 60); CX = CY = W / 2; N = W * H;
+  PLANO = plano; discoSucio = true; // los planetas se juegan desenrollados (plano.js); la nave varada no
+  if (plano) { W = 2 * Math.round(Math.PI * radio); H = CIELO + radio; CX = W / 2; CY = CIELO + radio; }
+  else { W = H = Math.ceil(radio * 2 + 60); CX = CY = W / 2; }
+  N = W * H;
   T = new Uint8Array(N); vis = new Uint8Array(N); dentro = new Uint8Array(N); ruido = new Uint8Array(N);
   colExtra = new Uint32Array(N); bid = new Int16Array(N);
   imgMundo = new ImageData(W, H); px = new Uint32Array(imgMundo.data.buffer);
-  mundoCv.width = mundoCv.height = W; exteriorCv.width = exteriorCv.height = W;
+  mundoCv.width = W; mundoCv.height = H; exteriorCv.width = W; exteriorCv.height = H;
 }
 let sucio = true;
 
@@ -120,8 +123,8 @@ const COL = {
   negro: rgb('#000000'),
 };
 
-const idx = (x, y) => y * W + x;
-const enMundo = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+const idx = (x, y) => y * W + (PLANO ? ((x % W) + W) % W : x); // el mundo plano da la vuelta por los costados
+const enMundo = (x, y) => y >= 0 && y < H && (PLANO || (x >= 0 && x < W));
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
 const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA || t === CRISTAL;
 const solidoRoca = t => t >= TIERRA && t !== AGUA;
@@ -159,6 +162,12 @@ function quitarCelda(i) {
 
 // último punto vacío sobre la superficie en el ángulo dado
 function superficie(ang) {
+  if (PLANO) { // mundo desenrollado: se baja por la columna hasta tocar el suelo
+    const x = Math.floor(xDeAngulo(ang));
+    let y = 0;
+    while (y < H && tipo(x, y) === VACIO) y++;
+    return [x + 0.5, y];
+  }
   const c = Math.cos(ang), s = Math.sin(ang);
   let d = R + 12;
   while (d > 0 && tipo(Math.floor(CX + c * d), Math.floor(CY + s * d)) === VACIO) d -= 0.5;
@@ -180,7 +189,7 @@ function generarMundo(semilla) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     ruido[i] = (rng() * 256) | 0;
-    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const [d, a] = polarDe(x, y);
     const reff = R + 2 * Math.sin(a * 7) + 1.5 * Math.sin(a * 13 + 1) + (rng() - 0.5) * 0.7;
     if (d > reff) continue;
     dentro[i] = 1;
@@ -203,21 +212,22 @@ function generarMundo(semilla) {
     }
   };
   const top = CY - R;
+  mesa.x = Math.round(CX + 26);
   // vetas fijas para enseñar a jugar
   mancha(CX + 20, top + 22, 3.4, HIERRO);
   mancha(CX - 32, top + 47, 3.4, HIERRO);
   for (let k = 0; k < 30; k++) {
     const a = rng() * Math.PI * 2, d = 22 + rng() * (R - 38);
-    mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.3 + rng() * 1.6, HIERRO);
+    mancha(...dePolar(a, d), 2.3 + rng() * 1.6, HIERRO);
   }
   for (let k = 0; k < 10; k++) {
     const a = rng() * Math.PI * 2, d = R_NUCLEO + 8 + rng() * 50;
-    mancha(CX + Math.cos(a) * d, CY + Math.sin(a) * d, 2.6 + rng() * 1.2, POLVORA);
+    mancha(...dePolar(a, d), 2.6 + rng() * 1.2, POLVORA);
   }
   // la nave enterrada
   const sn = SPRITES.naveLado;
   nave.w = sn[0].length; nave.h = sn.length;
-  nave.x0 = CX - 8; nave.y0 = CY - 72;
+  nave.x0 = Math.round(CX - 8); nave.y0 = Math.round(CY - 72);
   nave.descubierta = false; nave.carga = 0; nave.reparada = 0; nave.spawn = null;
   for (let y = 0; y < nave.h; y++) for (let x = 0; x < nave.w; x++) {
     const ch = sn[y][x];
@@ -230,12 +240,13 @@ function generarMundo(semilla) {
   let intentos = 0;
   while (rocas.length < 20 && intentos++ < 400) {
     const a = rng() * Math.PI * 2, d = R_NUCLEO + 14 + rng() * (R - R_NUCLEO - 30);
-    crearRoca(Math.round(CX + Math.cos(a) * d), Math.round(CY + Math.sin(a) * d), 4 + rng() * 6, 3 + rng() * 5, rng, false);
+    const [rx0, ry0] = dePolar(a, d);
+    crearRoca(Math.round(rx0), Math.round(ry0), 4 + rng() * 6, 3 + rng() * 5, rng, false);
   }
   // superficie: casa del michi
   let ys = 0;
-  while (T[idx(CX, ys)] === VACIO) ys++;
-  casa.x = CX; casa.y = ys;
+  while (T[idx(Math.round(CX), ys)] === VACIO) ys++;
+  casa.x = Math.round(CX); casa.y = ys;
   let ym = 0;
   while (T[idx(mesa.x, ym)] === VACIO) ym++;
   mesa.y = ym;
@@ -267,7 +278,8 @@ function crearRoca(cx, cy, rx, ry, rng, forzada) {
     for (const [dx, dy] of celdas) {
       const x = cx + dx, y = cy + dy;
       if (!enMundo(x, y)) return;
-      if (Math.hypot(x - CX, y - CY) > R - 9 || Math.hypot(x - CX, y - CY) < R_NUCLEO + 4) return;
+      const dc = polarDe(x, y)[0];
+      if (dc > R - 9 || dc < R_NUCLEO + 4) return;
       if (Math.abs(x - CX) < 28 && y < CY - R + 55) return; // zona inicial sin rocas
       if (x > nave.x0 - 6 && x < nave.x0 + nave.w + 6 && y > nave.y0 - 6 && y < nave.y0 + nave.h + 6) return;
       for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (tipo(xx, yy) === ROCA) return;
@@ -311,6 +323,7 @@ function repintarRoca(b) {
   for (const [dx, dy] of b.celdas) if (enMundo(b.ox + dx, b.oy + dy)) pintar(idx(b.ox + dx, b.oy + dy));
 }
 function dirCaida(b) {
+  if (PLANO) return [0, 1];
   const dx = CX - (b.ox + b.cmx), dy = CY - (b.oy + b.cmy), l = Math.hypot(dx, dy);
   if (l < 2.5) return null;
   return [Math.round(dx / l), Math.round(dy / l)];
@@ -354,6 +367,12 @@ function rocaPuedeAvanzar(b, d) {
 }
 
 function dibujarExterior(rng) {
+  if (PLANO) { // la vista de afuera es el asteroide enrollado (plano.js)
+    const im = enrollarImagen(true);
+    exteriorCv.width = im.width; exteriorCv.height = im.height;
+    exteriorCv.getContext('2d').drawImage(im, 0, 0);
+    return;
+  }
   const ec = exteriorCv.getContext('2d');
   const im = ec.createImageData(W, H), p = new Uint32Array(im.data.buffer);
   const c1 = rgb('#8f553b'), c2 = rgb('#7a4630'), c3 = rgb('#a56a4c');
@@ -578,7 +597,7 @@ function cerrarDialogo() { $('dialogo').classList.add('oculto'); }
 let lista = null;
 function ponerGatoAlLado(fx, fy) {
   // el michi se coloca a la izquierda de con quien habla, para que ambos se vean
-  const a = Math.atan2(fy - CY, fx - CX), up0 = arribaLocal(fx, fy);
+  const a = anguloDe(fx, fy), up0 = arribaLocal(fx, fy);
   for (const da of [-0.07, -0.09, 0.07, 0.09]) {
     const p = superficie(a + da), up = arribaLocal(p[0], p[1]);
     const x = p[0] + up[0] * 3, y = p[1] + up[1] * 3;
@@ -796,6 +815,7 @@ function tocaAndamio(x, y) {
 }
 function arribaLocal(x, y) {
   if (MUNDO === 3) return arribaVarado(x, y); // la nave varada atrae hacia su casco (ratas.js)
+  if (PLANO) return [0, -1]; // mundo desenrollado: siempre hacia abajo
   const dx = x - CX, dy = y - CY, l = Math.hypot(dx, dy) || 1;
   return [dx / l, dy / l];
 }
@@ -870,7 +890,10 @@ function actualizarGato(dt) {
   }
   gato.vt = vt; gato.vu = vu;
   gato.vx = der[0] * vt + up[0] * vu; gato.vy = der[1] * vt + up[1] * vu;
-  gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4);
+  if (PLANO) { // al dar la vuelta, la cámara se corre igual y no se nota
+    if (gato.x < 0) { gato.x += W; camara.x += W; } else if (gato.x >= W) { gato.x -= W; camara.x -= W; }
+    gato.y = clamp(gato.y, 4, H - 4);
+  } else { gato.x = clamp(gato.x, 4, W - 4); gato.y = clamp(gato.y, 4, H - 4); }
   if (vt || (gato.enEsc && vu)) gato.anim += dt;
   gato.ang = Math.atan2(up[0], -up[1]);
   gato.rot = Math.round(gato.ang / (Math.PI / 2));
@@ -1665,6 +1688,25 @@ function dibujar() {
   ctx.scale(z, z);
   ctx.rotate(-camara.ang);
   ctx.translate(-camara.x, -camara.y);
+  const afuera = estado === 'intro' || estado === 'introEspera' || estado === 'corte' || (estado === 'dialogo' && !$('hud').offsetParent && corteT === 0);
+  const aCorte = estado === 'corte' ? clamp(corteT / 0.9, 0, 1) : afuera ? 0 : 1;
+  // en el mundo desenrollado se dibuja todo tres veces (una vuelta a cada lado) para que no se vea el borde (plano.js)
+  if (PLANO && MUNDO === 2 && aCorte > 0) dibujarAtmosferaPlana();
+  if (aCorte > 0) dibujarEnvuelto(() => { ctx.globalAlpha = PLANO ? aCorte : 1; dibujarEscena(); ctx.globalAlpha = 1; });
+  // vista exterior del asteroide (antes de partirlo por la mitad)
+  if (afuera) {
+    ctx.globalAlpha = 1 - aCorte;
+    if (PLANO) ctx.drawImage(exteriorCv, Math.round(CX - exteriorCv.width / 2), Math.round(CY - exteriorCv.height / 2));
+    else ctx.drawImage(exteriorCv, 0, 0);
+    ctx.globalAlpha = 1;
+    dibujarGato();
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (estado === 'durmiendo') dibujarSueno();
+}
+
+// todo lo que está en el mundo (terreno, rocas, michi, partículas)
+function dibujarEscena() {
   dibujarTerreno();
   // rocas que tiemblan o caen
   for (const b of rocas) {
@@ -1686,21 +1728,10 @@ function dibujar() {
     const im = SPR.naveArriba;
     ctx.drawImage(im, Math.round(despegue.x - im.width / 2), Math.round(despegue.y - im.height / 2));
   }
-  // vista exterior del asteroide (antes de partirlo por la mitad)
-  if (estado === 'intro' || estado === 'introEspera' || estado === 'corte' || (estado === 'dialogo' && !$('hud').offsetParent && corteT === 0)) {
-    const a = estado === 'corte' ? 1 - clamp(corteT / 0.9, 0, 1) : 1;
-    ctx.globalAlpha = a;
-    ctx.drawImage(exteriorCv, 0, 0);
-    ctx.globalAlpha = 1;
-    dibujarGato();
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (estado === 'durmiendo') dibujarSueno();
 }
-
 // el planeta o asteroide cargado, en sus coordenadas locales
 function dibujarTerreno() {
-  if (MUNDO === 2) dibujarAtmosfera();
+  if (MUNDO === 2 && !PLANO) dibujarAtmosfera(); // en el mundo plano el cielo va una sola vez, detrás de todo
   if (MUNDO === 3) dibujarLejanosVarado();
   ctx.drawImage(mundoCv, 0, 0);
   if (MUNDO === 1) {

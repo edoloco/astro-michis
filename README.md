@@ -56,12 +56,14 @@ No hay pantallas de carga: el asteroide se suelta de la memoria cuando queda lej
 Una **flecha amarilla** marca el camino. Hay que romper asteroides a disparos, pero la energía se acaba,
 los asteroides vuelven a romper la nave y esta cae en un planeta…
 
-## Minado en grilla cuadrada
+## Planetas desenrollados y minado en grilla
 
-- El mundo está dividido en **bloques de 10x10 todos iguales**, como en Minecraft. Al cavar se saca un bloque entero
-  y los túneles van derechos por la grilla; los bordes tienen un poco de ruido para que se vean naturales.
-- Un contorno suave marca el bloque que vas a cavar. Cavando hacia abajo, el michi se acomoda al centro del pozo y resbala por sus paredes.
-- Mientras cavas, la cámara se acerca igual que en los menús.
+- Al aterrizar, cada planeta o asteroide se juega **plano**, como Terraria: la gravedad siempre apunta hacia abajo
+  y el mundo da la vuelta por los costados (si caminas siempre hacia un lado, vuelves al mismo lugar).
+  Desde el espacio se sigue viendo redondo: el mundo plano se "enrolla" para dibujarlo, con lo que hayas cavado.
+- El suelo está dividido en **bloques de 10x10 todos iguales**, como en Minecraft. Al cavar se saca un bloque entero
+  y los túneles van derechos; los bordes tienen un poco de ruido para que se vean naturales.
+- Un contorno suave marca el bloque que vas a cavar. Mientras cavas, la cámara se acerca igual que en los menús.
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 
 ## Mundo 2: el planeta verde
@@ -132,7 +134,7 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.

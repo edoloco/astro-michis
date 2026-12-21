@@ -97,7 +97,7 @@ function estamparDibujo(filas, x0, y0, esc, esSolido, sinVoltear = false) {
 }
 function generarNaveVarada() {
   MUNDO = 3;
-  prepararMundo(125, 0);
+  prepararMundo(125, 0, false); // la nave varada no se desenrolla
   rocas = []; andamios = []; ramas = []; arboles = []; peces = []; aguaAct = new Set(); lavaAct = new Set();
   naveCaida = null; pepitas = []; ratas = []; laseres = []; restos = [];
   atmosfera = null;

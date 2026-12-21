@@ -53,8 +53,8 @@ let vuelo = null;
 let terreno = { x: 0, y: 0 }; // dónde está en el espacio el centro del terreno cargado
 let terrenoCargado = true, terrenoDe = 'asteroide'; // cuál lugar está cargado
 function vueloActivo() { return !!vuelo && (estado === 'vuelo' || estado === 'dialogo' || estado === 'gps'); }
-const aLocal = (x, y) => [x - terreno.x + CX, y - terreno.y + CY];
-const aEspacio = (x, y) => [x - CX + terreno.x, y - CY + terreno.y];
+const aLocal = (x, y) => PLANO ? espacioAPlano(x, y) : [x - terreno.x + CX, y - terreno.y + CY];
+const aEspacio = (x, y) => PLANO ? planoAEspacio(x, y) : [x - CX + terreno.x, y - CY + terreno.y];
 
 function hacerAsteroide(r, rng) {
   const n = Math.ceil(r) * 2 + 3, c = document.createElement('canvas');
@@ -143,10 +143,11 @@ function excavarConNave(gx, gy) {
 // suelta el asteroide de la memoria: queda solo una imagen para verlo de lejos
 function soltarTerreno() {
   const v = vuelo, img = document.createElement('canvas');
-  img.width = mundoCv.width; img.height = mundoCv.height;
-  if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
-  img.getContext('2d').drawImage(mundoCv, 0, 0);
-  v.asteroide.img = img; v.asteroide.ox = terreno.x - CX; v.asteroide.oy = terreno.y - CY;
+  const fuente = PLANO ? imagenDisco() : mundoCv;
+  if (!PLANO && sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
+  img.width = fuente.width; img.height = fuente.height;
+  img.getContext('2d').drawImage(fuente, 0, 0);
+  v.asteroide.img = img; v.asteroide.ox = terreno.x - (PLANO ? img.width / 2 : CX); v.asteroide.oy = terreno.y - (PLANO ? img.height / 2 : CY);
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
@@ -216,7 +217,7 @@ function actualizarVuelo(dt) {
       v.vx *= 1 - 0.5 * dt; v.vy *= 1 - 0.5 * dt;
       if (v.golpes >= 3 || v.t2 > 5) {
         cargarPlaneta(); // por si aún no estaba cargado
-        const [lx, ly] = [naveCaida.x, naveCaida.y], up = arribaLocal(lx, ly), g = aEspacio(lx, ly);
+        const [lx, ly] = [naveCaida.x, naveCaida.y], up = arribaEspacio(lx, ly), g = aEspacio(lx, ly);
         const rf = Math.atan2(up[0], -up[1]) + 0.28;
         v.fase = 'caida'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y;
         v.xf = g[0] + Math.sin(rf) * 8; v.yf = g[1] - Math.cos(rf) * 8; // donde queda la nave estrellada
@@ -357,13 +358,12 @@ function dibujarVuelo() {
   if (terrenoCargado && MUNDO === 2 && v.fase === 'caida') {
     ctx.save();
     ctx.globalAlpha = clamp((v.t3 / v.T - 0.55) / 0.35, 0, 1);
-    ctx.translate(terreno.x - CX, terreno.y - CY);
-    dibujarTerreno();
+    dibujarTerrenoEspacio();
     ctx.restore();
   }
   // asteroide hogar: su terreno mientras está cargado, después una imagen
   if (terrenoCargado && MUNDO === 1) {
-    ctx.save(); ctx.translate(terreno.x - CX, terreno.y - CY); dibujarTerreno(); ctx.restore();
+    dibujarTerrenoEspacio();
   } else if (A.img) ctx.drawImage(A.img, A.ox, A.oy);
   for (const a of v.ast) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
   for (const b of v.balas) {
@@ -400,7 +400,7 @@ function generarMundo2(semilla) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     ruido[i] = (rng() * 256) | 0;
-    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const [d, a] = polarDe(x, y);
     const reff = reffDe(a) + (rng() - 0.5) * 0.6;
     if (d > reff) continue;
     dentro[i] = 1;
@@ -417,12 +417,12 @@ function generarMundo2(semilla) {
       if (T[i] === TIERRA && Math.hypot(x - cx, y - cy) < r - rng() * 0.9) { T[i] = t; if (cols) colExtra[i] = cols[ruido[i] % cols.length]; }
     }
   };
-  const enAnillo = (dmin, dmax) => { const a = rng() * Math.PI * 2, d = dmin + rng() * (dmax - dmin); return [CX + Math.cos(a) * d, CY + Math.sin(a) * d]; };
+  const enAnillo = (dmin, dmax) => { const a = rng() * Math.PI * 2, d = dmin + rng() * (dmax - dmin); return dePolar(a, d); };
   // lagos en la superficie
   const agua = ['#29adff', '#1d8fe0', '#3fb8ff'].map(C);
-  for (const ang of [ac + 0.17, -Math.PI / 2 + 0.75, -Math.PI / 2 - 0.75, 0.4, Math.PI - 0.3]) {
-    const s = reffDe(ang), cx = CX + Math.cos(ang) * (s - 2), cy = CY + Math.sin(ang) * (s - 2);
-    peces.push({ x: CX + Math.cos(ang) * (s - 8), y: CY + Math.sin(ang) * (s - 8), vx: 7, t: 0, x0: 0, y0: 0, espera: 0 });
+  for (const ang of [ac + 0.32, -Math.PI / 2 + 0.75, -Math.PI / 2 - 0.75, 0.4, Math.PI - 0.3]) {
+    const s = reffDe(ang), [cx, cy] = dePolar(ang, s - 2), [fx, fy] = dePolar(ang, s - 8);
+    peces.push({ x: fx, y: fy, vx: 7, t: 0, x0: 0, y0: 0, espera: 0 });
     for (let y = Math.floor(cy - 16); y <= cy + 16; y++) for (let x = Math.floor(cx - 16); x <= cx + 16; x++) {
       if (!enMundo(x, y)) continue;
       const i = idx(x, y);
@@ -438,13 +438,14 @@ function generarMundo2(semilla) {
   for (let k = 0; k < 10; k++) { const [x, y] = enAnillo(R_NUCLEO + 8, R * 0.6); mancha(x, y, 2.6 + rng() * 1.2, POLVORA, polvora); }
   for (let k = 0; k < 9; k++) { const [x, y] = enAnillo(R_NUCLEO + 10, R * 0.55); mancha(x, y, 4 + rng() * 4, LAVA, lava); }
   // vetas cerca del lugar del choque para empezar
-  mancha(CX + Math.cos(ac + 0.02) * (R - 22), CY + Math.sin(ac + 0.02) * (R - 22), 3.4, HIERRO, hierro);
-  mancha(CX + Math.cos(ac - 0.2) * (R - 30), CY + Math.sin(ac - 0.2) * (R - 30), 3.4, CARBON, carbon);
+  mancha(...dePolar(ac + 0.02, R - 22), 3.4, HIERRO, hierro);
+  mancha(...dePolar(ac - 0.2, R - 30), 3.4, CARBON, carbon);
   // rocas
   let intentos = 0;
   while (rocas.length < 22 && intentos++ < 500) {
     const a = rng() * Math.PI * 2, d = R_NUCLEO + 14 + rng() * (R - R_NUCLEO - 34);
-    crearRoca(Math.round(CX + Math.cos(a) * d), Math.round(CY + Math.sin(a) * d), 4 + rng() * 6, 3 + rng() * 5, rng, false);
+    const [rx0, ry0] = dePolar(a, d);
+    crearRoca(Math.round(rx0), Math.round(ry0), 4 + rng() * 6, 3 + rng() * 5, rng, false);
   }
   // nave estrellada, Make-o-matic y panel
   const pn = superficie(ac);
@@ -452,15 +453,15 @@ function generarMundo2(semilla) {
   nave.w = SPRITES.naveLado[0].length; nave.h = SPRITES.naveLado.length;
   nave.x0 = pn[0] - nave.w / 2; nave.y0 = pn[1] - nave.h;
   nave.descubierta = true; nave.carga = 0; nave.reparada = 0;
-  const pr = superficie(ac - 0.13), pp = superficie(ac - 0.18);
+  const pr = superficie(ac - 48 / R), pp = superficie(ac - 58 / R);
   robot.x = pr[0]; robot.y = pr[1]; robot.panel = pp;
-  const pc = superficie(ac + 0.085); // el michi aparece entre la nave y el lago
+  const pc = superficie(ac + 40 / R); // el michi aparece entre la nave y el lago
   casa.x = pc[0]; casa.y = pc[1];
   // árboles
   let ia = 0;
   while (arboles.length < 16 && ia++ < 400) {
     const ang = rng() * Math.PI * 2, p = superficie(ang);
-    const debajo = tipo(Math.floor(CX + (p[0] - CX) * 0.97), Math.floor(CY + (p[1] - CY) * 0.97));
+    const debajo = tipo(...debajoDe(p));
     if (debajo === AGUA) continue;
     if ([naveCaida, robot, { x: pp[0], y: pp[1] }, casa, ...peces].some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
     if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
@@ -486,6 +487,7 @@ function prepararLlegada(desdeGuardado) {
   Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, fibra: 0, papel: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 2, sel: 'andamio', pxHierro: 0, pxPolvora: 0, pxCarbon: 0, pxHojas: 0 });
   bombas = []; despegue = null; comioPez = false;
   aparecerEnCasa();
+  if (PLANO) { camara.x = gato.x; camara.y = gato.y; camara.ang = 0; } // en el mundo plano, arriba es arriba
   llegarA('verde');
   $('hud').classList.remove('oculto');
   etiquetasBotones('juego');
@@ -538,7 +540,7 @@ function enfriar(iLava, iAgua) {
 }
 function pasoFluido(tf, act) {
   const otro = tf === AGUA ? LAVA : AGUA, nuevo = new Set();
-  const d2 = i => { const x = i % W - CX, y = ((i / W) | 0) - CY; return x * x + y * y; };
+  const d2 = PLANO ? i => -((i / W) | 0) : i => { const x = i % W - CX, y = ((i / W) | 0) - CY; return x * x + y * y; };
   const lista = [...act].sort((a, b) => d2(a) - d2(b)); // primero las de más abajo
   const guardar = (t, j) => { if (t === tf) nuevo.add(j); else if (t === otro) (tf === AGUA ? lavaAct : aguaAct).add(j); };
   for (const i of lista) {
@@ -548,8 +550,8 @@ function pasoFluido(tf, act) {
     let mezcla = -1;
     for (const [dx, dy] of DIR8) { if (!enMundo(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (T[j] === otro) { mezcla = j; break; } }
     if (mezcla >= 0) { if (tf === LAVA) enfriar(i, mezcla); else enfriar(mezcla, i); continue; }
-    const gx = CX - (x + 0.5), gy = CY - (y + 0.5), r0 = Math.hypot(gx, gy);
-    const k = Math.round(Math.atan2(gy, gx) / (Math.PI / 4)) & 7; // dirección hacia el centro
+    const gx = CX - (x + 0.5), gy = CY - (y + 0.5), r0 = PLANO ? -y : Math.hypot(gx, gy);
+    const k = PLANO ? 2 : Math.round(Math.atan2(gy, gx) / (Math.PI / 4)) & 7; // dirección hacia el centro (o hacia abajo en el mundo plano)
     const s = Math.random() < 0.5 ? 1 : -1;
     const cand = [k, (k + s) & 7, (k - s) & 7, (k + 2 * s) & 7, (k - 2 * s) & 7];
     for (let c = 0; c < 5; c++) {
@@ -557,7 +559,7 @@ function pasoFluido(tf, act) {
       if (!enMundo(nx, ny)) continue;
       const j = idx(nx, ny), t = T[j];
       if (t !== TUNEL && t !== VACIO) continue;
-      if (c >= 3 && Math.hypot(CX - (nx + 0.5), CY - (ny + 0.5)) > r0 - 0.05) continue; // de lado solo si baja
+      if (c >= 3 && (PLANO ? -ny : Math.hypot(CX - (nx + 0.5), CY - (ny + 0.5))) > r0 - 0.05) continue; // de lado solo si baja
       T[j] = tf; colExtra[j] = colExtra[i]; vis[j] = 1;
       T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1;
       pintar(i); pintar(j);

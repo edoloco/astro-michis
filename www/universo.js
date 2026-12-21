@@ -97,7 +97,7 @@ function generarPlanetaAleatorio(L) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     ruido[i] = (rng() * 256) | 0;
-    const dx = x + 0.5 - CX, dy = y + 0.5 - CY, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    const [d, a] = polarDe(x, y);
     const reff = reffDe(a) + (rng() - 0.5) * 0.6;
     if (d > reff) {
       if (T0.oceano && d <= mar) { T[i] = AGUA; colExtra[i] = rgb(['#29adff', '#1d8fe0', '#3fb8ff'][ruido[i] % 3]); vis[i] = 1; dentro[i] = 1; }
@@ -117,7 +117,7 @@ function generarPlanetaAleatorio(L) {
       if (T[i] === BASE && Math.hypot(x - cx, y - cy) < r - rng() * 0.9) { T[i] = t; if (cols) colExtra[i] = cols[ruido[i] % cols.length]; }
     }
   };
-  const enAnillo = (dmin, dmax) => { const a = rng() * Math.PI * 2, d = dmin + rng() * (dmax - dmin); return [CX + Math.cos(a) * d, CY + Math.sin(a) * d]; };
+  const enAnillo = (dmin, dmax) => { const a = rng() * Math.PI * 2, d = dmin + rng() * (dmax - dmin); return dePolar(a, d); };
   const COLS = {
     hierro: [HIERRO, ['#b8573a', '#d98b5a', '#e8e8e8']], polvora: [POLVORA, ['#2c2c34', '#4a4a55', '#15151a']],
     carbon: [CARBON, ['#1a1a1f', '#2b2b30', '#45454d', '#101014']], hojas: [HOJAS, ['#5a7d2a', '#7a9a3a', '#4a6a20', '#8a7a3a']],
@@ -132,34 +132,35 @@ function generarPlanetaAleatorio(L) {
   const lava = ['#ff6a00', '#ffa300', '#ff004d', '#ffec27'].map(C), agua = ['#29adff', '#1d8fe0', '#3fb8ff'].map(C);
   for (let j = 0; j < (T0.lava || 0); j++) { const [x, y] = enAnillo(R_NUCLEO + 8, R * 0.6); mancha(x, y, 3 + rng() * 4, LAVA, lava); }
   const lago = (ang, t, cols) => {
-    const s = reffDe(ang), cx = CX + Math.cos(ang) * (s - 2), cy = CY + Math.sin(ang) * (s - 2), rr = 9 + rng() * 6;
+    const s = reffDe(ang), [cx, cy] = dePolar(ang, s - 2), rr = 9 + rng() * 6;
     for (let y = Math.floor(cy - rr - 2); y <= cy + rr + 2; y++) for (let x = Math.floor(cx - rr - 2); x <= cx + rr + 2; x++) {
       if (!enMundo(x, y)) continue;
       const i = idx(x, y);
       if (dentro[i] && T[i] !== NUCLEO && Math.hypot(x - cx, (y - cy) * 1.2) < rr) { T[i] = t; colExtra[i] = cols[ruido[i] % cols.length]; vis[i] = 1; }
     }
-    if (t === AGUA) peces.push({ x: CX + Math.cos(ang) * (s - 7), y: CY + Math.sin(ang) * (s - 7), vx: 7, t: 0, x0: 0, y0: 0, espera: 0 });
+    if (t === AGUA) { const [fx, fy] = dePolar(ang, s - 7); peces.push({ x: fx, y: fy, vx: 7, t: 0, x0: 0, y0: 0, espera: 0 }); }
   };
   for (let j = 0; j < (T0.lagos || 0); j++) lago(rng() * Math.PI * 2, AGUA, agua);
   for (let j = 0; j < (T0.lavaSup || 0); j++) lago(rng() * Math.PI * 2, LAVA, lava);
   if (T0.oceano) for (let j = 0; j < 8; j++) { // peces en el mar
     const a = rng() * Math.PI * 2, s = reffDe(a);
-    if (s < mar - 4) peces.push({ x: CX + Math.cos(a) * (s + 2), y: CY + Math.sin(a) * (s + 2), vx: 7, t: 0, x0: 0, y0: 0, espera: 0 });
+    if (s < mar - 4) { const [fx, fy] = dePolar(a, s + 2); peces.push({ x: fx, y: fy, vx: 7, t: 0, x0: 0, y0: 0, espera: 0 }); }
   }
   let intentos = 0;
   while (rocas.length < (T0.rocas || 0) && intentos++ < 500) {
     const a = rng() * Math.PI * 2, d = R_NUCLEO + 12 + rng() * (R - R_NUCLEO - 30);
-    crearRoca(Math.round(CX + Math.cos(a) * d), Math.round(CY + Math.sin(a) * d), 4 + rng() * 6, 3 + rng() * 5, rng, false);
+    const [rx0, ry0] = dePolar(a, d);
+    crearRoca(Math.round(rx0), Math.round(ry0), 4 + rng() * 6, 3 + rng() * 5, rng, false);
   }
   let ia = 0;
   while (arboles.length < (T0.arboles || 0) && ia++ < 400) {
     const p = superficie(rng() * Math.PI * 2);
-    const debajo = tipo(Math.floor(CX + (p[0] - CX) * 0.97), Math.floor(CY + (p[1] - CY) * 0.97));
+    const debajo = tipo(...debajoDe(p));
     if (debajo === AGUA || debajo === LAVA || arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
     arboles.push({ x: p[0], y: p[1], cd: 0 });
   }
   for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
-  casa.x = CX; casa.y = CY - R;
+  casa.x = Math.round(CX); casa.y = superficie(-Math.PI / 2)[1];
   for (let i = 0; i < N; i++) pintar(i);
 }

@@ -205,7 +205,7 @@ function actualizarVueloPausado(V, dt) {
       V.desde = [mx(lx) - 36, ly - 34];
       continue;
     }
-    const obj = d < 170 ? 0 : 50; // espera a la vista si la nave está ocupada
+    const ocupada = V.barco || V.comerciante, obj = ocupada && d < 170 ? 0 : 50; // espera a la vista si la nave está ocupada
     b.vx = dx / d * obj; b.vy = dy / d * obj;
     b.x += b.vx * dt; b.y += b.vy * dt;
   }
@@ -244,7 +244,7 @@ function naufragiosAqui() {
 function posNaufragio(w) {
   const p = superficie(w.a), up = arribaLocal(p[0], p[1]), der = [-up[1], up[0]];
   // el cofre salió despedido del barco y quedó a un costado, a la vista
-  const c = superficie(w.a + 44 / Math.max(30, Math.hypot(p[0] - CX, p[1] - CY)));
+  const c = superficie(w.a + 44 / Math.max(30, polarDe(p[0], p[1])[0]));
   return { p, up, cofre: c };
 }
 function dibujarNaufragios() {

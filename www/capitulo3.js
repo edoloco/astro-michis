@@ -246,7 +246,7 @@ function liberarTerreno() {
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
   rocas = []; andamios = []; ramas = []; arboles = []; peces = []; pepitas = [];
-  terrenoCargado = false; terrenoDe = null;
+  terrenoCargado = false; terrenoDe = null; PLANO = false;
 }
 // genera el terreno de un lugar al acercarse (y suelta el anterior)
 function cargarLugar(id) {
@@ -260,21 +260,22 @@ function cargarLugar(id) {
 }
 // la nave estacionada en (lx, ly) con el Make-o-matic y su panel al lado
 function estacionarNave(lx, ly, cara) {
-  const a = Math.atan2(ly - CY, lx - CX);
+  const a = anguloDe(lx, ly);
   if (MUNDO === 1) { // la nave ya no está enterrada: su hueco vuelve a ser tierra
     for (let i = 0; i < N; i++) if (T[i] === NAVE) { T[i] = TIERRA; pintar(i); }
   }
   naveCaida = { x: lx, y: ly, cara: cara || 1, parada: true };
   nave.descubierta = true; nave.reparada = 2;
   let lado = -1;
-  if (MUNDO === 1) { const pr = superficie(a - 0.1); if (Math.hypot(pr[0] - mesa.x, pr[1] - mesa.y) < 45) lado = 1; }
-  const pr = superficie(a + lado * 0.1), pp = superficie(a + lado * 0.135);
+  const k = 1 / R; // separaciones en píxeles de superficie (la nave mide 68 de ancho)
+  if (MUNDO === 1) { const pr = superficie(a - 46 * k); if (Math.hypot(pr[0] - mesa.x, pr[1] - mesa.y) < 45) lado = 1; }
+  const pr = superficie(a + lado * 46 * k), pp = superficie(a + lado * 54 * k);
   robot.x = pr[0]; robot.y = pr[1]; robot.panel = pp;
-  if (MUNDO === 2) { const pc = superficie(a - lado * 0.09); casa.x = pc[0]; casa.y = pc[1]; }
+  if (MUNDO === 2) { const pc = superficie(a - lado * 44 * k); casa.x = pc[0]; casa.y = pc[1]; }
 }
 function ponerGatoJuntoANave() {
-  const a = Math.atan2(naveCaida.y - CY, naveCaida.x - CX), lado = robot.x && Math.atan2(robot.y - CY, robot.x - CX) > a ? -1 : 1;
-  const p = superficie(a + lado * 0.085), up = arribaLocal(p[0], p[1]);
+  const a = anguloDe(naveCaida.x, naveCaida.y), lado = robot.x && anguloDe(robot.x, robot.y) > a ? -1 : 1;
+  const p = superficie(a + lado * 40 / R), up = arribaLocal(p[0], p[1]);
   gato.x = p[0] + up[0] * 3; gato.y = p[1] + up[1] * 3;
   gato.vx = gato.vy = gato.vt = gato.vu = 0; gato.vivo = true; gato.visible = true;
 }
@@ -283,11 +284,12 @@ function iniciarVueloLibre() {
   mapa.ruta = []; // el mapa muestra solo el último recorrido
   const origen = lugarActual, O = LUGARES[origen];
   const lx = naveCaida ? naveCaida.x : nave.x0 + nave.w / 2, ly = naveCaida ? naveCaida.y : nave.y0 + nave.h / 2;
-  const up = arribaLocal(lx, ly), g = aEspacio(lx + up[0] * 8, ly + up[1] * 8), cam = aEspacio(camara.x, camara.y);
+  const up = arribaLocal(lx, ly), g = aEspacio(lx + up[0] * 8, ly + up[1] * 8), cam = aEspacio(camara.x, camara.y), upE = arribaEspacio(lx, ly);
   camara.x = cam[0]; camara.y = cam[1];
+  if (PLANO) discoSucio = true; // desde el espacio se ve lo que cavaste
   if (MUNDO === 1 && !naveCaida) for (let i = 0; i < N; i++) if (T[i] === NAVE) quitarCelda(i);
   vuelo = {
-    libre: true, origen, x: g[0], y: g[1], vx: 0, vy: 0, ang: Math.atan2(up[1], up[0]), energia: Math.min(100, nave.carga), fase: 'salida', t: 0, giro: 0,
+    libre: true, origen, x: g[0], y: g[1], vx: 0, vy: 0, ang: Math.atan2(upE[1], upE[0]), energia: Math.min(100, nave.carga), fase: 'salida', t: 0, giro: 0,
     balas: [], ast: hacerCampo(), part: [], tDisparo: 0, golpes: 0, casco: 100,
   };
   naveCaida = null;
@@ -351,12 +353,12 @@ function actualizarVueloLibre(dt) {
     else if (terrenoCargado && dCerca > 1100) liberarTerreno();
     // al llegar a un lugar, la nave aterriza sola
     if (dCerca < 30 && terrenoDe === cerca && v.t > 2) {
-      const [lx, ly] = aLocal(v.x, v.y), p = superficie(Math.atan2(ly - CY, lx - CX)), up = arribaLocal(p[0], p[1]);
+      const [lx, ly] = aLocal(v.x, v.y), p = superficie(anguloDe(lx, ly)), up = arribaEspacio(p[0], p[1]), upL = arribaLocal(p[0], p[1]);
       const rUp = Math.atan2(up[0], -up[1]);
       const cara = Math.cos(v.ang - camara.ang) < 0 ? -1 : 1;
       v.fase = 'aterrizaje'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y; v.a0 = v.ang;
       v.dest = { id: cerca, lx: p[0], ly: p[1], cara, angF: cara < 0 ? rUp + Math.PI : rUp };
-      const c = aEspacio(p[0] + Math.sin(rUp) * 8, p[1] - Math.cos(rUp) * 8); v.xf = c[0]; v.yf = c[1];
+      const c = aEspacio(p[0] + upL[0] * 8, p[1] + upL[1] * 8); v.xf = c[0]; v.yf = c[1];
       aviso(`Aterrizando en ${nombreDe(cerca)}...`, 2);
     }
     if (dCerca < 14) { // no se atraviesan los planetas
@@ -398,6 +400,7 @@ function aterrizarEnLugar() {
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
   const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
+  if (PLANO) camara.ang = 0; // en el mundo plano, arriba es arriba
   SFX.golpe(); camara.temblor = 0.3;
   const energia = vuelo0.energia;
   estacionarNave(d.lx, d.ly, d.cara);
@@ -446,7 +449,7 @@ function dibujarVueloLibre() {
     // de cerca se ve el terreno de verdad
     if (terrenoCargado && terrenoDe === id) {
       const a = 1 - clamp((d - 30) / 220, 0, 1);
-      if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.translate(terreno.x - CX, terreno.y - CY); dibujarTerreno(); ctx.restore(); }
+      if (a > 0) { ctx.save(); ctx.globalAlpha = a; dibujarTerrenoEspacio(); ctx.restore(); }
     }
   }
   for (const a of v.ast) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
@@ -475,7 +478,7 @@ function guardarPartida() {
   if (lugarActual !== 'verde' && !mapa.listo) return; // el primer capítulo no se guarda
   if (vuelo || estado === 'portada' || MUNDO === 3) return; // varados en el espacio no se guarda
   const d = {
-    v: 1, lugar: lugarActual, semillas, mapa, comioPez,
+    v: 2, lugar: lugarActual, semillas, mapa, comioPez,
     inv: Object.assign({}, inv, { bolsa: undefined }),
     nave: { reparada: nave.reparada, rotaLibre: !!nave.rotaLibre, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
   };
@@ -507,7 +510,14 @@ function continuarPartida(d) {
   if (!estrellas.length) { const rng = mulberry32(42); for (let i = 0; i < 90; i++) estrellas.push([rng() * 400, rng() * 260, rng() < 0.15 ? 2 : 1, rng()]); }
   if (terrenoCargado) liberarTerreno();
   cargarLugar(lugarActual);
-  if (d.nave && d.nave.parada) estacionarNave(d.nave.x, d.nave.y, d.nave.cara);
+  if (d.nave && d.nave.parada) {
+    let nx = d.nave.x, ny = d.nave.y;
+    if (!(d.v >= 2) && PLANO) { // partidas guardadas antes de desenrollar los planetas: el punto venía en el mundo redondo
+      const c0 = Math.ceil(R * 2 + 60) / 2;
+      [nx, ny] = superficie(Math.atan2(ny - c0, nx - c0));
+    }
+    estacionarNave(nx, ny, d.nave.cara);
+  }
   nave.descubierta = true;
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; }
   Object.assign(inv, d.inv || {});
