@@ -355,7 +355,7 @@ function rocaApoyada(b) {
   const c = contactos(b, b.ox, b.oy, d, true);
   if (c.viga) return true;
   const peso = c.blandas.length + c.duro * 3;
-  return peso > 0 && peso >= c.base * 0.4;
+  return peso > 0 && peso >= c.base * 0.75; // si se cava bajo buena parte de la roca, se cae (salvo que una viga la sujete)
 }
 // ¿Puede la roca (fuera de la rejilla) avanzar un paso en d? Si la tierra
 // que la frena es poca, la aplasta y sigue cayendo.
@@ -405,7 +405,8 @@ let estrellas = [];
 let tCavar = 0, tSonidoCavar = 0, tRevisarRocas = 0, tAvisoRoca = 0, tPista = 0;
 let muerteT = 0, corteT = 0, despegue = null;
 let vistos = {};
-const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4; // ZOOM_CAVAR: el mismo acercamiento de los menús
+const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBIO = 7; // ZOOM_CAMBIO: tan cerca de la nave que no se nota el paso de redondo a plano
+// ZOOM_CAVAR: el mismo acercamiento de los menús
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
@@ -1073,16 +1074,19 @@ function morderBloque(bx, by) {
   bx = Math.floor(bx); by = Math.floor(by);
   if (!enMundo(bx, by)) return 0;
   const id = bloqueDe(bx, by), r = BLOQUE + 4;
-  let quitadas = 0, roca = false;
+  let quitadas = 0, roca = false, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let y = by - r; y <= by + r; y++) for (let x = bx - r; x <= bx + r; x++) {
     if (!enMundo(x, y)) continue;
     const i = idx(x, y), t = T[i];
     if (t === VACIO || bloqueDe(x, y) !== id) continue;
     if (cavable(t)) {
       sumarMineral(t); vis[i] = 1; quitarCelda(i); quitadas++;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
       if (Math.random() < 0.08) particula(x, y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, t === HIERRO ? '#d98b5a' : '#8f553b', 0.4);
     } else if (t === ROCA && vis[i]) roca = true;
   }
+  // las rocas que tocan el bloque sacado se revisan: si quedaron sin apoyo, se caen
+  if (quitadas) despertarRocas((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2 + 2);
   return quitadas || (roca ? -1 : 0);
 }
 // el bloque de enfrente que todavía tenga tierra (a la altura del cuerpo y de la cabeza)
@@ -1575,7 +1579,7 @@ function actualizar(dt) {
       break;
     case 'despegue':
       actualizarDespegue(dt); actualizarParticulas(dt);
-      camara.z = lerp(camara.z, 1, Math.min(1, dt * 1.5));
+      camara.z = lerp(camara.z, PLANO ? ZOOM_CAMBIO : 1, Math.min(1, dt * 1.5));
       girarCamara(dt, 0, 2);
       camara.x = lerp(camara.x, despegue.x, Math.min(1, dt * 3));
       camara.y = lerp(camara.y, Math.max(despegue.y, CY - 120), Math.min(1, dt * 3));

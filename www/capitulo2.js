@@ -259,7 +259,7 @@ function actualizarVuelo(dt) {
   if (v.fase === 'caida') {
     const kk = v.t3 / v.T, up = [v.x - P.x, v.y - P.y];
     if (kk > 0.45) angObj = Math.atan2(up[0], -up[1]);
-    if (kk > 0.7) zObj = ZOOM;
+    if (kk > 0.7) zObj = kk > 0.85 ? ZOOM_CAMBIO : ZOOM; // muy cerca al tocar el suelo: no se nota el paso a plano
   }
   camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
   girarCamara(dt, angObj, 2);

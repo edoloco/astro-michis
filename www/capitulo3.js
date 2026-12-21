@@ -376,7 +376,7 @@ function actualizarVueloLibre(dt) {
     if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
     v.t3 += dt;
-    const k = Math.min(1, v.t3 / 1.8), e = k * k * (3 - 2 * k);
+    const k = Math.min(1, v.t3 / 3), e = k * k * (3 - 2 * k);
     v.x = lerp(v.x0, v.xf, e); v.y = lerp(v.y0, v.yf, e);
     const da = ((v.dest.angF - v.a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     v.ang = v.a0 + da * e;
@@ -390,8 +390,9 @@ function actualizarVueloLibre(dt) {
   // cámara
   const k = Math.min(1, dt * 8);
   camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
-  const zObj = v.fase === 'aterrizaje' ? ZOOM : v.fase === 'salida' ? lerp(ZOOM, 1.3, clamp(v.t / 2.5, 0, 1)) : 1.3;
-  camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
+  // al aterrizar y despegar la cámara se acerca muchísimo a la nave: el planeta pasa de redondo a plano sin que se note
+  const zObj = v.fase === 'aterrizaje' ? (v.t3 > 1 ? ZOOM_CAMBIO : ZOOM) : v.fase === 'salida' ? lerp(ZOOM_CAMBIO, 1.3, clamp((v.t - 0.6) / 2.5, 0, 1)) : 1.3;
+  camara.z = lerp(camara.z, zObj, Math.min(1, dt * (v.fase === 'aterrizaje' ? 3 : 1.5)));
   girarCamara(dt, dCerca < 260 ? Math.atan2(upC[0], -upC[1]) : 0, 2);
 }
 

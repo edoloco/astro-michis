@@ -65,6 +65,8 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
   y los túneles van derechos; los bordes tienen un poco de ruido para que se vean naturales.
 - Un contorno suave marca el bloque que vas a cavar. Mientras cavas, la cámara se acerca igual que en los menús.
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
+- Si cavas bajo buena parte de una roca, tiembla y se cae por el túnel, salvo que una **viga** la sujete.
+- Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
 
 ## Mundo 2: el planeta verde
 
