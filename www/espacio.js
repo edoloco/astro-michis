@@ -253,11 +253,7 @@ function dibujarNaufragios() {
   const im = SPR.barcoRatas;
   for (const w of naufragiosAqui()) {
     const { p, up, cofre } = posNaufragio(w);
-    ctx.save();
-    ctx.translate(Math.round(p[0] - up[0] * 3), Math.round(p[1] - up[1] * 3));
-    ctx.rotate(Math.atan2(up[0], -up[1]) + 0.35);
-    ctx.drawImage(im, -im.width, -im.height * 2 + 4, im.width * 2, im.height * 2);
-    ctx.restore();
+    dibujarRestosBarco(w, p, up, im);
     if (!w.abierto) {
       dibujarEnSuperficie(SPR.cofre, cofre[0], cofre[1]);
       if (Math.floor(tiempo * 3) % 2) { const u = arribaLocal(cofre[0], cofre[1]); ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.round(cofre[0] + u[0] * 9), Math.round(cofre[1] + u[1] * 9), 1, 1); }
@@ -265,6 +261,53 @@ function dibujarNaufragios() {
     // humito
     if (Math.random() < 0.05) particula(p[0] + up[0] * 8, p[1] + up[1] * 8, up[0] * 8 + (Math.random() - 0.5) * 4, up[1] * 8 + (Math.random() - 0.5) * 4, '#5f5f66', 1.6);
   }
+}
+// el barco quedó destrozado: casco partido en dos, los mástiles tirados y tablas sueltas.
+// Mientras más madera le sacas, menos queda.
+const MADERA_NAUFRAGIO = 15;
+function maderaQueda(w) { return w.madera === undefined ? MADERA_NAUFRAGIO : w.madera; }
+function dibujarRestosBarco(w, p, up, im) {
+  const iw = im.width, ih = im.height, m = maderaQueda(w);
+  const pieza = (sx, sy, sw, sh, dx, giro, alto) => {
+    ctx.save();
+    ctx.translate(Math.round(p[0] - up[1] * dx - up[0] * 2), Math.round(p[1] + up[0] * dx - up[1] * 2));
+    ctx.rotate(Math.atan2(up[0], -up[1]) + giro);
+    ctx.drawImage(im, sx, sy, sw, sh, -sw, -sh * 2 + alto, sw * 2, sh * 2);
+    ctx.restore();
+  };
+  const casco = Math.round(ih * 0.5);
+  if (m > 10) pieza(0, 0, iw, casco, -38, -Math.PI / 2 + 0.15, 6); // mástiles y velas tirados al costado
+  if (m > 5) pieza(Math.round(iw / 2), casco, iw - Math.round(iw / 2), ih - casco, 8, -0.3, 5); // popa
+  if (m > 0) pieza(0, casco, Math.round(iw / 2), ih - casco, -14, 0.45, 5); // proa
+  // tablas sueltas
+  const rng = mulberry32(Math.floor(w.a * 1e4) + 7);
+  ctx.fillStyle = '#6b3e26';
+  for (let k = 0; k < 6; k++) {
+    const dx = (rng() - 0.5) * 70, q = superficie(w.a + dx / Math.max(30, polarDe(p[0], p[1])[0]));
+    ctx.save(); ctx.translate(Math.round(q[0]), Math.round(q[1])); ctx.rotate(Math.atan2(up[0], -up[1]) + (rng() - 0.5) * 0.6);
+    ctx.fillRect(-3, -1, 6, 1); ctx.restore();
+  }
+}
+function cercaMadera() {
+  if (MUNDO === 3) return null;
+  for (const w of naufragiosAqui()) {
+    if (maderaQueda(w) <= 0) continue;
+    const { p } = posNaufragio(w);
+    if (Math.hypot(gato.x - p[0], gato.y - p[1]) < 22) return w;
+  }
+  return null;
+}
+function recogerMadera() {
+  const w = cercaMadera();
+  if (!w) return;
+  const n = Math.min(3, maderaQueda(w));
+  w.madera = maderaQueda(w) - n;
+  inv.bolsa.madera = (inv.bolsa.madera || 0) + n;
+  SFX.rama();
+  const { p, up } = posNaufragio(w);
+  for (let k = 0; k < 10; k++) particula(p[0] + up[0] * 6, p[1] + up[1] * 6, (Math.random() - 0.5) * 40, -Math.random() * 30, '#ab5236', 0.6);
+  aviso(w.madera > 0 ? `+${n} madera del naufragio` : `+${n} madera. Del barco ya no queda nada útil`, 2);
+  guardarPartida();
 }
 function cercaNaufragio() {
   if (MUNDO === 3) return null;
@@ -289,5 +332,5 @@ function abrirNaufragio() {
 }
 
 if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({
-  explotarBarcoVuelo, estrellarEnPlaneta, danarBarcoAtracado, cercaNaufragio, abrirNaufragio,
+  explotarBarcoVuelo, estrellarEnPlaneta, danarBarcoAtracado, cercaNaufragio, abrirNaufragio, cercaMadera, recogerMadera,
 }));

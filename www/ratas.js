@@ -6,7 +6,7 @@
 let pepitas = [];
 const COL_PEPITA = {
   hierro: ['#d98b5a', '#e8e8e8'], polvora: ['#4a4a55', '#9e9e9e'], carbon: ['#2b2b30', '#6a6a78'],
-  hojas: ['#4a8a20', '#00e436'], cristal: ['#29adff', '#ff77a8'], oro: ['#ffa300', '#ffec27'],
+  hojas: ['#4a8a20', '#00e436'], cristal: ['#29adff', '#ff77a8'], oro: ['#ffa300', '#ffec27'], madera: ['#6b3e26', '#ab5236'],
 };
 function soltarPepita(x, y, k, vx = 0, vy = 0) {
   if (pepitas.length < 150) pepitas.push({ x, y, k, vx, vy, t: 0, quieta: false });
@@ -148,7 +148,7 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
     minimo: !sinEnergia && v.energia > 15 ? 0 : CARGA_VARADO, emboscada, camAng, vuelo: v }; // el viaje queda en pausa, con todo lo que había alrededor
   nave.carga = sinEnergia ? 0 : Math.max(0, v.energia); nave.descubierta = true; nave.reparada = 2;
   nave.casco = v.casco === undefined ? 100 : v.casco;
-  quesoSuelto = null; inv.sel = 'laser';
+  quesoSuelto = null; inv.sel = 'laser'; inv.laser = true; // la pistola láser queda con el michi
   aparecerEnCasa();
   { const pg = techo(mx(CX - 7)); gato.x = pg[0]; gato.y = pg[1] - 3; gato.vu = 0; } // el michi sigue donde iba sentado en vuelo
   { const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1]; } // la cámara sigue donde estaba y gira de a poco
@@ -724,24 +724,6 @@ function dibujarEncimaVarado() {
     ctx.restore();
   }
   dibujarAlasRobadas(); // (alas.js)
-  // la pistola láser en la mano del michi (dibujo de la docente)
-  if (gato.visible && gato.vivo) {
-    const d = gato.apunta || gato.mira, [mx, my] = manoGato();
-    ctx.save();
-    ctx.translate(mx, my);
-    ctx.rotate(Math.atan2(d[1], d[0]));
-    if (d[0] * Math.cos(gato.ang) + d[1] * Math.sin(gato.ang) < 0) ctx.scale(1, -1);
-    if (inv.sel === 'queso') { ctx.fillStyle = '#ffec27'; ctx.fillRect(1, -2, 4, 3); }
-    else if (inv.sel === 'bomba' && inv.bombas > 0) ctx.drawImage(SPR.bomba, 0, -4);
-    else ctx.drawImage(SPR.pistola, 0, -2);
-    ctx.restore();
-  }
-  for (const l of laseres) {
-    ctx.save();
-    ctx.translate(l.x, l.y); ctx.rotate(Math.atan2(l.vy, l.vx));
-    ctx.drawImage(SPR.rayo, -5, -0.5);
-    ctx.restore();
-  }
   for (const p of restos) {
     ctx.globalAlpha = clamp(p.t / 10, 0, 1);
     ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);

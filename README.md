@@ -67,7 +67,21 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 - Si cavas bajo buena parte de una roca, tiembla y se cae por el túnel, salvo que una **viga** la sujete.
 - Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
+- Al cavar se limpian los pedacitos sueltos de 1 píxel que trababan al michi, y puede subir escalones de hasta 4 píxeles.
+- En el tutorial la nave está siempre al fondo, sobre el núcleo. Al encontrarla, el Make-o-matic te da **50 andamios** para subir
+  y te enseña que, si le traes materiales, él fabrica cosas por ti (por ejemplo 2 andamios con 3 ramas).
 - Debajo del mundo plano todo es negro, para que no se vea el núcleo que falta.
+
+## Lo que llevas en la mano
+
+- En la **Mochila** eliges qué llevar en la mano y lo usas con **X**: pistola láser, explosivo, queso, pescado, catnip,
+  andamios y vigas. El hierro, las hojas y los demás materiales no son herramientas.
+- La pistola láser queda contigo después de la primera vez que la tomas de la nave.
+
+## Naufragios
+
+- Un barco de ratas que cae en un planeta queda **destrozado**: el casco partido, los mástiles tirados y tablas sueltas.
+- Además del cofre, junto al barco puedes sacar **madera** con **A** (15 en total, de a 3).
 
 ## Las alas de la nave
 

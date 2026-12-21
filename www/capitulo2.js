@@ -119,7 +119,7 @@ function iniciarVuelo() {
   aviso('¡3, 2, 1... DESPEGUE!', 2.5);
 }
 function etiquetasBotones(modo) {
-  const t = modo === 'vuelo' ? ['acelerar', 'frenar', 'disparar'] : ['cavar', 'saltar', OBJETOS[inv.sel].nombre.toLowerCase()];
+  const t = modo === 'vuelo' ? ['acelerar', 'frenar', 'disparar'] : ['cavar', 'saltar', nombreMano()];
   $('b-a').querySelector('small').textContent = t[0];
   $('b-b').querySelector('small').textContent = t[1];
   $('x-nombre').textContent = t[2];
