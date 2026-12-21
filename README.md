@@ -102,7 +102,7 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Puede llegar un **barco de ratas del espacio** que se pega a la nave. Las ratas golpean al michi y le roban minerales de la mochila.
   El láser las empuja: si salen del suelo, flotan en el vacío; con 3 disparos explotan y sus restos quedan flotando unos minutos.
 - Si las derrotas, puedes explorar su barco y abrir el cofre: recursos, oro... o nada.
-- Durante el viaje también hay barcos de ratas: si chocas con uno, la nave queda destrozada y el Make-o-matic la lleva al lugar más cercano;
+- Durante el viaje también hay barcos de ratas: chocar con uno quita 35% de casco; si el casco llega a cero, la nave queda destrozada y el Make-o-matic la lleva al lugar más cercano;
   se repara con 6 minerales de cualquier tipo.
 - Las ratas también atacan en pleno vuelo: lanzan arpones con cuerda para detener la nave y abordarla. Dispara a la cuerda para soltarte.
 - Cuando la nave queda quieta en el espacio puede no pasar nada, llegar ratas o un **comerciante** que cambia oro por pescado (2), queso (3) o catnip (10).

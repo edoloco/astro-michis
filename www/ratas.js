@@ -781,7 +781,7 @@ function actualizarBarcosVuelo(v, dt) {
     const s = Math.hypot(b.vx, b.vy), max = b.huye ? 120 : 105;
     if (s > max) { b.vx *= max / s; b.vy *= max / s; }
     b.x += b.vx * dt; b.y += b.vy * dt;
-    b.blanco -= dt;
+    b.blanco -= dt; if (b.tChoque > 0) b.tChoque -= dt;
     if (d > (b.huye ? 800 : 1500)) b.fuera = true;
     if (actualizarArpon(v, b, d, dt)) return; // nos engancharon y abordan
     if (v.fase === 'volar' && !v.rescate && !b.huye && d < 24 && !(b.arpon && b.arpon.estado === 'enganchado')) chocarConBarco(v, b);
@@ -867,9 +867,18 @@ function eventosDeViaje(v, dt) {
   }
   v.kioscos = v.kioscos.filter(k => !k.fuera);
 }
+// chocar con el barco daña el casco y rebota; solo destruye la nave si el casco llega a cero
 function chocarConBarco(v, b) {
-  b.huye = true;
-  destruirNave(v, '¡Chocamos con el barco de las ratas! La nave quedó destrozada.');
+  if (b.tChoque > 0) return;
+  b.tChoque = 1.5;
+  v.casco = Math.max(0, (v.casco === undefined ? 100 : v.casco) - 35);
+  const dx = v.x - b.x, dy = v.y - b.y, d = Math.hypot(dx, dy) || 1;
+  v.vx = dx / d * 90; v.vy = dy / d * 90;
+  b.vx = -dx / d * 60; b.vy = -dy / d * 60; b.golpes = (b.golpes || 0) + 2; b.blanco = 0.3;
+  SFX.golpe(); camara.temblor = 0.5;
+  for (let k = 0; k < 20; k++) chispa((v.x + b.x) / 2, (v.y + b.y) / 2, (Math.random() - 0.5) * 80, (Math.random() - 0.5) * 80, ['#ffec27', '#ab5236', '#c2c3c7'][k % 3], 0.6);
+  if (v.casco <= 0) { b.huye = true; destruirNave(v, '¡Chocamos con el barco de las ratas! La nave quedó destrozada.'); }
+  else aviso(`¡Choque con el barco de las ratas! Casco al ${Math.round(v.casco)}%`, 2.2);
 }
 // la nave queda destrozada: el Make-o-matic toma el control y busca dónde aterrizar
 function destruirNave(v, frase) {

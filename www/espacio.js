@@ -243,7 +243,9 @@ function naufragiosAqui() {
 }
 function posNaufragio(w) {
   const p = superficie(w.a), up = arribaLocal(p[0], p[1]), der = [-up[1], up[0]];
-  return { p, up, cofre: [p[0] + der[0] * 14, p[1] + der[1] * 14] };
+  // el cofre salió despedido del barco y quedó a un costado, a la vista
+  const c = superficie(w.a + 26 / Math.max(30, Math.hypot(p[0] - CX, p[1] - CY)));
+  return { p, up, cofre: c };
 }
 function dibujarNaufragios() {
   if (MUNDO === 3) return;
@@ -255,7 +257,10 @@ function dibujarNaufragios() {
     ctx.rotate(Math.atan2(up[0], -up[1]) + 0.35);
     ctx.drawImage(im, -Math.floor(im.width / 2), -im.height + 2);
     ctx.restore();
-    if (!w.abierto) dibujarEnSuperficie(SPR.cofre, cofre[0], cofre[1]);
+    if (!w.abierto) {
+      dibujarEnSuperficie(SPR.cofre, cofre[0], cofre[1]);
+      if (Math.floor(tiempo * 3) % 2) { const u = arribaLocal(cofre[0], cofre[1]); ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.round(cofre[0] + u[0] * 9), Math.round(cofre[1] + u[1] * 9), 1, 1); }
+    }
     // humito
     if (Math.random() < 0.05) particula(p[0] + up[0] * 8, p[1] + up[1] * 8, up[0] * 8 + (Math.random() - 0.5) * 4, up[1] * 8 + (Math.random() - 0.5) * 4, '#5f5f66', 1.6);
   }
