@@ -107,6 +107,11 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Queso y explosivos se eligen en la mochila para tenerlos en la mano y lanzarlos con X. Un explosivo rompe solo la capa de afuera del barco de las ratas.
 - El comerciante se va después de atenderte. Si despegas, el kiosko y el barco de las ratas se quedan donde estaban, y las ratas te persiguen.
 - En la nave quieta la gravedad apunta al casco: el michi puede darle la vuelta completa y la cámara queda fija.
+- El barco de las ratas no es inmune: en vuelo, con 6 disparos huye y con 12 explota; las ratas, las tablas y el **tesoro** quedan flotando
+  (pasa volando sobre el tesoro para recogerlo). Atracado a la nave, el láser también lo rompe: explota, las ratas salen flotando y el cofre cae en la nave.
+- Quedar varado y viajar son el mismo espacio: mientras cargas batería, los asteroides, barcos y kioskos de alrededor siguen ahí y se mueven,
+  y un barco que te perseguía llega a abordarte. Un barco derrotado queda a la deriva al despegar.
+- Un barco que llega a un planeta se estrella y queda como **naufragio**, con su cofre para abrir cuando aterrices allí.
 
 ## Vitalidad y catnip
 
@@ -117,7 +122,7 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 
 ## Estructura
 
-- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `sprites.js` los dibujos en píxeles.
+- `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.
 - `arte/` — los dibujos originales.
 - `android/` — proyecto Android generado con [Capacitor](https://capacitorjs.com/) (horizontal, pantalla completa inmersiva y firma fija para poder actualizar encima).
 - `.github/workflows/` — cada push a `main` compila el APK y lo publica en Releases.

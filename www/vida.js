@@ -113,10 +113,11 @@ function pagarOro(n) {
 }
 // la nave-kiosko se pega al lado de la nave del michi; se puede caminar por ella un rato
 const KIOSKO_ESC = 2, KIOSKO_TIEMPO = 80;
-function llegarComerciante() {
+function llegarComerciante(desde) {
   const im = SPRITES.naveComerciante, w = im[0].length * KIOSKO_ESC, h = im.length * KIOSKO_ESC;
   const x0 = Math.round(CX - 34 - w + 2), y0 = Math.round(CY + 8 - h / 2);
-  varado.comerciante = { fase: 'llega', t: 0, x: CX - 330, y: CY - 180, xi: CX - 330, yi: CY - 180, x0, y0, w, h, celdas: [], quedan: KIOSKO_TIEMPO };
+  const [xi, yi] = desde || [CX - 330, CY - 180];
+  varado.comerciante = { fase: 'llega', t: 0, x: xi, y: yi, xi, yi, x0, y0, w, h, celdas: [], quedan: KIOSKO_TIEMPO };
   aviso('¡Se acerca una nave! Parece... ¿un kiosko?', 3);
   tono(700, 0.12, 'triangle', 0.06); setTimeout(() => tono(900, 0.15, 'triangle', 0.06), 140);
 }

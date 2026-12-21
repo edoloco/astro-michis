@@ -375,6 +375,7 @@ function actualizarVueloLibre(dt) {
   }
   actualizarBarcosVuelo(v, dt);
   if (!vuelo) return; // nos abordaron las ratas (ratas.js)
+  actualizarFlotantes(v, dt, true); // nos abordaron las ratas (ratas.js)
   actualizarCampo(v, dt);
   // cámara
   const k = Math.min(1, dt * 8);
@@ -450,6 +451,7 @@ function dibujarVueloLibre() {
   for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
   dibujarBarcosVuelo(v);
+  dibujarFlotantes(v); // (espacio.js)
   dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
   if (mapa.destino && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {
     const D = LUGARES[mapa.destino];

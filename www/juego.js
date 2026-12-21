@@ -1130,6 +1130,7 @@ function interactivo() {
   if (MUNDO === 2 && arbolCerca()) return 'arbol';
   if (MUNDO === 3 && cercaCofre()) return 'cofre';
   if (MUNDO === 3 && cercaComerciante()) return 'comerciante';
+  if (MUNDO !== 3 && cercaNaufragio()) return 'naufragio'; // (espacio.js)
   if (MUNDO === 1 && inv.vitOn && cercaCasa()) return 'sillon';
   return null;
 }
@@ -1453,11 +1454,12 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio' };
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
       if (cerca && (pulsado.a || pulsado.menu)) {
         if (cerca === 'arbol') recogerArbol();
         else if (cerca === 'cofre') abrirCofre();
+        else if (cerca === 'naufragio') abrirNaufragio();
         else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
         else if (cerca === 'sillon') { cartel(''); dormir(); break; }
         else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
@@ -1598,6 +1600,7 @@ function dibujarTerreno() {
     dibujarNaveSuelo(); // la nave estacionada al volver al asteroide
   } else if (MUNDO === 3) dibujarVarado();
   else dibujarPlaneta2();
+  dibujarNaufragios(); // barcos de ratas estrellados (espacio.js)
   if (nave.descubierta && !despegue && !vuelo) { // al despegar, el Make-o-matic se va en la nave
     dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);
     dibujarEnSuperficie(SPR.makeomatic, robot.x, robot.y);
