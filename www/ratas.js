@@ -734,6 +734,7 @@ function dibujarEncimaVarado() {
     ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
   }
   ctx.globalAlpha = 1;
+  halosVarado(); // luces del láser y las explosiones (cosmos.js)
 }
 function textoPistaVarado() {
   const V = varado;

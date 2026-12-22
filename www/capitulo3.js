@@ -311,6 +311,7 @@ function actualizarVueloLibre(dt) {
   v.t += dt; v.tDisparo -= dt;
   const dir = [Math.cos(v.ang), Math.sin(v.ang)];
   const fuego = (k = 0.8) => {
+    v.tFuego = tiempo; // la turbina brilla (cosmos.js)
     if (Math.random() < k) chispa(v.x - dir[0] * 16 + (Math.random() - 0.5) * 4, v.y - dir[1] * 16 + (Math.random() - 0.5) * 4,
       v.vx * 0.5 - dir[0] * 60 + (Math.random() - 0.5) * 20, v.vy * 0.5 - dir[1] * 60 + (Math.random() - 0.5) * 20,
       ['#ffec27', '#ffa300', '#ff004d'][Math.floor(Math.random() * 3)], 0.35);
@@ -474,6 +475,7 @@ function dibujarVueloLibre() {
   dibujarBarcosVuelo(v);
   dibujarFlotantes(v); // (espacio.js)
   dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
+  halosEspacio(v); // luces de la turbina, disparos y explosiones (cosmos.js)
   if (mapa.destino && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {
     const D = LUGARES[mapa.destino];
     dibujarFlecha(v.x, v.y, Math.atan2(D.y - v.y, D.x - v.x));

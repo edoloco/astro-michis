@@ -239,6 +239,7 @@ function dibujarAlrededor(v) {
   dibujarFlotantes(v);
   for (const p of v.part || []) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
+  halosEspacio(v, true); // (cosmos.js)
 }
 
 // ---------- naufragios: barcos de ratas estrellados en los planetas ----------

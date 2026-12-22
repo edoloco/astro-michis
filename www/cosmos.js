@@ -123,3 +123,47 @@ function sombraEsfera(r) {
   x.putImageData(im, 0, 0);
   return (sombrasEsfera[r] = c);
 }
+
+// ---------- luces en el espacio ----------
+// halos tramados que suman luz ('lighter'): turbina, disparos, chispas y explosiones
+const cacheCalido = new Map();
+function esCalido(c) { // rojo fuerte y poco azul: fuego, chispas, explosiones
+  if (typeof c !== 'string' || c[0] !== '#') return false;
+  let r = cacheCalido.get(c);
+  if (r === undefined) { const n = parseInt(c.slice(1, 7), 16); r = (n >> 16) > 190 && (n & 255) < 120; cacheCalido.set(c, r); }
+  return r;
+}
+function haloSuma(x, y, r, col, fuerza) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  dibujarHalo(x, y, r, col, fuerza);
+  ctx.restore();
+}
+function halosEspacio(v, varada) {
+  if (!v) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  let n = 0;
+  for (const p of v.part || []) {
+    if (n > 80) break;
+    if (!esCalido(p.c)) continue;
+    dibujarHalo(p.x, p.y, 2, RAMP.oro[1], clamp(p.t / p.t0, 0, 1) * 0.8); n++;
+  }
+  for (const b of v.balas || []) { dibujarHalo(b.x, b.y, 4, RAMP.rojo[1], 0.85); dibujarHalo(b.x, b.y, 2, RAMP.oro[2], 0.9); }
+  if (!varada && v.tFuego && tiempo - v.tFuego < 0.12) { // la boca de la turbina
+    const d = [Math.cos(v.ang), Math.sin(v.ang)], fx = v.x - d[0] * 18, fy = v.y - d[1] * 18, t = 0.75 + Math.random() * 0.25;
+    dibujarHalo(fx, fy, 8, RAMP.oro[1], t * 0.7); dibujarHalo(fx, fy, 4, RAMP.oro[2], t);
+  }
+  ctx.restore();
+}
+// en la nave varada: el láser del michi, las chispas y explosiones, y un poco de luz del sol en el casco
+function halosVarado() {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const l of laseres) { dibujarHalo(l.x, l.y, 4, RAMP.rojo[1], 0.8); dibujarHalo(l.x, l.y, 2, RAMP.rosa[2], 0.8); }
+  let n = 0;
+  for (const p of particulas) {
+    if (n > 80) break;
+    if (!esCalido(p.c)) continue;
+    dibujarHalo(p.x, p.y, 2, RAMP.oro[1], clamp(p.t / p.t0, 0, 1) * 0.8); n++;
+  }
+  if (gato.visible && gato.vivo) dibujarHalo(gato.x, gato.y - 4, 5, RAMP.morado[2], 0.35); // la lucecita del casco del michi
+  ctx.restore();
+}
