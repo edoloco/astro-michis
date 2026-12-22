@@ -186,6 +186,9 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
   asteroides sombreados como esferas. La nave y el barco de las ratas están dibujados al doble de detalle (`www/nave.js`).
 - Biomas nuevos: jungla, pantano, tundra (nieve con aire) y ruinas (salas de ladrillo enterradas con cristales y
   columnas rotas). Son 10 lugares más (p18 a p27) con su propio azar: los planetas de las partidas guardadas no cambian.
+- Planetas con plantas, agua o pasto siempre tienen atmósfera. Al aterrizar en uno con aire la nave entra de a poco:
+  roce con fuego, el aire tiñe todo, atraviesa nubes y las nubes se abren en el suelo. Algunos planetas tienen una luna
+  cerca (gravedad 0,4).
 - Luces en el espacio: halos tramados en la turbina, los disparos, el láser, las chispas y las explosiones, en vuelo y
   en la nave varada.
 - Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de

@@ -167,3 +167,61 @@ function halosVarado() {
   if (gato.visible && gato.vivo) dibujarHalo(gato.x, gato.y - 4, 5, RAMP.morado[2], 0.35); // la lucecita del casco del michi
   ctx.restore();
 }
+
+// ---------- entrar en una atmósfera ----------
+// Primero el roce (fuego bajo la nave), después el color del aire envuelve la escena y pasan nubes cada vez más
+// densas; justo al tocar el suelo las nubes tapan todo (ahí el planeta pasa de redondo a plano) y luego se abren.
+let finEntrada = null, nubesEntradaCv = null;
+function colorAire(id) { const L = LUGARES[id]; return (L && L.atm) || [120, 190, 255]; }
+function nubesDeEntrada() {
+  if (nubesEntradaCv) return nubesEntradaCv;
+  const rng = mulberry32(77);
+  nubesEntradaCv = Array.from({ length: 16 }, (_, k) => ({ x: rng(), y: k / 16 + rng() * 0.05, esc: 2 + Math.floor(rng() * 3), cv: hacerNube(rng) }));
+  return nubesEntradaCv;
+}
+// velo tramado de un color sobre toda la pantalla
+function veloTramado(col, dens) {
+  if (dens <= 0) return;
+  ctx.globalAlpha = Math.min(1, dens); ctx.fillStyle = col; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; // un velo parejo (tramado a pantalla completa se veía como tablero)
+}
+function dibujarNubesPasando(prog, dens) {
+  for (const n of nubesDeEntrada()) {
+    const w = n.cv.width * n.esc, h = n.cv.height * n.esc;
+    const y = ((n.y - prog * 2.2) % 1 + 1) % 1 * (VH + 2 * h) - h, x = n.x * (VW + w) - w / 2;
+    ctx.globalAlpha = Math.min(1, dens * 1.4);
+    ctx.drawImage(n.cv, Math.round(x), Math.round(y), w, h);
+  }
+  ctx.globalAlpha = 1;
+}
+function dibujarEntrada(k, id) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const aire = enPaleta(colorAire(id)), cx = VW / 2, cy = VH / 2;
+  // 1) el roce: fuego bajo la nave y rayas de aire que suben
+  const fuego = k < 0.5 ? Math.sin(k / 0.5 * Math.PI) : 0;
+  if (fuego > 0.02) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    dibujarHalo(cx, cy + 10, 16, RAMP.rojo[1], fuego * 0.8);
+    dibujarHalo(cx, cy + 12, 9, RAMP.oro[2], fuego * 0.9);
+    ctx.fillStyle = RAMP.oro[2];
+    for (let i = 0; i < 18; i++) {
+      const x = cx + (hash2(i, 3) - 0.5) * 60, y = (cy + 30 - ((tiempo * 260 + hash2(i, 7) * 200) % 200));
+      if (fuego > hash2(i, 9)) ctx.fillRect(Math.round(x), Math.round(y), 1, 4 + Math.round(hash2(i, 5) * 6));
+    }
+    ctx.restore();
+  }
+  // 2) el color del aire va envolviendo todo
+  veloTramado(aire, clamp((k - 0.25) / 0.6, 0, 1) * 0.45);
+  // 3) las nubes pasan; al final tapan todo
+  const dens = clamp((k - 0.4) / 0.4, 0, 1);
+  if (dens > 0) dibujarNubesPasando(k * 3, dens);
+  veloTramado(RAMP.nieve[4], clamp((k - 0.82) / 0.16, 0, 1));
+}
+// ya en el suelo: las nubes se abren en un segundo
+function dibujarFinEntrada() {
+  if (!finEntrada) return;
+  const s = (tiempo - finEntrada.t) / 1.1;
+  if (s >= 1 || s < 0) { finEntrada = null; return; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  veloTramado(RAMP.nieve[4], 1 - s);
+  dibujarNubesPasando(3 + s * 1.5, 1 - s);
+}

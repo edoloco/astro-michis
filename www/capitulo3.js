@@ -361,9 +361,11 @@ function actualizarVueloLibre(dt) {
       const rUp = Math.atan2(up[0], -up[1]);
       const cara = Math.cos(v.ang - camara.ang) < 0 ? -1 : 1;
       v.fase = 'aterrizaje'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y; v.a0 = v.ang;
-      v.dest = { id: cerca, lx: p[0], ly: p[1], cara, angF: cara < 0 ? rUp + Math.PI : rUp };
+      const conAire = !!(LUGARES[cerca].atm || cerca === 'verde');
+      v.dest = { id: cerca, lx: p[0], ly: p[1], cara, angF: cara < 0 ? rUp + Math.PI : rUp, T: conAire ? 6.5 : 3, aire: conAire }; // con atmósfera: se entra de a poco, entre nubes (cosmos.js)
       const c = aEspacio(p[0] + upL[0] * 8, p[1] + upL[1] * 8); v.xf = c[0]; v.yf = c[1];
-      aviso(`Aterrizando en ${nombreDe(cerca)}...`, 2);
+      const nom = mapa.nombres[cerca] || LUGARES[cerca].nombre0;
+      aviso(conAire ? `Entrando en la atmósfera: ${nom}...` : `Aterrizando: ${nom}...`, 2.5);
     }
     if (dCerca < 14) { // no se atraviesan los planetas
       v.x = Lc.x + upC[0] * (Lc.r + 14); v.y = Lc.y + upC[1] * (Lc.r + 14);
@@ -380,7 +382,8 @@ function actualizarVueloLibre(dt) {
     if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
     v.t3 += dt;
-    const k = Math.min(1, v.t3 / 3), e = k * k * (3 - 2 * k);
+    const k = Math.min(1, v.t3 / (v.dest.T || 3)), e = k * k * (3 - 2 * k);
+    if (v.dest.aire && k < 0.45) camara.temblor = Math.max(camara.temblor, 0.05); // el roce con el aire
     v.x = lerp(v.x0, v.xf, e); v.y = lerp(v.y0, v.yf, e);
     const da = ((v.dest.angF - v.a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     v.ang = v.a0 + da * e;
@@ -395,13 +398,14 @@ function actualizarVueloLibre(dt) {
   const k = Math.min(1, dt * 8);
   camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
   // al aterrizar y despegar la cámara se acerca muchísimo a la nave: el planeta pasa de redondo a plano sin que se note
-  const zObj = v.fase === 'aterrizaje' ? (v.t3 > 1 ? ZOOM_CAMBIO : ZOOM) : v.fase === 'salida' ? lerp(ZOOM_CAMBIO, 1.3, clamp((v.t - 0.6) / 2.5, 0, 1)) : 1.3;
+  const zObj = v.fase === 'aterrizaje' ? (v.t3 > (v.dest.T || 3) - 2 ? ZOOM_CAMBIO : ZOOM) : v.fase === 'salida' ? lerp(ZOOM_CAMBIO, 1.3, clamp((v.t - 0.6) / 2.5, 0, 1)) : 1.3;
   camara.z = lerp(camara.z, zObj, Math.min(1, dt * (v.fase === 'aterrizaje' ? 3 : 1.5)));
   girarCamara(dt, dCerca < 260 ? Math.atan2(upC[0], -upC[1]) : 0, 2);
 }
 
 function aterrizarEnLugar() {
   const vuelo0 = vuelo, d = vuelo.dest;
+  if (d.aire) finEntrada = { t: tiempo, id: d.id }; // las nubes se abren ya en el suelo (cosmos.js)
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
   const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
@@ -481,6 +485,7 @@ function dibujarVueloLibre() {
     dibujarFlecha(v.x, v.y, Math.atan2(D.y - v.y, D.x - v.x));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (v.fase === 'aterrizaje' && v.dest.aire) dibujarEntrada(Math.min(1, v.t3 / v.dest.T), v.dest.id); // fuego, aire y nubes (cosmos.js)
 }
 
 // ============================================================

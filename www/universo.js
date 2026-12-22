@@ -21,6 +21,8 @@ const TIPOS = {
     atm: null, lejos: '#8a8b91', min: { hierro: 18, polvora: 10, cristal: 3 }, lagos: 0, lava: 0, rocas: 0, arboles: 0, relieve: 5 },
   hongos: { nombre: 'Planeta de hongos', r: [150, 210], sup: ['#ff77a8', '#d85c8c', '#ff9ec0'], tierra: ['#7a4a6a', '#6a3f5c', '#86527a'], prof: ['#4a2a40', '#552f4a', '#402438'],
     atm: [200, 150, 255], lejos: '#d85c8c', min: { hojas: 24, carbon: 18, hierro: 14, cristal: 4 }, lagos: 2, lava: 3, rocas: 12, arboles: 0, relieve: 5 },
+  luna: { nombre: 'Luna', r: [42, 62], asteroide: true, sup: ['#c9c8c8', '#b8b8b4', '#d8d8d2'], tierra: ['#9c98a4', '#8c8894', '#a8a4ae'], prof: ['#6a6478', '#5f5a6c', '#747084'],
+    atm: null, lejos: '#c9c8c8', min: { hierro: 10, cristal: 5, polvora: 4 }, lagos: 0, lava: 0, rocas: 4, arboles: 0, relieve: 3 },
   // biomas nuevos (build 32): se suman al universo sin cambiar los planetas que ya existían
   jungla: { nombre: 'Planeta jungla', r: [170, 230], sup: ['#1f8a3a', '#2a9d45', '#127a30', '#3aa335'], tierra: ['#6a4a2a', '#5f4226', '#75522f'], prof: ['#4a3020', '#42291b', '#523624'],
     atm: [140, 210, 170], siempreAire: true, lejos: '#1f8a3a', min: { hojas: 40, carbon: 18, hierro: 16 }, lagos: 3, lava: 2, rocas: 10, arboles: 26, relieve: 6 },
@@ -31,6 +33,8 @@ const TIPOS = {
   ruinas: { nombre: 'Planeta de ruinas', r: [150, 210], sup: ['#c9a878', '#b89868', '#d8b888'], tierra: ['#9a7a5a', '#8a6c50', '#a88866'], prof: ['#6a5040', '#5f4838', '#745a48'],
     atm: [220, 190, 150], lejos: '#b89868', min: { hierro: 20, cristal: 10, polvora: 10 }, ruinas: 9, lagos: 0, lava: 3, rocas: 14, arboles: 2, relieve: 4 },
 };
+// donde hay plantas o agua líquida siempre hay aire (el hielo no cuenta)
+function conVida(T0, atm) { return (T0.arboles > 0 || T0.lagos > 0 || T0.oceano) && T0 !== TIPOS.helado ? (T0.atm || [120, 190, 255]) : atm; }
 // los tipos de los lugares extra (de p18 en adelante), con su propio azar para no tocar los anteriores
 const TIPOS_EXTRA = ['jungla', 'pantano', 'tundra', 'ruinas', 'jungla', 'pantano', 'tundra', 'ruinas', 'bosque', 'arido'];
 const TIPOS_AZAR = ['bosque', 'arido', 'agua', 'volcanico', 'helado', 'cristal', 'roca', 'roca', 'cristal', 'hongos', 'arido', 'agua'];
@@ -39,7 +43,7 @@ const TIPOS_AZAR = ['bosque', 'arido', 'agua', 'volcanico', 'helado', 'cristal',
 function universoBase() {
   return {
     asteroide: { id: 'asteroide', x: 0, y: 0, r: 155, tipo: 'hogar', color: '#8f553b', nombre0: 'Asteroide hogar' },
-    verde: { id: 'verde', x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, tipo: 'bosque', color: '#2fbf4a', nombre0: 'Planeta verde' },
+    verde: { id: 'verde', x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, tipo: 'bosque', atm: [120, 190, 255], color: '#2fbf4a', nombre0: 'Planeta verde' },
   };
 }
 function generarUniverso(semilla) {
@@ -57,7 +61,7 @@ function generarUniverso(semilla) {
     if (lista.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 700)) continue;
     const id = 'p' + n;
     // atmósfera: casi siempre en planetas que la tienen por tipo, a veces no
-    const atm = T0.atm && rng() < 0.8 ? T0.atm : null;
+    const atm = conVida(T0, T0.atm && rng() < 0.8 ? T0.atm : null); // el azar se consume igual: los planetas no cambian
     const o = { id, x, y, r, tipo, atm, color: T0.lejos, nombre0: T0.nombre + (atm || T0.asteroide ? '' : ' sin aire'), semilla: (rng() * 1e9) | 0, riqueza: 0.4 + rng() * 1.2 };
     U[id] = o; lista.push(o); n++;
   }
@@ -72,9 +76,27 @@ function generarUniverso(semilla) {
     if (aCamino(x, y) < r + 700) continue;
     if (lista.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 650)) continue;
     const id = 'p' + (18 + m);
-    const atm = T0.atm && (T0.siempreAire || rng2() < 0.8) ? T0.atm : null;
+    const atm = conVida(T0, T0.atm && (T0.siempreAire || rng2() < 0.8) ? T0.atm : null);
     const o = { id, x, y, r, tipo, atm, color: T0.lejos, nombre0: T0.nombre + (atm || T0.asteroide ? '' : ' sin aire'), semilla: (rng2() * 1e9) | 0, riqueza: 0.4 + rng2() * 1.2 };
     U[id] = o; lista.push(o); m++;
+  }
+  // lunas: algunos planetas tienen una cerca, chica y de poca gravedad (otro azar más, para no tocar lo anterior)
+  const rng3 = mulberry32((semilla ^ 0x68e31da4) >>> 0);
+  for (const pl of lista.slice()) {
+    const T0 = TIPOS[pl.tipo];
+    if (!T0 || T0.asteroide || pl.tipo === 'hogar' || pl.tipo === 'luna') continue;
+    const sale = rng3() < 0.45, r = Math.round(TIPOS.luna.r[0] + rng3() * (TIPOS.luna.r[1] - TIPOS.luna.r[0]));
+    const sem = (rng3() * 1e9) | 0, rq = 0.6 + rng3() * 0.8;
+    for (let k = 0; k < 8 && sale; k++) {
+      const a = rng3() * Math.PI * 2, d = pl.r + r + 170 + rng3() * 90;
+      const x = Math.round(pl.x + Math.cos(a) * d), y = Math.round(pl.y + Math.sin(a) * d);
+      if (aCamino(x, y) < r + 400) continue;
+      if (lista.some(o => o !== pl && Math.hypot(o.x - x, o.y - y) < o.r + r + 250)) continue;
+      const id = 'l' + pl.id;
+      U[id] = { id, x, y, r, tipo: 'luna', atm: null, luna: true, de: pl.id, color: TIPOS.luna.lejos, nombre0: 'Luna', semilla: sem, riqueza: rq };
+      lista.push(U[id]);
+      break;
+    }
   }
   return U;
 }

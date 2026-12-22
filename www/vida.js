@@ -10,7 +10,10 @@ for (const n of ['quieto', 'paso', 'cavar', 'casco', 'trepaA', 'trepaB', 'camina
   SPR[n + 'Rojo'] = hacerSprite(SPRITES[n].map(f => f.replace(/y/g, 'R')));
 }
 function ojosRojos() { return (inv.catnipT || 0) > 0; }
-function factorGravedad() { return ojosRojos() ? 0.35 : 1; } // gravedad lunar
+function factorGravedad() { // gravedad lunar: con catnip o en una luna
+  const L = MUNDO === 2 && terrenoDe && LUGARES[terrenoDe];
+  return (ojosRojos() ? 0.35 : 1) * (L && L.luna ? 0.4 : 1);
+}
 function vidaLenta() { return !!inv.vitOn && inv.vit <= 0; }
 
 function alimentar(cant) {
