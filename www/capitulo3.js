@@ -64,7 +64,7 @@ function faltaMapa() {
 }
 function opcionesMapa(ops) {
   if (MUNDO === 2 && !mapa.gps) {
-    ops.push({ n: 'Mejorar la nave: GPS', coste: `50 hojas (tienes ${inv.hojas || 0})`, ok: () => (inv.hojas || 0) >= 50,
+    ops.push({ n: 'Mejorar la nave: GPS', coste: costeFalta(50, inv.hojas || 0, 'hojas'), ok: () => (inv.hojas || 0) >= 50,
       motivo: () => `Necesito 50 hojas para construir el GPS. Tienes ${inv.hojas || 0}. Están bajo tierra.`,
       hacer: () => {
         inv.hojas -= 50; mapa.gps = true; mapa.paso = 1; SFX.comprar(); cerrarLista(); guardarPartida();

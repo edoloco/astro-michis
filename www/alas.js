@@ -199,10 +199,12 @@ function dibujarCuerdaRemolque(v) {
   }
 }
 
+// el costo y, si no alcanza, cuánto falta
+function costeFalta(n, tiene, nombre) { return tiene >= n ? `${n} ${nombre} (tienes ${tiene})` : `${n} ${nombre} · te faltan ${n - tiene}`; }
 // ---------- alas nuevas en el Make-o-matic ----------
 function opcionAlas(ops) {
   if (!nave.sinAlas) return;
-  ops.push({ n: 'Fabricar alas nuevas', coste: `${COSTE_ALAS} hierro (tienes ${inv.hierro || 0})`, ok: () => (inv.hierro || 0) >= COSTE_ALAS,
+  ops.push({ n: 'Fabricar alas nuevas', coste: costeFalta(COSTE_ALAS, inv.hierro || 0, 'hierro'), ok: () => (inv.hierro || 0) >= COSTE_ALAS,
     motivo: () => `Necesito ${COSTE_ALAS} de hierro para fabricar alas nuevas. Tienes ${inv.hierro || 0} guardados.`,
     hacer: () => {
       inv.hierro -= COSTE_ALAS;

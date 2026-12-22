@@ -620,7 +620,7 @@ function ponerGatoAlLado(fx, fy) {
 }
 function abrirLista(quien, texto, opciones, foco) {
   $('aviso').classList.add('oculto'); avisoT = 0;
-  lista = { quien, texto, opciones, sel: 0, foco };
+  lista = { quien, texto, opciones, sel: 0, foco, t0: performance.now() };
   estado = 'lista';
   $('panel').classList.remove('oculto');
   $('hud').classList.add('oculto');
@@ -657,6 +657,7 @@ function pintarLista() {
   if (sel && lista.mover) { sel.scrollIntoView({ block: 'nearest' }); lista.mover = false; }
 }
 function elegirOpcion() {
+  if (performance.now() - lista.t0 < 450) return; // el mismo toque que abrió el menú no elige nada (el botón A queda debajo del panel)
   const o = lista.opciones()[lista.sel];
   if (!o) return;
   if (!o.ok()) { SFX.no(); if (o.motivo) decirEnPanel(o.motivo()); return; }
@@ -709,7 +710,7 @@ function abrirMakeomatic() {
       ops.push({ n: 'Hacer papel', coste: '2 fibra vegetal', ok: () => (inv.fibra || 0) >= 2, motivo: () => 'Necesito 2 fibras vegetales. Se hacen con hojas.',
         hacer: () => { inv.fibra -= 2; inv.papel = (inv.papel || 0) + 1; SFX.comprar(); decirEnPanel('¡Una hoja de papel! Algún día servirá para dibujar un mapa espacial...'); } });
       if (nave.rotaLibre) { /* se repara con minerales cualquiera */ }
-      else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '4 hierro', ok: () => inv.hierro >= 4,
+      else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: costeFalta(4, inv.hierro, 'hierro'), ok: () => inv.hierro >= 4,
         motivo: () => 'El casco necesita 4 hierro.',
         hacer: () => { inv.hierro -= 4; nave.reparada = 1; SFX.comprar(); decirEnPanel('¡Casco reparado! El motor necesita carbón para funcionar.'); } });
       else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 carbón + 2 hierro', ok: () => (inv.carbon || 0) >= 3 && inv.hierro >= 2,
@@ -717,10 +718,10 @@ function abrirMakeomatic() {
         hacer: () => { inv.carbon -= 3; inv.hierro -= 2; nave.reparada = 2; SFX.comprar(); decirEnPanel('¡Motor reparado! Pero sin mapa nos perderíamos en el espacio: tráeme 50 HOJAS y construiré un GPS.'); } });
     }
     else if (nave.rotaLibre || MUNDO === 3) { /* nada */ }
-    else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
+    else if (nave.reparada === 0) ops.push({ n: 'Reparar casco de la nave', coste: costeFalta(3, inv.hierro, 'hierro'), ok: () => inv.hierro >= 3,
       motivo: () => 'El casco necesita 3 hierro.',
       hacer: () => { inv.hierro -= 3; nave.reparada = 1; SFX.comprar(); decirEnPanel('¡Casco reparado! Ahora falta el motor.'); } });
-    else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: '3 hierro', ok: () => inv.hierro >= 3,
+    else if (nave.reparada === 1) ops.push({ n: 'Reparar motor de la nave', coste: costeFalta(3, inv.hierro, 'hierro'), ok: () => inv.hierro >= 3,
       motivo: () => 'El motor necesita 3 hierro.',
       hacer: () => { inv.hierro -= 3; nave.reparada = 2; SFX.comprar(); decirEnPanel(nave.carga >= 100 ? '¡Motor reparado y batería llena!' : '¡Motor reparado! Esperemos a que cargue el panel solar.'); } });
     ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
@@ -732,7 +733,9 @@ function abrirMakeomatic() {
       motivo: () => ratasABordo() ? '¡Hay ratas a bordo! Primero hay que echarlas.' : nave.sinAlas ? `Sin alas la nave no puede volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.` : nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
       hacer: () => { cerrarLista(); empezarDespegue(); } });
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
-    return ops;
+    // como en Minecraft: solo aparece lo que se puede fabricar con lo que tienes, más lo de la misión en curso (con lo que falta)
+    const MISION = /Reparar|alas|GPS|mapa|Mapa|Despegar|Salir|Aprender/;
+    return ops.filter(o => MISION.test(o.n) || o.ok());
   });
   lista.foco = [robot.x, robot.y];
   ponerGatoAlLado(robot.x, robot.y);
@@ -786,7 +789,7 @@ function htmlMochila() {
 function abrirPausa() {
   abrirLista('pausa', 'El juego está en pausa.', () => [
     { n: 'Continuar', ok: () => true, hacer: () => cerrarLista() },
-    { n: 'Volver a la superficie', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta en la superficie'); } },
+    ...(MUNDO === 3 ? [] : [{ n: 'Volver a la superficie', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta en la superficie'); } }]),
     { n: 'Sonido: ' + (sonidoOn ? 'sí' : 'no'), ok: () => true, hacer: () => { sonidoOn = !sonidoOn; } },
     { n: 'Pantalla completa', ok: () => true, hacer: () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {})); } },
   ]);
@@ -868,7 +871,7 @@ function actualizarGato(dt) {
   if (!gato.vivo) return;
   let ix = ent.x, iy = ent.y;
   const hayEnt = Math.hypot(ix, iy) > 0.3;
-  const cavando = ent.a && !gato.noCavar;
+  const cavando = ent.a && !gato.noCavar && hayEnt; // solo se cava con una dirección: A sola no cava hacia abajo
   const vel = (cavando ? RAPIDEZ * 0.7 : RAPIDEZ) * (vidaLenta() ? 0.55 : 1); // sin vitalidad el michi va lento (vida.js)
   const up = arribaLocal(gato.x, gato.y), der = [-up[1], up[0]];
   if (MUNDO === 3) [ix, iy] = joystickPantalla(ix, iy, up, der); // en la nave varada la cámara no gira (ratas.js)
@@ -922,10 +925,9 @@ function actualizarGato(dt) {
   if (cavando && tCavar <= 0) {
     tCavar = vidaLenta() ? 0.6 : 0.3; // pausa entre cavadas
     gato.cavando = 0.2;
-    const a = hayEnt ? gato.mira : [-up[0], -up[1]];
-    cavarBloque(gato.x, gato.y, a, up);
+    cavarBloque(gato.x, gato.y, gato.mira, up);
   }
-  gato.dirCavar = hayEnt ? gato.mira : [-up[0], -up[1]];
+  gato.dirCavar = hayEnt ? gato.mira : null;
   gato.tZoom = cavando ? 1.5 : Math.max(0, (gato.tZoom || 0) - dt); // al cavar la cámara se acerca como en los menús
   if (pulsado.usar) usarObjeto();
 

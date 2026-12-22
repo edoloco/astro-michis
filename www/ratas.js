@@ -288,7 +288,7 @@ function actualizarLluvia(V, dt) {
     L.tSale = 1.4 + Math.random() * 1;
     const a = L.ang + (Math.random() - 0.5) * 1.2, r = 3 + Math.random() * 4;
     const x = CX + Math.cos(a) * 170, y = CY + Math.sin(a) * 170;
-    const tx = CX + (Math.random() - 0.5) * 90, ty = CY + (Math.random() - 0.5) * 50, d = Math.hypot(tx - x, ty - y), s = 35 + Math.random() * 25;
+    const tx = CX + (Math.random() - 0.5) * 90, ty = CY + (Math.random() - 0.5) * 50, d = Math.hypot(tx - x, ty - y), s = 14 + Math.random() * 8; // lentos: da tiempo a dispararles
     L.ast.push({ x, y, r, vx: (tx - x) / d * s, vy: (ty - y) / d * s, cv: hacerAsteroide(r, Math.random) });
   }
   for (const a of L.ast) {
@@ -944,7 +944,7 @@ const MINERALES_REPARAR = ['hierro', 'polvora', 'carbon', 'hojas', 'cristal'];
 function mineralesGuardados() { return MINERALES_REPARAR.reduce((s, k) => s + (inv[k] || 0), 0); }
 function opcionReparacionChoque(ops) {
   if (!nave.rotaLibre) return;
-  ops.push({ n: 'Reparar la nave', coste: `6 minerales (tienes ${mineralesGuardados()})`, ok: () => mineralesGuardados() >= 6,
+  ops.push({ n: 'Reparar la nave', coste: costeFalta(6, mineralesGuardados(), 'minerales'), ok: () => mineralesGuardados() >= 6,
     motivo: () => `Necesito 6 minerales de cualquier tipo: hierro, carbón, cristal... Tienes ${mineralesGuardados()} guardados.`,
     hacer: () => {
       let falta = 6;
