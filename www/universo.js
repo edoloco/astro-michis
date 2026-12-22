@@ -21,7 +21,18 @@ const TIPOS = {
     atm: null, lejos: '#8a8b91', min: { hierro: 18, polvora: 10, cristal: 3 }, lagos: 0, lava: 0, rocas: 0, arboles: 0, relieve: 5 },
   hongos: { nombre: 'Planeta de hongos', r: [150, 210], sup: ['#ff77a8', '#d85c8c', '#ff9ec0'], tierra: ['#7a4a6a', '#6a3f5c', '#86527a'], prof: ['#4a2a40', '#552f4a', '#402438'],
     atm: [200, 150, 255], lejos: '#d85c8c', min: { hojas: 24, carbon: 18, hierro: 14, cristal: 4 }, lagos: 2, lava: 3, rocas: 12, arboles: 0, relieve: 5 },
+  // biomas nuevos (build 32): se suman al universo sin cambiar los planetas que ya existían
+  jungla: { nombre: 'Planeta jungla', r: [170, 230], sup: ['#1f8a3a', '#2a9d45', '#127a30', '#3aa335'], tierra: ['#6a4a2a', '#5f4226', '#75522f'], prof: ['#4a3020', '#42291b', '#523624'],
+    atm: [140, 210, 170], siempreAire: true, lejos: '#1f8a3a', min: { hojas: 40, carbon: 18, hierro: 16 }, lagos: 3, lava: 2, rocas: 10, arboles: 26, relieve: 6 },
+  pantano: { nombre: 'Planeta pantano', r: [160, 220], sup: ['#5a6a3a', '#4a5a30', '#6a7a42'], tierra: ['#4a4a3a', '#40402f', '#55553f'], prof: ['#33332a', '#2a2a22', '#3a3a30'],
+    atm: [150, 170, 120], siempreAire: true, lejos: '#5a6a3a', min: { carbon: 30, hojas: 20, hierro: 10 }, lagos: 10, lava: 1, rocas: 8, arboles: 8, relieve: 2 },
+  tundra: { nombre: 'Planeta tundra', r: [150, 210], sup: ['#ffffff', '#ebedfc', '#d8e4f0'], tierra: ['#c8d8e8', '#b8c8dc', '#d4e2ee'], prof: ['#6a7a88', '#5f6f7c', '#74848f'],
+    atm: [180, 210, 240], siempreAire: true, lejos: '#d8e4f0', min: { hierro: 26, cristal: 8, carbon: 12 }, lagos: 3, lava: 1, rocas: 16, arboles: 3, relieve: 5 },
+  ruinas: { nombre: 'Planeta de ruinas', r: [150, 210], sup: ['#c9a878', '#b89868', '#d8b888'], tierra: ['#9a7a5a', '#8a6c50', '#a88866'], prof: ['#6a5040', '#5f4838', '#745a48'],
+    atm: [220, 190, 150], lejos: '#b89868', min: { hierro: 20, cristal: 10, polvora: 10 }, ruinas: 9, lagos: 0, lava: 3, rocas: 14, arboles: 2, relieve: 4 },
 };
+// los tipos de los lugares extra (de p18 en adelante), con su propio azar para no tocar los anteriores
+const TIPOS_EXTRA = ['jungla', 'pantano', 'tundra', 'ruinas', 'jungla', 'pantano', 'tundra', 'ruinas', 'bosque', 'arido'];
 const TIPOS_AZAR = ['bosque', 'arido', 'agua', 'volcanico', 'helado', 'cristal', 'roca', 'roca', 'cristal', 'hongos', 'arido', 'agua'];
 
 // el asteroide hogar y el planeta verde son fijos; el resto depende de la semilla del universo
@@ -50,6 +61,21 @@ function generarUniverso(semilla) {
     const o = { id, x, y, r, tipo, atm, color: T0.lejos, nombre0: T0.nombre + (atm || T0.asteroide ? '' : ' sin aire'), semilla: (rng() * 1e9) | 0, riqueza: 0.4 + rng() * 1.2 };
     U[id] = o; lista.push(o); n++;
   }
+  // lugares extra con los biomas nuevos: otro azar, así los p0..p17 de las partidas guardadas no cambian
+  const rng2 = mulberry32((semilla ^ 0x2545f491) >>> 0);
+  let m = 0; intentos = 0;
+  while (m < TIPOS_EXTRA.length && intentos++ < 4000) {
+    const tipo = TIPOS_EXTRA[m], T0 = TIPOS[tipo];
+    const r = Math.round(T0.r[0] + rng2() * (T0.r[1] - T0.r[0]));
+    const a = rng2() * Math.PI * 2, d = 1600 + Math.sqrt(rng2()) * 11000;
+    const x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d);
+    if (aCamino(x, y) < r + 700) continue;
+    if (lista.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 650)) continue;
+    const id = 'p' + (18 + m);
+    const atm = T0.atm && (T0.siempreAire || rng2() < 0.8) ? T0.atm : null;
+    const o = { id, x, y, r, tipo, atm, color: T0.lejos, nombre0: T0.nombre + (atm || T0.asteroide ? '' : ' sin aire'), semilla: (rng2() * 1e9) | 0, riqueza: 0.4 + rng2() * 1.2 };
+    U[id] = o; lista.push(o); m++;
+  }
   return U;
 }
 
@@ -77,6 +103,10 @@ function imagenLejanaBase(L) {
   if (L.tipo === 'roca' || L.tipo === 'arido') manchas('rgba(0,0,0,.25)', 14, 7);
   if (L.tipo === 'helado') manchas('#ffffff', 10, 6);
   if (L.tipo === 'hongos') manchas('#ff9ec0', 12, 5);
+  if (L.tipo === 'jungla') manchas('#127a30', 18, 7), manchas('#3aa335', 10, 4);
+  if (L.tipo === 'pantano') manchas('#1d8fe0', 10, 5), manchas('#40402f', 8, 6);
+  if (L.tipo === 'tundra') manchas('#ffffff', 14, 7), manchas('#abcbe2', 6, 5);
+  if (L.tipo === 'ruinas') manchas('#6a5040', 12, 4);
   return c;
 }
 
@@ -146,6 +176,34 @@ function generarPlanetaAleatorio(L) {
   if (T0.oceano) for (let j = 0; j < 8; j++) { // peces en el mar
     const a = rng() * Math.PI * 2, s = reffDe(a);
     if (s < mar - 4) { const [fx, fy] = dePolar(a, s + 2); peces.push({ x: fx, y: fy, vx: 7, t: 0, x0: 0, y0: 0, espera: 0 }); }
+  }
+  // ruinas: salas de ladrillo enterradas (con cristales adentro) y columnas rotas en la superficie
+  if (T0.ruinas) {
+    const ladrillo = ['#9c98a4', '#c9c8c8', '#6a6478', '#3b3548'].map(C), musgo = C('#62a644');
+    const pared = (x, y) => { if (!enMundo(x, y)) return; const i = idx(x, y); if (!dentro[i] || T[i] === NUCLEO || T[i] === AGUA) return; T[i] = CORTEZA; const fila = (y % 3 === 2), junta = ((x + (Math.floor(y / 3) & 1) * 3) % 6 === 0); colExtra[i] = fila || junta ? ladrillo[3] : ladrillo[(x + y) % 7 === 0 ? 2 : (y % 3 === 0 ? 1 : 0)]; }; // ladrillos de piedra con juntas oscuras
+    for (let j = 0; j < T0.ruinas; j++) {
+      const [cx, cy] = enAnillo(R_NUCLEO + 16, R - 22), w = 22 + Math.floor(rng() * 14), h = 12 + Math.floor(rng() * 6);
+      const x0 = Math.round(cx - w / 2), y0 = Math.round(cy - h / 2);
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+        if (!enMundo(x, y)) continue;
+        const i = idx(x, y), borde = x < x0 + 3 || x >= x0 + w - 3 || y < y0 + 3 || y >= y0 + h - 3;
+        if (T[i] === NUCLEO || !dentro[i]) continue;
+        if (borde) pared(x, y);
+        else { T[i] = TUNEL; }
+      }
+      // un tesoro de cristales en el piso de la sala
+      for (let x = x0 + 4; x < x0 + w - 4; x += 3) if (rng() < 0.6) { const i = idx(x, y0 + h - 4); if (enMundo(x, y0 + h - 4)) { T[i] = CRISTAL; colExtra[i] = C(['#e0f7ff', '#29adff', '#ff77a8'][j % 3]); } }
+    }
+    for (let j = 0; j < 6; j++) { // columnas rotas sobre la superficie
+      const a = rng() * Math.PI * 2, s = reffDe(a), alto = 10 + Math.floor(rng() * 14), [bx, by] = dePolar(a, s - 1);
+      for (let k = 0; k < alto; k++) for (let dx = (k < 2 || k === alto - 1 ? -3 : -2); dx <= (k < 2 || k === alto - 1 ? 3 : 2); dx++) { // base y capitel más anchos
+        const x = Math.round(bx) + dx, y = Math.round(by) - k;
+        if (!enMundo(x, y)) continue;
+        const i = idx(x, y);
+        if (T[i] !== VACIO) continue;
+        T[i] = CORTEZA; dentro[i] = 1; vis[i] = 1; colExtra[i] = k === alto - 1 && dx % 2 ? musgo : dx === -2 || dx === -3 ? ladrillo[1] : dx >= 2 ? ladrillo[2] : (k % 4 === 3 ? ladrillo[3] : ladrillo[0]); // luz a la izquierda, junta cada 4
+      }
+    }
   }
   let intentos = 0;
   while (rocas.length < (T0.rocas || 0) && intentos++ < 500) {

@@ -42,6 +42,9 @@ function climaDe(id) {
       if (L.tipo === 'arido') { quizas('arena', 0.8); quizas('remolinos', 0.7); }
       if (L.tipo === 'volcanico') quizas('ceniza', 0.7); // arena y remolinos solo en los planetas de arena
       if (L.tipo === 'bosque' || L.tipo === 'agua' || L.tipo === 'hongos') quizas('lluvia', 0.6);
+      if (L.tipo === 'jungla') quizas('lluvia', 0.9);
+      if (L.tipo === 'pantano') quizas('lluvia', 0.8);
+      if (L.tipo === 'tundra') quizas('nieve', 0.95);
       if (L.tipo === 'helado') quizas('nieve', 0.8);
     }
   }

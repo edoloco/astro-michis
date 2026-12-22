@@ -184,6 +184,8 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - El Make-o-matic muestra lo que puedes fabricar con lo que tienes y lo de la misión en curso, con lo que te falta.
 - Estilo «Detallado» también en el espacio (`www/cosmos.js`): nebulosas tramadas, estrellas de la paleta, planetas y
   asteroides sombreados como esferas. La nave y el barco de las ratas están dibujados al doble de detalle (`www/nave.js`).
+- Biomas nuevos: jungla, pantano, tundra (nieve con aire) y ruinas (salas de ladrillo enterradas con cristales y
+  columnas rotas). Son 10 lugares más (p18 a p27) con su propio azar: los planetas de las partidas guardadas no cambian.
 - Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de
   arena. Solo quedan naufragios de los barcos que te seguían; echan humo hasta que sacas toda su madera.
 
