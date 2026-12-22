@@ -141,3 +141,29 @@ function pintarBarcoHD(celdas, x0, y0) {
     if (S.has(k) && T[k] === NAVE) { colExtra[k] = rgb(c); pintar(k); }
   }
 }
+
+// ---------- la nave-kiosko del comerciante, también detallada ----------
+const MATERIAL_KIOSKO = { w: ['hueso', 4], Z: ['oro', 3], C: ['azul', 3], G: ['gris', 3], g: ['gris', 4] };
+function detalleKiosko(x, y, rampa, base, i, D, costura) {
+  const R = RAMP[rampa];
+  if (rampa === 'azul') { // toldo de kiosko a rayas rojas y blancas
+    const T2 = (x >> 2) & 1 ? RAMP.rojo : RAMP.hueso, b2 = (x >> 2) & 1 ? 3 : 4;
+    return T2[Math.max(0, Math.min(T2.length - 1, b2 + (i - base) + (y % 2 === 1 && D[y][x] <= 1 ? -1 : 0)))];
+  }
+  if (rampa === 'oro') return RAMP.oro[(x >> 1) % 3 === 0 ? 4 : 3]; // lucecitas de la cúpula
+  if (rampa === 'gris' && y >= 16 && y < 24) return RAMP.azul[1]; // el letrero: letras azul oscuro sobre blanco
+  if (rampa === 'gris' && y >= 32) i = Math.max(0, i + ((x + y) % 4 === 0 ? 1 : 0)); // patas de metal con brillo
+  if (rampa === 'hueso' && y < 12 && D[y][x] >= 3 && (x + y) % 9 === 0) i = Math.min(R.length - 1, i + 1); // brillo de la cúpula
+  return R[Math.max(0, Math.min(R.length - 1, i))];
+}
+const KIOSKO_HD = dibujoDetallado(SPRITES.naveComerciante, MATERIAL_KIOSKO, detalleKiosko);
+// las celdas del kiosko atracado (que no se da vuelta en espejo, por las letras)
+function pintarKioskoHD(c) {
+  const S = new Set(c.celdas), xEsp = espejoVarado ? 2 * CX - c.x0 - KIOSKO_HD.w : null;
+  for (let y = 0; y < KIOSKO_HD.h; y++) for (let x = 0; x < KIOSKO_HD.w; x++) {
+    const col = KIOSKO_HD.col[y][x], cx = xEsp !== null ? xEsp + x : mxc(c.x0 + x), cy = c.y0 + y;
+    if (!col || !enMundo(cx, cy)) continue;
+    const k = idx(cx, cy);
+    if (S.has(k) && T[k] === NAVE) { colExtra[k] = rgb(col); pintar(k); }
+  }
+}

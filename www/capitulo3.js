@@ -485,6 +485,7 @@ function dibujarVueloLibre() {
     dibujarFlecha(v.x, v.y, Math.atan2(D.y - v.y, D.x - v.x));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (v.fase !== 'aterrizaje') dibujarMinimapa(v); // (cosmos.js)
   if (v.fase === 'aterrizaje' && v.dest.aire) dibujarEntrada(Math.min(1, v.t3 / v.dest.T), v.dest.id); // fuego, aire y nubes (cosmos.js)
 }
 

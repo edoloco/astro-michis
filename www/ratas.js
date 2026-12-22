@@ -273,6 +273,11 @@ function sortearEncuentro() {
 function nuevoEncuentro(V, espera) {
   if (!V) return;
   V.encuentro = sortearEncuentro(); V.tRatas = espera; V.lluvia = null;
+  // a veces pasan dos cosas a la vez: ratas mientras está el comerciante (él ayuda), o meteoritos durante el abordaje
+  V.doble = null; V.ayuda = false;
+  const r = Math.random();
+  if (V.encuentro === 'comerciante' && ratasPermitidas() && r < 0.3) V.doble = 'ratas';
+  else if ((V.encuentro === 'ratas' && r < 0.3) || (V.encuentro === 'comerciante' && r > 0.8)) V.doble = 'lluvia';
 }
 // ---------- lluvia de asteroides con la nave detenida ----------
 function empezarLluvia(V) {
@@ -297,6 +302,11 @@ function actualizarLluvia(V, dt) {
     if (solidoGato(tipo(Math.floor(a.x), Math.floor(a.y)))) { // choca con la nave
       a.fuera = true; camara.temblor = Math.max(camara.temblor, 0.25); SFX.golpe();
       for (let k = 0; k < 10; k++) particula(a.x, a.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, '#a9aaaf', 0.6);
+    } else if (ratas.some(r => !r.fuera && r.espera <= 0 && Math.hypot(a.x - r.x, a.y - r.y) < a.r + 4)) { // un meteorito aplasta a una rata
+      a.fuera = true;
+      const r = ratas.find(q => !q.fuera && q.espera <= 0 && Math.hypot(a.x - q.x, a.y - q.y) < a.r + 4);
+      explotarRata(r); aviso('¡Un meteorito aplastó a una rata!', 2);
+      for (let k = 0; k < 8; k++) particula(a.x, a.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, '#a9aaaf', 0.5);
     } else if (gato.vivo && Math.hypot(a.x - gato.x, a.y - gato.y) < a.r + 4) {
       a.fuera = true; SFX.golpe(); gato.vu = 50;
       aviso('¡Auch! Un asteroide le pegó al michi', 2);
@@ -413,6 +423,12 @@ function actualizarVarado(dt) {
   actualizarComerciante(dt);
   actualizarQueso(dt);
   if (V.encuentro === 'asteroides' && !V.lluvia && (V.tRatas -= dt) <= 0) empezarLluvia(V);
+  // eventos dobles
+  const C0 = V.comerciante;
+  if (V.doble === 'ratas' && C0 && C0.fase === 'abierto' && C0.t > 14 && !V.barco) {
+    V.doble = Math.random() < 0.35 ? 'lluvia' : null; V.encuentro = 'ratas'; V.llegaYa = true; V.tRatas = 0; V.ayuda = true;
+  }
+  if (V.doble === 'lluvia' && !V.lluvia && ((V.barco && V.barco.fase === 'atracado') || (C0 && C0.fase === 'abierto' && C0.t > 20))) { V.doble = null; empezarLluvia(V); }
   actualizarLluvia(V, dt);
   // los explosivos lanzados vuelan hasta caer en un casco
   for (const b of bombas) if (b.vx !== undefined && !b.quieta) {
@@ -469,7 +485,7 @@ function atracarBarco(B) {
   B.puerta = techo(mx(B.x0 + 52));
   B.set = new Set(B.celdas); B.danio = 0;
   ratas = ratas.filter(r => r.de && !r.fuera); // las del otro barco siguen
-  const n = 2 + Math.floor(Math.random() * 3), propias = [];
+  const n = 2 + Math.floor(Math.random() * 3) + (varado.ayuda ? 3 : 0), propias = []; // con el comerciante ayudando vienen más
   for (let i = 0; i < n; i++) {
     const up = arribaLocal(B.puerta[0], B.puerta[1]);
     propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0 });
@@ -922,7 +938,7 @@ function dibujarBarcosVuelo(v) {
   for (const k of v.kioscos || []) {
     marcarFuera(v, k.x, k.y, '#5581f5');
     const im = SPR.naveComerciante; // al doble: el mismo tamaño que cuando se pega a la nave
-    ctx.drawImage(im, Math.round(k.x - im.width), Math.round(k.y - im.height + Math.sin(tiempo * 2) * 1.5), im.width * KIOSKO_ESC, im.height * KIOSKO_ESC);
+    ctx.drawImage(KIOSKO_HD.cv, Math.round(k.x - im.width), Math.round(k.y - im.height + Math.sin(tiempo * 2) * 1.5), im.width * KIOSKO_ESC, im.height * KIOSKO_ESC);
   }
   if (!v.barcos) return;
   const im = SPR.barcoRatas;

@@ -111,6 +111,14 @@ const SALUDOS = [
   'Vi tu nave apagada y pensé: ¡clientes! ¿Qué te llevas?',
   'Bienvenido. Mis precios son los más bajos de esta galaxia... creo.',
 ];
+// materiales guardados más los de la mochila
+const totalDe = k => (inv[k] || 0) + ((inv.bolsa && inv.bolsa[k]) || 0);
+function tieneMateriales(m) { return Object.keys(m).every(k => totalDe(k) >= m[k]); }
+function gastarMateriales(m) { for (const k in m) { const g = Math.min(m[k], inv[k] || 0); inv[k] = (inv[k] || 0) - g; if (m[k] > g) inv.bolsa[k] -= m[k] - g; } }
+function costeMateriales(m) {
+  const nom = { hojas: 'hojas', cristal: m.cristal > 1 ? 'cristales' : 'cristal' }, falta = Object.keys(m).filter(k => totalDe(k) < m[k]);
+  return Object.keys(m).map(k => `${m[k]} ${nom[k] || k}`).join(' + ') + (falta.length ? ' · te faltan ' + falta.map(k => `${m[k] - totalDe(k)} ${nom[k] || k}`).join(', ') : '');
+}
 function oroTotal() { return (inv.oro || 0) + (inv.bolsa.oro || 0); }
 function pagarOro(n) {
   const deGuardado = Math.min(n, inv.oro || 0);
@@ -129,6 +137,7 @@ function llegarComerciante(desde) {
 function atracarKiosko(c) {
   c.fase = 'abierto'; c.x = c.x0; c.y = c.y0;
   c.celdas = estamparDibujo(SPRITES.naveComerciante, c.x0, c.y0, KIOSKO_ESC, () => true, true);
+  pintarKioskoHD(c); // el kiosko detallado (nave.js)
   // una pasarela hasta el ala de la nave del michi
   const tabla = ['#c2c3c7', '#9e9e9e'].map(rgb);
   for (let y = CY + 4; y <= CY + 12; y++) for (let x = c.x0 + 40; x <= (nave.sinAlas ? CX + 2 : CX - 30); x++) { // sin ala, la pasarela llega hasta el casco
@@ -151,6 +160,8 @@ function actualizarComerciante(dt) {
     if (k >= 1) atracarKiosko(c);
   } else if (c.fase === 'abierto') {
     if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
+    const peleando = varado.barco && varado.barco.fase !== 'parte' && ratas.some(r => !r.fuera);
+    if (peleando) { c.quedan = Math.max(c.quedan, 12); ayudarConLaser(c, dt); } // no se va en plena pelea: ayuda con su láser verde
     const antes = c.quedan;
     c.quedan -= dt;
     if (antes > 15 && c.quedan <= 15) aviso('El comerciante dice: "¡Me voy en un ratito!"', 3);
@@ -166,6 +177,21 @@ function actualizarComerciante(dt) {
     c.x -= 40 * dt * c.t; c.y -= 20 * dt * c.t;
     if (c.t > 5) { varado.comerciante = null; nuevoEncuentro(varado, 10 + Math.random() * 8); }
   }
+}
+// el comerciante saca un láser verde y le dispara a la rata más cercana
+function ayudarConLaser(c, dt) {
+  c.tLaser = (c.tLaser || 0.8) - dt;
+  if (c.tLaser > 0 || c.px === undefined) return;
+  let mejor = null, dm = 140;
+  for (const r of ratas) { if (r.fuera || r.espera > 0) continue; const d = Math.hypot(r.x - c.px, r.y - c.py); if (d < dm) { dm = d; mejor = r; } }
+  if (!mejor) return;
+  c.tLaser = 0.9 + Math.random() * 0.6;
+  const up = arribaLocal(c.px, c.py), ox = c.px + up[0] * 4, oy = c.py + up[1] * 4;
+  const dx = mejor.x - ox, dy = mejor.y - 1 - oy, d = Math.hypot(dx, dy) || 1;
+  laseres.push({ x: ox + dx / d * 5, y: oy + dy / d * 5, vx: dx / d * 230, vy: dy / d * 230, t: 0.9, verde: true });
+  c.apunta = [dx / d, dy / d]; c.tApunta = 0.4;
+  tono(1100, 0.08, 'sawtooth', 0.035, 500);
+  if (!c.avisoAyuda) { c.avisoAyuda = true; aviso('Comerciante: "¡Nadie roba en mi kiosko! ¡Te ayudo, michi!"', 3); }
 }
 function cercaComerciante() {
   const c = varado && varado.comerciante;
@@ -186,6 +212,12 @@ function opcionesComerciante() {
       motivo: () => `Necesitas ${PRECIOS[k]} de oro. Las ratas del espacio esconden oro en sus cofres...`,
       hacer: () => { pagarOro(PRECIOS[k]); inv[k] = (inv[k] || 0) + 1; SFX.comprar(); decirEnPanel(`¡Gracias! Un ${k} para el michi. Úsalo desde la mochila.`); },
     })),
+    ...[[50, 5, 1], [100, 8, 2]].map(([pct, h, cr]) => ({
+      n: `Cargar la batería ${pct === 100 ? 'al 100' : '+50'} %`, coste: costeMateriales({ hojas: h, cristal: cr }),
+      ok: () => nave.carga < 100 && tieneMateriales({ hojas: h, cristal: cr }),
+      motivo: () => nave.carga >= 100 ? 'Tu batería ya está llena.' : `Necesito ${h} hojas y ${cr} cristal${cr > 1 ? 'es' : ''}.`,
+      hacer: () => { gastarMateriales({ hojas: h, cristal: cr }); nave.carga = pct === 100 ? 100 : Math.min(100, nave.carga + 50); SFX.comprar(); decirEnPanel(`¡Listo! Batería al ${Math.floor(nave.carga)}%. Ya puedes seguir el viaje.`); },
+    })),
     { n: 'Adiós', ok: () => true, hacer: () => cerrarLista() },
   ];
   opcionRemolque(ops); // (alas.js)
@@ -194,11 +226,17 @@ function opcionesComerciante() {
 function dibujarComerciante() {
   const c = varado && varado.comerciante;
   if (!c) return;
-  const im = SPR.naveComerciante;
+  const im = KIOSKO_HD.cv; // detallado (nave.js)
   if (c.fase === 'parte') ctx.globalAlpha = clamp(1 - (c.t - 3) / 2, 0, 1);
   ctx.drawImage(im, Math.round(espejoVarado ? 2 * CX - c.x - c.w : c.x), Math.round(c.y), c.w, c.h); // las letras del kiosko no se dan vuelta
   ctx.globalAlpha = 1;
   if (c.fase === 'abierto') dibujarEnSuperficie(SPR.comerciante, c.px, c.py);
+  if (c.fase === 'abierto' && c.tApunta > 0) { // su pistola láser verde
+    c.tApunta -= 1 / 60;
+    const up = arribaLocal(c.px, c.py), d = c.apunta;
+    ctx.fillStyle = RAMP.hierba[2]; ctx.fillRect(Math.round(c.px + up[0] * 4 + d[0] * 3) - 1, Math.round(c.py + up[1] * 4 + d[1] * 3) - 1, 3, 2);
+    ctx.fillStyle = RAMP.hierba[5]; ctx.fillRect(Math.round(c.px + up[0] * 4 + d[0] * 5), Math.round(c.py + up[1] * 4 + d[1] * 5), 1, 1);
+  }
 }
 
 // ---------- queso para atraer a las ratas ----------

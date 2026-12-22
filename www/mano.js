@@ -25,7 +25,8 @@ function dibujarMano() {
   for (const l of laseres) {
     ctx.save();
     ctx.translate(l.x, l.y); ctx.rotate(Math.atan2(l.vy, l.vx));
-    ctx.drawImage(SPR.rayo, -5, -0.5);
+    if (l.verde) { ctx.fillStyle = RAMP.hierba[3]; ctx.fillRect(-5, -0.5, 9, 2); ctx.fillStyle = RAMP.hierba[5]; ctx.fillRect(-3, 0, 6, 1); } // el láser verde del comerciante
+    else ctx.drawImage(SPR.rayo, -5, -0.5);
     ctx.restore();
   }
 }

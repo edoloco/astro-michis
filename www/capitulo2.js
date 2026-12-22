@@ -380,7 +380,7 @@ function dibujarVuelo() {
   dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
   halosEspacio(v); // luces de la turbina, disparos y explosiones (cosmos.js)
   if (v.fase === 'volar' && Math.floor(tiempo * 3) % 3) dibujarFlecha(v.x, v.y, Math.atan2(P.y - v.y, P.x - v.x));
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);  if (v.fase === 'volar') dibujarMinimapa(v); // (cosmos.js)
 }
 
 // ============================================================

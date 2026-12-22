@@ -157,7 +157,7 @@ function halosEspacio(v, varada) {
 // en la nave varada: el láser del michi, las chispas y explosiones, y un poco de luz del sol en el casco
 function halosVarado() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const l of laseres) { dibujarHalo(l.x, l.y, 4, RAMP.rojo[1], 0.8); dibujarHalo(l.x, l.y, 2, RAMP.rosa[2], 0.8); }
+  for (const l of laseres) { dibujarHalo(l.x, l.y, 4, l.verde ? RAMP.hierba[1] : RAMP.rojo[1], 0.8); dibujarHalo(l.x, l.y, 2, l.verde ? RAMP.hierba[3] : RAMP.rosa[2], 0.8); }
   let n = 0;
   for (const p of particulas) {
     if (n > 80) break;
@@ -224,4 +224,59 @@ function dibujarFinEntrada() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   veloTramado(RAMP.nieve[4], 1 - s);
   dibujarNubesPasando(3 + s * 1.5, 1 - s);
+}
+
+// ---------- minimapa del viaje: un círculo con borde blanco grueso ----------
+let marcoMinimapa = null;
+const MINI_R = 30, MINI_ESC = 40; // radio en pantalla, unidades del espacio por píxel
+function hacerMarcoMinimapa() {
+  const n = MINI_R * 2 + 2, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d');
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) {
+    const d = Math.hypot(xx + 0.5 - n / 2, yy + 0.5 - n / 2);
+    if (d > MINI_R + 0.5) continue;
+    if (d > MINI_R - 2.6) x.fillStyle = d > MINI_R - 0.6 ? CONTORNO : RAMP.hueso[5]; // borde blanco grueso con contorno
+    else x.fillStyle = (Math.floor(d) % 10 === 0 && d > 2) ? RAMP.morado[2] : RAMP.morado[0]; // anillos de distancia
+    x.fillRect(xx, yy, 1, 1);
+  }
+  return c;
+}
+function dibujarMinimapa(v) {
+  if (!v || typeof LUGARES === 'undefined') return;
+  if (!marcoMinimapa) marcoMinimapa = hacerMarcoMinimapa();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const n = marcoMinimapa.width, ox = 4, oy = 4, cx = ox + n / 2, cy = oy + n / 2, rIn = MINI_R - 3;
+  ctx.globalAlpha = 0.92; ctx.drawImage(marcoMinimapa, ox, oy); ctx.globalAlpha = 1;
+  const pos = (x, y) => [cx + (x - v.x) / MINI_ESC, cy + (y - v.y) / MINI_ESC];
+  const dentro = (px, py, m = 0) => Math.hypot(px - cx, py - cy) < rIn - m;
+  const punto = (px, py, s, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(px - s / 2), Math.round(py - s / 2), s, s); };
+  // lugares
+  for (const id in LUGARES) {
+    const L = LUGARES[id], [px, py] = pos(L.x, L.y), s = Math.max(2, Math.min(7, Math.round(L.r * 2 / MINI_ESC)));
+    if (!dentro(px, py, s / 2)) continue;
+    punto(px, py, s, L.color || RAMP.piedra[4]);
+  }
+  // destino: dentro del mapa un anillo; fuera, una flecha en el borde
+  const dest = v.libre ? (mapa.destino && LUGARES[mapa.destino]) : v.planeta;
+  if (dest && Math.floor(tiempo * 3) % 3) {
+    const [px, py] = pos(dest.x, dest.y);
+    if (dentro(px, py, 2)) { ctx.strokeStyle = RAMP.oro[4]; ctx.lineWidth = 1; ctx.strokeRect(Math.round(px) - 3.5, Math.round(py) - 3.5, 7, 7); }
+    else { const a = Math.atan2(py - cy, px - cx); punto(cx + Math.cos(a) * (rIn - 2), cy + Math.sin(a) * (rIn - 2), 3, RAMP.oro[4]); }
+  }
+  // peligros: asteroides, barcos de ratas (rojo que parpadea), y lo bueno: kioskos y tesoros
+  for (const a of v.ast || []) { const [px, py] = pos(a.x, a.y); if (dentro(px, py)) punto(px, py, a.cazador ? 2 : 1, a.cazador ? RAMP.rojo[4] : RAMP.piedra[4]); }
+  if (v.lluvia) for (const a of v.lluvia.ast || []) { const [px, py] = pos(a.x, a.y); if (dentro(px, py)) punto(px, py, 1, RAMP.piedra[4]); }
+  for (const b of v.barcos || []) {
+    const [px, py] = pos(b.x, b.y);
+    if (dentro(px, py, 1)) { if (Math.floor(tiempo * 5) % 2 || b.abandonado) punto(px, py, 3, b.abandonado ? RAMP.madera[3] : RAMP.rojo[3]); }
+    else if (!b.abandonado && Math.hypot(b.x - v.x, b.y - v.y) < MINI_ESC * MINI_R * 2.2) { const a = Math.atan2(py - cy, px - cx); if (Math.floor(tiempo * 5) % 2) punto(cx + Math.cos(a) * (rIn - 1), cy + Math.sin(a) * (rIn - 1), 2, RAMP.rojo[3]); }
+  }
+  for (const k of v.kioscos || []) { const [px, py] = pos(k.x, k.y); if (dentro(px, py)) punto(px, py, 3, RAMP.cian[3]); }
+  for (const f of v.flotantes || []) if (f.tipo === 'tesoro') { const [px, py] = pos(f.x, f.y); if (dentro(px, py)) punto(px, py, 2, RAMP.oro[4]); }
+  // la nave: una flechita blanca al centro
+  const d = [Math.cos(v.ang), Math.sin(v.ang)];
+  punto(cx, cy, 2, RAMP.hueso[5]);
+  punto(cx + d[0] * 2.5, cy + d[1] * 2.5, 1, RAMP.hueso[5]);
+  punto(cx - d[0] * 2, cy - d[1] * 2, 1, RAMP.oro[3]);
 }

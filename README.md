@@ -189,6 +189,10 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Planetas con plantas, agua o pasto siempre tienen atmósfera. Al aterrizar en uno con aire la nave entra de a poco:
   roce con fuego, el aire tiñe todo, atraviesa nubes y las nubes se abren en el suelo. Algunos planetas tienen una luna
   cerca (gravedad 0,4).
+- Eventos dobles con la nave varada: ratas mientras está el comerciante (él ayuda con un láser verde y vienen 3 ratas
+  más) y meteoritos durante un abordaje (aplastan ratas). El comerciante vende batería: 5 hojas + 1 cristal = +50 %,
+  8 hojas + 2 cristales = 100 %. Minimapa circular con borde blanco en el viaje: lugares, destino, asteroides, barcos de
+  ratas (rojo), kioskos y tesoros. La nave-kiosko también está detallada.
 - Luces en el espacio: halos tramados en la turbina, los disparos, el láser, las chispas y las explosiones, en vuelo y
   en la nave varada.
 - Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de
