@@ -105,7 +105,7 @@ function iniciarVuelo() {
     asteroide: { x: 0, y: 0, r: R, img: null },
     planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, img: hacerPlanetaLejano(PLANETA2.r), cargado: false },
   };
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < 45; i++) { // menos asteroides: que se pueda viajar
     const r = 4 + rng() * 11;
     vuelo.ast.push({ x: 420 + rng() * 2000, y: -580 + rng() * 680, r, vx: (rng() - 0.5) * 14, vy: (rng() - 0.5) * 14, cv: hacerAsteroide(r, rng) });
   }

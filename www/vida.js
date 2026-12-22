@@ -43,6 +43,7 @@ function actualizarVida(dt) {
 const COMIDAS = {
   pescado: { nombre: 'pescado', vit: 35, frase: '¡Ñam! Pescado del espacio.' },
   queso: { nombre: 'queso', vit: 25, frase: '¡Queso lunar! Delicioso.' },
+  pezCocido: { nombre: 'pez cocinado', vit: 60, frase: '¡Pez asado al láser! ¡Riquísimo!' },
 };
 function opcionesComida() {
   const ops = [];
@@ -65,6 +66,7 @@ function htmlComida(ico) {
   let h = '';
   if (inv.pescado) h += ico('pez', inv.pescado, 'pescado');
   if (inv.queso) h += ico('queso', inv.queso, 'queso');
+  if (inv.pezCocido) h += ico('pez cocido', inv.pezCocido, 'pez cocinado');
   if (inv.catnip) h += ico('catnip', inv.catnip, 'catnip');
   return h;
 }

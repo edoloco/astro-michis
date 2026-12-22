@@ -235,13 +235,14 @@ function hacerAsteroideLejano(r) {
 }
 function hacerCampo() {
   const rng = mulberry32((Math.random() * 1e9) | 0), ast = [];
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 35; i++) {
     const r = 4 + rng() * 11;
     ast.push({ x: 420 + rng() * 2000, y: -580 + rng() * 680, r, vx: (rng() - 0.5) * 14, vy: (rng() - 0.5) * 14, cv: hacerAsteroide(r, rng) });
   }
   return ast;
 }
 function liberarTerreno() {
+  comidasSueltas = [];
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);

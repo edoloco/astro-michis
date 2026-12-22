@@ -82,6 +82,9 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
   andamios y vigas. El hierro, las hojas y los demás materiales no son herramientas.
 - La pistola láser queda contigo después de la primera vez que la tomas de la nave.
 
+- La pistola láser destruye ratas y asteroides. Si le disparas a un pez, queda **cocinado**: recógelo, da 60 de vitalidad (el crudo, 35).
+- Hay menos asteroides en los viajes y las lluvias de asteroides son más cortas y espaciadas.
+
 ## Naufragios
 
 - Un barco de ratas que cae en un planeta queda **destrozado**: el casco partido, los mástiles tirados y tablas sueltas.

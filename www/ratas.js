@@ -276,7 +276,7 @@ function nuevoEncuentro(V, espera) {
 }
 // ---------- lluvia de asteroides con la nave detenida ----------
 function empezarLluvia(V) {
-  V.lluvia = { t: 22, tSale: 0, ang: Math.random() * Math.PI * 2, ast: [] };
+  V.lluvia = { t: 15, tSale: 0, ang: Math.random() * Math.PI * 2, ast: [] };
   aviso('¡Lluvia de asteroides! Dispárales: algunos traen minerales', 3);
   SFX.temblor();
 }
@@ -285,7 +285,7 @@ function actualizarLluvia(V, dt) {
   if (!L) return;
   L.t -= dt; L.tSale -= dt;
   if (L.t > 0 && L.tSale <= 0) {
-    L.tSale = 0.7 + Math.random() * 0.6;
+    L.tSale = 1.4 + Math.random() * 1;
     const a = L.ang + (Math.random() - 0.5) * 1.2, r = 3 + Math.random() * 4;
     const x = CX + Math.cos(a) * 170, y = CY + Math.sin(a) * 170;
     const tx = CX + (Math.random() - 0.5) * 90, ty = CY + (Math.random() - 0.5) * 50, d = Math.hypot(tx - x, ty - y), s = 35 + Math.random() * 25;
@@ -634,7 +634,7 @@ function actualizarLaseres(dt) {
         for (let j = 0; j < 4; j++) particula(l.x, l.y, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, '#ff004d', 0.3);
         break;
       }
-      if (laserAAsteroide(l)) { l.t = 0; break; }
+      if (laserAAsteroide(l) || laserAEntidades(l)) { l.t = 0; break; } // (mano.js)
       for (const r of ratas) {
         if (r.fuera || r.espera > 0 || Math.hypot(r.x - l.x, r.y - 1 - l.y) > 6) continue;
         golpearRata(r, l); l.t = 0; break;
@@ -835,15 +835,15 @@ function pedirVarado(v, tipo, barco = null) {
 }
 // más cosas que pasan en el viaje: lluvias de asteroides y kioskos de comerciantes
 function eventosDeViaje(v, dt) {
-  if (v.tAst === undefined) { v.tAst = 4 + Math.random() * 4; v.tKiosko = 12 + Math.random() * 8; if (!v.kioscos) v.kioscos = []; }
+  if (v.tAst === undefined) { v.tAst = 15 + Math.random() * 10; v.tKiosko = 12 + Math.random() * 8; if (!v.kioscos) v.kioscos = []; }
   if (v.fase !== 'volar' || v.rescate) return;
   const lejosDeTodo = (x, y, m) => Object.values(LUGARES).every(L => Math.hypot(x - L.x, y - L.y) - L.r > m);
   const sp = Math.hypot(v.vx, v.vy), dir = sp > 10 ? [v.vx / sp, v.vy / sp] : [Math.cos(v.ang), Math.sin(v.ang)];
   if ((v.tAst -= dt) <= 0) {
-    v.tAst = 7 + Math.random() * 7;
+    v.tAst = 25 + Math.random() * 15; // lluvias de asteroides de vez en cuando
     const cx = v.x + dir[0] * 330, cy = v.y + dir[1] * 330;
     if (lejosDeTodo(cx, cy, 120)) {
-      const n = 5 + Math.floor(Math.random() * 5), lado = Math.random() < 0.5 ? -1 : 1;
+      const n = 3 + Math.floor(Math.random() * 3), lado = Math.random() < 0.5 ? -1 : 1;
       for (let i = 0; i < n; i++) {
         const r = 4 + Math.random() * 9, o = (Math.random() - 0.5) * 220;
         const x = cx - dir[1] * o - dir[0] * Math.random() * 120, y = cy + dir[0] * o - dir[1] * Math.random() * 120;

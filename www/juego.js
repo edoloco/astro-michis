@@ -947,6 +947,7 @@ const OBJETOS = {
   laser: { nombre: 'Pistola láser', cant: () => MUNDO === 3 || inv.laser ? 1 : 0, usar: () => { if (MUNDO !== 3) gato.apunta = null; dispararLaser(); }, sinCantidad: true },
   queso: { nombre: 'Queso', cant: () => inv.queso || 0, usar: () => MUNDO === 3 ? lanzarQueso() : comerDeLaMano('queso') },
   pescado: { nombre: 'Pescado', cant: () => inv.pescado || 0, usar: () => comerDeLaMano('pescado') },
+  pezCocido: { nombre: 'Pez cocinado', cant: () => inv.pezCocido || 0, usar: () => comerDeLaMano('pezCocido') },
   catnip: { nombre: 'Catnip', cant: () => inv.catnip || 0, usar: () => { if (inv.catnip > 0) { inv.catnip--; usarCatnip(); } } },
 };
 const objetoAqui = k => !!OBJETOS[k] && (!OBJETOS[k].aqui || OBJETOS[k].aqui());
@@ -958,7 +959,7 @@ function comerDeLaMano(k) {
 // si lo de la mano se acabó, se toma otra cosa útil (en la nave varada primero el láser)
 function asegurarMano() {
   if (objetoUsable(inv.sel)) return true;
-  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pescado', 'catnip'] : ['andamio', 'viga', 'bomba', 'laser', 'pescado', 'queso', 'catnip'];
+  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pezCocido', 'pescado', 'catnip'] : ['andamio', 'viga', 'bomba', 'laser', 'pezCocido', 'pescado', 'queso', 'catnip'];
   const otro = orden.find(objetoUsable);
   if (!otro) return false;
   inv.sel = otro;
@@ -1686,7 +1687,8 @@ function actualizar(dt) {
       actualizarBombas(dt);
       actualizarParticulas(dt);
       actualizarPepitas(dt);
-      if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); } // la pistola láser también sirve fuera de la nave
+      if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); }
+      actualizarComidasSueltas(dt); // (mano.js) // la pistola láser también sirve fuera de la nave
       if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); if (estado !== 'juego') break; }
       if (MUNDO === 3) { actualizarVarado(dt); if (estado !== 'juego') break; }
       const enNave = cercaRobot();
@@ -1804,6 +1806,7 @@ function dibujarEscena() {
     if (b.t > 0.6 || Math.floor(tiempo * 12) % 2) ctx.drawImage(SPR.bomba, Math.round(b.x - 2), Math.round(b.y - 3));
   }
   dibujarGato();
+  dibujarComidasSueltas();
   dibujarMano(); // lo que lleva en la mano y los disparos del láser (mano.js)
   if (MUNDO === 3) dibujarEncimaVarado();
   for (const p of particulas) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
