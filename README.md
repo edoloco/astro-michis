@@ -175,6 +175,18 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - El **catnip** quita la mitad del hambre y da 2 minutos de gravedad lunar (y ojos rojos).
 - Con explosivos, los minerales no se pierden: quedan como pepitas sueltas que se recogen.
 
+## Los planetas recuerdan (y la torreta de regeneración)
+
+- Sin torreta, cada planeta queda como lo dejaste: hoyos, túneles, andamios, vigas, rocas caídas y minerales sacados
+  siguen ahí en la próxima visita (`www/regen.js` guarda solo la diferencia con el terreno recién generado).
+- **Torreta de regeneración** (antena tesla) en el Make-o-matic: 4 cristal + 10 ramas + 4 cuerda + 3 hierro. Se pone con
+  X sobre suelo firme, una por planeta. Con A se enciende o se apaga; encendida, el planeta está como nuevo en cada visita.
+- El Make-o-matic muestra lo que puedes fabricar con lo que tienes y lo de la misión en curso, con lo que te falta.
+- Estilo «Detallado» también en el espacio (`www/cosmos.js`): nebulosas tramadas, estrellas de la paleta, planetas y
+  asteroides sombreados como esferas. La nave y el barco de las ratas están dibujados al doble de detalle (`www/nave.js`).
+- Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de
+  arena. Solo quedan naufragios de los barcos que te seguían; echan humo hasta que sacas toda su madera.
+
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.

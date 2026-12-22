@@ -76,16 +76,19 @@ function estrellarEnPlaneta(v, b) {
     const L = LUGARES[id];
     if (Math.hypot(b.x - L.x, b.y - L.y) > L.r + 8) continue;
     b.fuera = true; b.arpon = null;
-    if (!mapa.naufragios) mapa.naufragios = {};
-    const lista = mapa.naufragios[id] || (mapa.naufragios[id] = []);
-    if (lista.length < 6) lista.push({ a: Math.atan2(b.y - L.y, b.x - L.x), abierto: !!b.abandonado && b.cofre === false, ratas: !b.abandonado });
+    // solo queda un naufragio de los barcos que nos venían siguiendo; los que destruimos se queman al entrar
+    if (!b.abandonado) {
+      if (!mapa.naufragios) mapa.naufragios = {};
+      const lista = mapa.naufragios[id] || (mapa.naufragios[id] = []);
+      if (lista.length < 6) lista.push({ a: Math.atan2(b.y - L.y, b.x - L.x), abierto: false, ratas: true });
+    }
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * Math.PI * 2, s = 10 + Math.random() * 60;
       chispaEn(v, b.x, b.y, Math.cos(a) * s, Math.sin(a) * s, ['#ffa300', '#ab5236', '#5f574f', '#ffec27'][k % 4], 0.8);
     }
     if (Math.hypot(b.x - v.x, b.y - v.y) < 400) {
       if (v === vuelo) { SFX.boom(); camara.temblor = 0.3; }
-      aviso(`¡El barco de las ratas se estrelló en ${nombreDe(id)}! Su tesoro quedó allí`, 3.5);
+      aviso(b.abandonado ? `Los restos del barco se quemaron al caer en ${nombreDe(id)}` : `¡El barco de las ratas se estrelló en ${nombreDe(id)}! Su tesoro quedó allí`, 3.5);
     }
     return true;
   }
@@ -240,7 +243,11 @@ function dibujarAlrededor(v) {
 
 // ---------- naufragios: barcos de ratas estrellados en los planetas ----------
 function naufragiosAqui() {
-  return (mapa.naufragios && terrenoDe && mapa.naufragios[terrenoDe]) || [];
+  const l = mapa.naufragios && terrenoDe && mapa.naufragios[terrenoDe];
+  if (!l) return [];
+  // sin madera y con el cofre abierto, del barco ya no queda nada: desaparece para siempre
+  for (let k = l.length - 1; k >= 0; k--) if (maderaQueda(l[k]) <= 0 && l[k].abierto) l.splice(k, 1);
+  return l;
 }
 function posNaufragio(w) {
   const p = superficie(w.a), up = arribaLocal(p[0], p[1]), der = [-up[1], up[0]];
@@ -258,9 +265,28 @@ function dibujarNaufragios() {
       dibujarEnSuperficie(SPR.cofre, cofre[0], cofre[1]);
       if (Math.floor(tiempo * 3) % 2) { const u = arribaLocal(cofre[0], cofre[1]); ctx.fillStyle = '#ffec27'; ctx.fillRect(Math.round(cofre[0] + u[0] * 9), Math.round(cofre[1] + u[1] * 9), 1, 1); }
     }
-    // humito
-    if (Math.random() < 0.05) particula(p[0] + up[0] * 8, p[1] + up[1] * 8, up[0] * 8 + (Math.random() - 0.5) * 4, up[1] * 8 + (Math.random() - 0.5) * 4, '#5f5f66', 1.6);
+    // humo que sube de los restos mientras quede algo del barco
+    if (maderaQueda(w) > 0 && Math.random() < 0.09) humos.push({ x: p[0] + up[0] * 6 + (Math.random() - 0.5) * 16, y: p[1] + up[1] * 6, up, t: 0, t0: 3 + Math.random() * 2, deriva: (Math.random() - 0.5) * 5 });
   }
+  dibujarHumos();
+}
+// bocanadas de humo tramadas: suben, crecen y se aclaran
+let humos = [];
+function dibujarHumos() {
+  const dt = 1 / 60;
+  for (const h of humos) {
+    h.t += dt;
+    h.x += (h.up[0] * 9 - h.up[1] * h.deriva) * dt; h.y += (h.up[1] * 9 + h.up[0] * h.deriva) * dt;
+    const f = h.t / h.t0, r = 1.5 + f * 4.5, cx = Math.round(h.x), cy = Math.round(h.y);
+    ctx.fillStyle = f < 0.3 ? RAMP.gris[2] : f < 0.65 ? RAMP.gris[3] : RAMP.gris[4];
+    const dens = 1 - f;
+    for (let yy = -Math.ceil(r); yy <= r; yy++) for (let xx = -Math.ceil(r); xx <= r; xx++) {
+      if (xx * xx + yy * yy > r * r || bayer(cx + xx, cy + yy) > dens) continue;
+      ctx.fillRect(cx + xx, cy + yy, 1, 1);
+    }
+  }
+  humos = humos.filter(h => h.t < h.t0);
+  if (humos.length > 60) humos.splice(0, humos.length - 60);
 }
 // el barco quedó destrozado: casco partido en dos, los mástiles tirados y tablas sueltas.
 // Mientras más madera le sacas, menos queda.
@@ -272,13 +298,14 @@ function dibujarRestosBarco(w, p, up, im) {
     ctx.save();
     ctx.translate(Math.round(p[0] - up[1] * dx - up[0] * 2), Math.round(p[1] + up[0] * dx - up[1] * 2));
     ctx.rotate(Math.atan2(up[0], -up[1]) + giro);
-    ctx.drawImage(im, sx, sy, sw, sh, -sw, -sh * 2 + alto, sw * 2, sh * 2);
+    ctx.drawImage(BARCO_HD.cv, sx * 2, sy * 2, sw * 2, sh * 2, -sw, -sh * 2 + alto, sw * 2, sh * 2); // el barco detallado (nave.js)
     ctx.restore();
   };
   const casco = Math.round(ih * 0.5);
   if (m > 10) pieza(0, 0, iw, casco, -38, -Math.PI / 2 + 0.15, 6); // mástiles y velas tirados al costado
   if (m > 5) pieza(Math.round(iw / 2), casco, iw - Math.round(iw / 2), ih - casco, 8, -0.3, 5); // popa
   if (m > 0) pieza(0, casco, Math.round(iw / 2), ih - casco, -14, 0.45, 5); // proa
+  if (m <= 0) return; // ya recogiste toda la madera: no queda nada
   // tablas sueltas
   const rng = mulberry32(Math.floor(w.a * 1e4) + 7);
   ctx.fillStyle = '#6b3e26';

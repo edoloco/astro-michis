@@ -727,6 +727,7 @@ function abrirMakeomatic() {
     ops.push({ n: 'Fabricar explosivo', coste: '1 pólvora + 1 hierro', ok: () => inv.hierro >= 1 && inv.polvora >= 1,
       motivo: () => inv.polvora < 1 ? 'Necesito pólvora. Suele estar en lo profundo.' : 'Necesito 1 hierro para la carcasa.',
       hacer: () => { inv.hierro -= 1; inv.polvora -= 1; inv.bombas += 1; SFX.comprar(); decirEnPanel(`¡Explosivo listo! Úsalo con ${tecla('X')} para romper rocas.`); } });
+    opcionTorreta(ops); // (regen.js)
     opcionesMapa(ops);
     ops.push({ n: '¡Despegar!', coste: nave.sinAlas ? 'sin alas' : nave.reparada < 2 ? 'nave rota' : faltaMapa() ? 'falta el mapa' : nave.carga < cargaMinima() ? `carga ${Math.floor(nave.carga)}% de ${cargaMinima()}%` : '¡listo!',
       ok: () => !nave.sinAlas && nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa() && !ratasABordo(),
@@ -735,7 +736,7 @@ function abrirMakeomatic() {
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
     // como en Minecraft: solo aparece lo que se puede fabricar con lo que tienes, más lo de la misión en curso (con lo que falta)
     const MISION = /Reparar|alas|GPS|mapa|Mapa|Despegar|Salir|Aprender/;
-    return ops.filter(o => MISION.test(o.n) || o.ok());
+    return ops.filter(o => MISION.test(o.n) || o.ok() || (o.pista && o.pista()));
   });
   lista.foco = [robot.x, robot.y];
   ponerGatoAlLado(robot.x, robot.y);
@@ -951,6 +952,7 @@ const OBJETOS = {
   queso: { nombre: 'Queso', cant: () => inv.queso || 0, usar: () => MUNDO === 3 ? lanzarQueso() : comerDeLaMano('queso') },
   pescado: { nombre: 'Pescado', cant: () => inv.pescado || 0, usar: () => comerDeLaMano('pescado') },
   pezCocido: { nombre: 'Pez cocinado', cant: () => inv.pezCocido || 0, usar: () => comerDeLaMano('pezCocido') },
+  torreta: { nombre: 'Torreta de regeneración', cant: () => inv.torretas || 0, usar: () => ponerTorreta(), aqui: () => MUNDO !== 3 },
   catnip: { nombre: 'Catnip', cant: () => inv.catnip || 0, usar: () => { if (inv.catnip > 0) { inv.catnip--; usarCatnip(); } } },
 };
 const objetoAqui = k => !!OBJETOS[k] && (!OBJETOS[k].aqui || OBJETOS[k].aqui());
@@ -1342,6 +1344,7 @@ function interactivo() {
   if (MUNDO === 3 && cercaComerciante()) return 'comerciante';
   if (MUNDO !== 3 && cercaNaufragio()) return 'naufragio'; // (espacio.js)
   if (MUNDO !== 3 && cercaMadera()) return 'madera';
+  if (MUNDO !== 3 && cercaTorreta()) return 'torreta'; // (regen.js)
   if (MUNDO === 1 && inv.vitOn && cercaCasa()) return 'sillon';
   return null;
 }
@@ -1669,13 +1672,14 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar madera del naufragio' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar madera del naufragio', torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
       if (cerca && (pulsado.a || pulsado.menu)) {
         if (cerca === 'arbol') recogerArbol();
         else if (cerca === 'cofre') abrirCofre();
         else if (cerca === 'naufragio') abrirNaufragio();
         else if (cerca === 'madera') recogerMadera();
+        else if (cerca === 'torreta') alternarTorreta();
         else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
         else if (cerca === 'sillon') { cartel(''); dormir(); break; }
         else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
@@ -1723,14 +1727,7 @@ function textoPista(enNave) {
 //  DIBUJO
 // ============================================================
 function dibujarFondo(z) {
-  ctx.fillStyle = '#262b5b';
-  ctx.fillRect(0, 0, VW, VH);
-  for (const [x, y, s, f] of estrellas) {
-    const sx = ((x - camara.x * 0.15 * z) % 400 + 400) % 400 - 40, sy = ((y - camara.y * 0.15 * z) % 260 + 260) % 260 - 40;
-    const brillo = 0.5 + 0.5 * Math.sin(tiempo * 2 + f * 20);
-    ctx.fillStyle = brillo > 0.3 ? '#fff' : '#8a8fd0';
-    ctx.fillRect(Math.round(sx), Math.round(sy), s, s);
-  }
+  dibujarEspacio(z); // nebulosas y estrellas de la paleta (cosmos.js)
 }
 function dibujarGato() {
   if (!gato.visible) return;
@@ -1838,6 +1835,7 @@ function dibujarTerreno() {
   } else if (MUNDO === 3) dibujarVarado();
   else dibujarPlaneta2();
   dibujarNaufragios(); // barcos de ratas estrellados (espacio.js)
+  dibujarTorreta(); // la torreta de regeneración del planeta (regen.js)
   if (nave.descubierta && !despegue && !vuelo) { // al despegar, el Make-o-matic se va en la nave
     dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);
     dibujarEnSuperficie(SPR.makeomatic, robot.x, robot.y);

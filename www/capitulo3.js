@@ -242,7 +242,8 @@ function hacerCampo() {
   return ast;
 }
 function liberarTerreno() {
-  comidasSueltas = [];
+  anotarCambios(); // el planeta recuerda lo que le hiciste (regen.js)
+  comidasSueltas = []; humos = [];
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
@@ -258,6 +259,7 @@ function cargarLugar(id) {
   else if (id === 'asteroide') { MUNDO = 1; generarMundo(semillas.asteroide); }
   else generarPlanetaAleatorio(LUGARES[id]);
   terreno = { x: LUGARES[id].x, y: LUGARES[id].y }; terrenoCargado = true; terrenoDe = id;
+  restaurarCambios(id); // hoyos y minerales sacados siguen ahí, salvo con una torreta encendida (regen.js)
 }
 // la nave estacionada en (lx, ly) con el Make-o-matic y su panel al lado
 function estacionarNave(lx, ly, cara) {
@@ -485,6 +487,7 @@ function dibujarVueloLibre() {
 function guardarPartida() {
   if (lugarActual !== 'verde' && !mapa.listo) return; // el primer capítulo no se guarda
   if (vuelo || estado === 'portada' || MUNDO === 3) return; // varados en el espacio no se guarda
+  anotarCambios();
   const d = {
     v: 2, lugar: lugarActual, semillas, mapa, comioPez,
     inv: Object.assign({}, inv, { bolsa: undefined }),

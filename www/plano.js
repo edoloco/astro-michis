@@ -71,6 +71,8 @@ function dibujarTerrenoEspacio() {
   if (!PLANO) { ctx.save(); ctx.translate(terreno.x - CX, terreno.y - CY); dibujarTerreno(); ctx.restore(); return; }
   const im = imagenDisco();
   ctx.drawImage(im, Math.round(terreno.x - im.width / 2), Math.round(terreno.y - im.height / 2));
+  const so = sombraEsfera(R + 14); // el lado de noche, como en la imagen lejana (cosmos.js)
+  ctx.drawImage(so, Math.round(terreno.x - so.width / 2), Math.round(terreno.y - so.height / 2));
 }
 // pasar entre el mundo plano y el espacio (el centro del planeta está en terreno)
 function planoAEspacio(x, y) {

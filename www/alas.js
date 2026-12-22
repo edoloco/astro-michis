@@ -17,7 +17,7 @@ function filasSinAlas(f) {
 SPRITES.naveSinAlas = filasSinAlas(SPRITES.naveLado);
 SPR.naveSinAlas = hacerSprite(SPRITES.naveSinAlas);
 function filasNave() { return nave.sinAlas ? SPRITES.naveSinAlas : SPRITES.naveLado; }
-function sprNave() { return nave.sinAlas ? SPR.naveSinAlas : SPR.naveLado; }
+function sprNave() { return naveHD().cv; } // la nave detallada, ya al doble (nave.js)
 
 // ---------- el ala en la nave varada ----------
 function origenNaveVarada() {
@@ -33,7 +33,7 @@ function celdasDelAla(fn) {
       if (fila[x] === g[y][x]) continue;
       for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
         const cx = mxc(x0 + x * 2 + i), cy = y0 + y * 2 + j;
-        if (enMundo(cx, cy)) fn(idx(cx, cy), PALETA[fila[x]], PALETA[g[y][x]]);
+        if (enMundo(cx, cy)) fn(idx(cx, cy), PALETA[fila[x]] && (colorNaveHD(true, x * 2 + i, y * 2 + j) || PALETA[fila[x]]), PALETA[g[y][x]] && (colorNaveHD(false, x * 2 + i, y * 2 + j) || PALETA[g[y][x]]));
       }
     }
   });

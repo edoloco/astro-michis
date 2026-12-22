@@ -67,7 +67,7 @@ function hacerAsteroide(r, rng) {
     x.fillStyle = rng() < 0.06 ? '#6b6b73' : l > 0.3 ? '#c8c9cd' : l > -0.1 ? '#a9aaaf' : l > -0.45 ? '#8a8b91' : '#5f5f66';
     x.fillRect(xx, yy, 1, 1);
   }
-  return c;
+  return estilizarEsfera(c, r); // (cosmos.js)
 }
 // el planeta verde visto desde lejos (mientras no está cargado su terreno)
 function hacerPlanetaLejano(r) {
@@ -103,7 +103,7 @@ function iniciarVuelo() {
     x: p[0], y: p[1], vx: 0, vy: 0, ang: -Math.PI / 2, energia: 100, fase: 'salida', t: 0, giro: 0,
     balas: [], ast: [], part: [], tDisparo: 0, golpes: 0,
     asteroide: { x: 0, y: 0, r: R, img: null },
-    planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, img: hacerPlanetaLejano(PLANETA2.r), cargado: false },
+    planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, img: estilizarEsfera(hacerPlanetaLejano(PLANETA2.r), PLANETA2.r), cargado: false },
   };
   for (let i = 0; i < 45; i++) { // menos asteroides: que se pueda viajar
     const r = 4 + rng() * 11;
@@ -162,6 +162,7 @@ function cargarPlaneta() {
   generarMundo2(semillas.verde);
   terrenoDe = 'verde';
   terreno = { x: v.planeta.x, y: v.planeta.y }; terrenoCargado = true;
+  restaurarCambios('verde'); // (regen.js)
   v.planeta.cargado = true;
 }
 
@@ -327,8 +328,8 @@ function dibujarNaveConTripulacion(x, y, ang, giro) {
   ctx.rotate(ang + giro);
   if (Math.cos(ang - camara.ang) < 0) ctx.scale(1, -1); // apuntando a la izquierda en pantalla: se voltea para que la tripulación vaya arriba
   // la nave se dibuja al doble, igual que cuando queda varada y el michi camina en ella (solo cambia el zoom)
-  const ox = -n.width, oy = -n.height;
-  ctx.drawImage(n, ox, oy, n.width * 2, n.height * 2);
+  const ox = -n.width / 2, oy = -n.height / 2;
+  ctx.drawImage(n, ox, oy);
   ctx.drawImage(SPR.quieto, ox + 22, oy + 2 - 10); // el michi arriba de la nave
   ctx.drawImage(SPR.makeomatic, ox + 4, oy + 24 - 6); // y el Make-o-matic sobre el ala
   ctx.restore();
@@ -477,6 +478,7 @@ function empezarPlaneta2(desdeGuardado) {
   vuelo = null;
   generarMundo2(semillas.verde);
   terreno = { x: PLANETA2.x, y: PLANETA2.y }; terrenoCargado = true; terrenoDe = 'verde';
+  restaurarCambios('verde'); // desde ahora el planeta verde recuerda lo que le hagas (regen.js)
   prepararLlegada(desdeGuardado);
   camara.x = gato.x; camara.y = gato.y; camara.z = ZOOM;
   const up = arribaLocal(gato.x, gato.y); camara.ang = Math.atan2(up[0], -up[1]);
@@ -646,7 +648,7 @@ function dibujarNaveSuelo() {
     ctx.translate(Math.round(naveCaida.x), Math.round(naveCaida.y));
     ctx.rotate(Math.atan2(up[0], -up[1]) + (nave.reparada < 2 ? 0.28 : 0));
     ctx.scale(naveCaida.cara || 1, 1);
-    ctx.drawImage(im, -im.width, -im.height * 2 + 6, im.width * 2, im.height * 2); // al doble, como en el espacio
+    ctx.drawImage(im, -im.width / 2, -im.height + 6); // ya viene al doble, como en el espacio
     ctx.restore();
     if (nave.reparada < 2 && Math.random() < 0.3) {
       particula(naveCaida.x + up[0] * 12, naveCaida.y + up[1] * 12, up[0] * 40 + (Math.random() - 0.5) * 8, up[1] * 40 + (Math.random() - 0.5) * 8, Math.random() < 0.5 ? '#5f5f66' : '#8a8b91', 0.9);

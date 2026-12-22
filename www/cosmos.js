@@ -1,0 +1,125 @@
+'use strict';
+// ============================================================
+//  EL ESPACIO EN ESTILO «DETALLADO»
+//  Fondo con nebulosas tramadas, estrellas de la paleta, y planetas y
+//  asteroides sombreados como esferas (luz desde arriba a la izquierda),
+//  con borde oscuro, terminador tramado y halo de atmósfera en píxeles.
+// ============================================================
+const LUZ_ESFERA = (() => { const v = [-0.55, -0.62, 0.56], n = Math.hypot(...v); return v.map(c => c / n); })();
+
+// ---------- fondo ----------
+let nebulosaCv = null;
+function ruidoValor(rng, n) { // rejilla de valores al azar que se repite
+  const g = []; for (let i = 0; i < n * n; i++) g.push(rng());
+  return (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const v = (a, b) => g[((b % n + n) % n) * n + ((a % n + n) % n)];
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = v(xi, yi) + (v(xi + 1, yi) - v(xi, yi)) * sx, b = v(xi, yi + 1) + (v(xi + 1, yi + 1) - v(xi, yi + 1)) * sx;
+    return a + (b - a) * sy;
+  };
+}
+function hacerNebulosa() {
+  const w = 320, h = 240, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d'), im = x.createImageData(w, h), d = new Uint32Array(im.data.buffer);
+  const rng = mulberry32(911), r1 = ruidoValor(rng, 8), r2 = ruidoValor(rng, 16), r3 = ruidoValor(rng, 32);
+  const tonos = [RAMP.morado[1], RAMP.morado[2], RAMP.azul[0], RAMP.morado[3], RAMP.azul[1], RAMP.rosa[0]].map(empacar); // no tan oscuro: el michi negro se tiene que ver
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    // fbm que se repite en el tile (8, 16 y 32 celdas a lo ancho)
+    const u = xx / w, v = y / h;
+    const f = r1(u * 8, v * 8) * 0.55 + r2(u * 16, v * 16) * 0.3 + r3(u * 32, v * 32) * 0.15;
+    const g2 = r2(u * 16 + 7, v * 16 + 3); // tinte: azul o rosado
+    const t = (f - 0.42) * 4 + (bayer(xx, y) - 0.5) * 0.9;
+    let k = t < 0.5 ? 0 : t < 1.1 ? 1 : t < 1.7 ? (g2 > 0.55 ? 2 : 1) : (g2 > 0.55 ? 4 : g2 < 0.3 ? 5 : 3);
+    d[y * w + xx] = tonos[k];
+  }
+  // polvo de estrellas lejanas
+  for (let i = 0; i < 260; i++) {
+    const px = (rng() * w) | 0, py = (rng() * h) | 0;
+    d[py * w + px] = empacar(rng() < 0.7 ? RAMP.morado[4] : RAMP.azul[3]);
+  }
+  x.putImageData(im, 0, 0);
+  return c;
+}
+function dibujarEspacio(z, camX = camara.x, camY = camara.y) {
+  if (!nebulosaCv) nebulosaCv = hacerNebulosa();
+  const n = nebulosaCv, w = n.width, h = n.height;
+  const ox = Math.round(((-camX * 0.04 * z) % w + w) % w) - w, oy = Math.round(((-camY * 0.04 * z) % h + h) % h) - h;
+  for (let y = oy; y < VH; y += h) for (let x = ox; x < VW; x += w) ctx.drawImage(n, x, y);
+  for (const [x, y, s, f] of estrellas) {
+    const sx = Math.round(((x - camX * 0.15 * z) % 400 + 400) % 400 - 40), sy = Math.round(((y - camY * 0.15 * z) % 260 + 260) % 260 - 40);
+    const brillo = 0.5 + 0.5 * Math.sin(tiempo * 2 + f * 20);
+    if (s > 1) { // estrella grande: una crucecita que titila
+      ctx.fillStyle = brillo > 0.5 ? RAMP.hueso[5] : RAMP.cian[4];
+      ctx.fillRect(sx, sy, 1, 1);
+      ctx.fillStyle = brillo > 0.5 ? RAMP.cian[3] : RAMP.azul[3];
+      ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 1, sy, 1, 1); ctx.fillRect(sx, sy - 1, 1, 1); ctx.fillRect(sx, sy + 1, 1, 1);
+      if (brillo > 0.85) { ctx.fillStyle = RAMP.azul[2]; ctx.fillRect(sx - 2, sy, 1, 1); ctx.fillRect(sx + 2, sy, 1, 1); ctx.fillRect(sx, sy - 2, 1, 1); ctx.fillRect(sx, sy + 2, 1, 1); }
+    } else {
+      ctx.fillStyle = brillo > 0.3 ? (f < 0.2 ? RAMP.oro[4] : f < 0.4 ? RAMP.rosa[4] : RAMP.hueso[4]) : RAMP.morado[4];
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  }
+}
+
+// ---------- esferas ----------
+const cacheTonoRgb = new Map();
+function tonoRgb(r, g, b) {
+  const k = (r << 16) | (g << 8) | b;
+  let t = cacheTonoRgb.get(k);
+  if (!t) { t = tonoMasParecido(r, g, b); cacheTonoRgb.set(k, t); }
+  return t;
+}
+// sombrea un dibujo redondo (centrado en el canvas) como una esfera con luz arriba a la izquierda
+function estilizarEsfera(c, r) {
+  const n = c.width, m = n / 2, x = c.getContext('2d'), im = x.getImageData(0, 0, n, c.height), d = im.data;
+  const cuerpo = new Uint8Array(n * c.height);
+  for (let i = 0; i < cuerpo.length; i++) cuerpo[i] = d[i * 4 + 3] > 250 ? 1 : 0;
+  const out = new Uint8ClampedArray(d.length);
+  const cont = [26, 18, 32];
+  const poner = (i, hex, a = 255) => { const v = parseInt(hex.slice(1), 16); out[i * 4] = v >> 16; out[i * 4 + 1] = (v >> 8) & 255; out[i * 4 + 2] = v & 255; out[i * 4 + 3] = a; };
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < n; xx++) {
+    const i = y * n + xx, a = d[i * 4 + 3];
+    if (!a) continue;
+    const dx = xx + 0.5 - m, dy = y + 0.5 - m, dist = Math.hypot(dx, dy);
+    const t = tonoRgb(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), R = RAMP[t.rampa];
+    if (cuerpo[i]) {
+      const borde = dist > r - 1 || !cuerpo[i - 1] || !cuerpo[i + 1] || !cuerpo[i - n] || !cuerpo[i + n];
+      if (borde) { out.set([...cont, 255], i * 4); continue; }
+      const nx = dx / r, ny = dy / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+      const lam = nx * LUZ_ESFERA[0] + ny * LUZ_ESFERA[1] + nz * LUZ_ESFERA[2];
+      const v = lam + (bayer(xx, y) - 0.5) * 0.14;
+      if (v < -0.12) { poner(i, R[0]); continue; } // lado de noche: el tono más oscuro de su rampa
+      const s = v > 0.82 ? 1 : v > 0.45 ? 0 : v > 0.2 ? -1 : v > 0.02 ? -2 : -3;
+      poner(i, R[Math.max(0, Math.min(R.length - 1, t.i + s))]);
+    } else {
+      // halo de atmósfera: píxeles sueltos tramados, más tenue del lado de noche
+      const lam = Math.max(0, (dx * LUZ_ESFERA[0] + dy * LUZ_ESFERA[1]) / Math.max(1, dist)) * 0.6 + 0.4;
+      if (bayer(xx, y) < (a / 255) * lam * 1.05) poner(i, R[Math.max(0, Math.min(R.length - 1, t.i - (a < 120 ? 1 : 0)))]);
+    }
+  }
+  im.data.set(out);
+  x.putImageData(im, 0, 0);
+  return c;
+}
+// sombra del lado de noche para el terreno real visto desde el espacio (tramada, se cachea por radio)
+const sombrasEsfera = {};
+function sombraEsfera(r) {
+  r = Math.round(r);
+  if (sombrasEsfera[r]) return sombrasEsfera[r];
+  const n = r * 2 + 2, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d'), im = x.createImageData(n, n), d = new Uint32Array(im.data.buffer);
+  const sombra = NEGRO_FONDO & 0x00ffffff, m = n / 2;
+  for (let y = 0; y < n; y++) for (let xx = 0; xx < n; xx++) {
+    const dx = xx + 0.5 - m, dy = y + 0.5 - m;
+    if (dx * dx + dy * dy > r * r) continue;
+    const nx = dx / r, ny = dy / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    const lam = nx * LUZ_ESFERA[0] + ny * LUZ_ESFERA[1] + nz * LUZ_ESFERA[2];
+    const a = lam < -0.12 ? 0.72 : lam < 0.2 ? (bayer(xx, y) < (0.2 - lam) / 0.32 ? 0.5 : 0) : 0;
+    if (a) d[y * n + xx] = sombra | (Math.round(a * 255) << 24);
+  }
+  x.putImageData(im, 0, 0);
+  return (sombrasEsfera[r] = c);
+}

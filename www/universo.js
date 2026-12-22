@@ -54,7 +54,8 @@ function generarUniverso(semilla) {
 }
 
 // imagen para ver un lugar de lejos
-function hacerImagenLejana(L) {
+function hacerImagenLejana(L) { return estilizarEsfera(imagenLejanaBase(L), L.r); } // sombreada como esfera (cosmos.js)
+function imagenLejanaBase(L) {
   if (L.id === 'verde') return hacerPlanetaLejano(L.r);
   if (L.id === 'asteroide') return hacerAsteroideLejano(L.r);
   const T0 = TIPOS[L.tipo], r = L.r, n = r * 2 + 80, c = document.createElement('canvas');

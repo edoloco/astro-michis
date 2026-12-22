@@ -27,24 +27,25 @@ function enPaleta(rgb3) { // el color de la paleta más parecido (cacheado)
 // ---------- el clima de cada lugar (sale de su semilla: siempre igual en esa partida) ----------
 const cacheClima = {};
 function climaDe(id) {
-  if (cacheClima[id]) return cacheClima[id];
   const L = (typeof LUGARES !== 'undefined' && LUGARES[id]) || { tipo: 'hogar' };
+  const clave = id + ':' + (L.semilla || 0) + ':' + L.tipo; // cada universo tiene sus propios planetas p0, p1...
+  if (cacheClima[clave]) return cacheClima[clave];
   let c;
   if (id === 'asteroide') c = { ciclo: 'normal', periodo: 360, desfase: 0.3, eventos: [], aire: false, montanas: false };
   else if (id === 'verde') c = { ciclo: 'normal', periodo: 300, desfase: 0.25, eventos: ['lluvia'], aire: true, montanas: true };
   else {
     const rng = mulberry32((L.semilla || 7) ^ 0x5bd1e995), T0 = TIPOS[L.tipo] || {};
     const r = rng(), aire = !!L.atm;
-    c = { ciclo: r < 0.2 ? 'dia' : r < 0.38 ? 'noche' : 'normal', periodo: 180 + rng() * 300, desfase: rng(), eventos: [], aire, montanas: !T0.asteroide };
+    c = { ciclo: r < 0.2 ? 'dia' : r < 0.38 ? 'noche' : 'normal', periodo: 180 + rng() * 300, desfase: rng(), eventos: [], aire, montanas: aire && !T0.asteroide }; // sin aire no hay montañas en el horizonte: se ve el espacio
     const quizas = (ev, p) => { if (rng() < p) c.eventos.push(ev); };
     if (aire) {
       if (L.tipo === 'arido') { quizas('arena', 0.8); quizas('remolinos', 0.7); }
-      if (L.tipo === 'volcanico') { quizas('ceniza', 0.7); quizas('remolinos', 0.3); }
+      if (L.tipo === 'volcanico') quizas('ceniza', 0.7); // arena y remolinos solo en los planetas de arena
       if (L.tipo === 'bosque' || L.tipo === 'agua' || L.tipo === 'hongos') quizas('lluvia', 0.6);
       if (L.tipo === 'helado') quizas('nieve', 0.8);
     }
   }
-  cacheClima[id] = c;
+  cacheClima[clave] = c;
   return c;
 }
 function lugarDelAmbiente() { return (typeof terrenoDe !== 'undefined' && terrenoDe) || (typeof lugarActual !== 'undefined' ? lugarActual : 'asteroide'); }
@@ -179,22 +180,40 @@ function hacerCielo(cols) {
   return cvs;
 }
 let estrellasCielo = null;
+// x de la cámara sin el salto de una vuelta entera cuando el mundo plano da la vuelta (para el parallax)
+let camXCont = 0, camXPrev = null;
+function camaraXContinua() {
+  if (camXPrev === null) camXPrev = camara.x;
+  let d = camara.x - camXPrev;
+  if (PLANO && Math.abs(d) > W / 2) d -= Math.sign(d) * W;
+  if (Math.abs(d) > 300) d = 0; // un salto (aterrizaje, aparecer en la base): el fondo no se mueve
+  camXPrev = camara.x;
+  return (camXCont += d);
+}
 function dibujarCielo() {
-  const z = camara.z, c = climaDe(lugarDelAmbiente()), sol = solDe(c);
+  const z = camara.z, c = climaDe(lugarDelAmbiente()), sol = solDe(c), camX = camaraXContinua();
+  if (!c.aire) { // sin atmósfera: el mismo espacio que se ve al volar, con el sol
+    const horizonte = VH / 2 + (CIELO + 6 - camara.y) * z;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    dibujarEspacio(0.5, camX, camara.y);
+    if (c.ciclo !== 'noche') dibujarAstro(sol.fase, horizonte, true);
+    ctx.fillStyle = '#0d0916'; ctx.fillRect(0, Math.round(horizonte) - 1, VW, VH);
+    return;
+  }
   const cols = coloresCielo(c, sol), clave = cols.map(enPaleta).join();
   if (clave !== cieloClave) { cieloClave = clave; cieloCv = hacerCielo(cols); }
   const horizonte = VH / 2 + (CIELO + 6 - camara.y) * z; // en pantalla
   const esc = Math.max(1, Math.round(z * 0.6)), alto = 160 * esc, top = horizonte - alto; // siempre ampliado por un número entero
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = enPaleta(cols[0]); ctx.fillRect(0, 0, VW, VH);
-  for (let x = -((camara.x * z * 0.05) % (64 * esc)) - 64 * esc; x < VW; x += 64 * esc) ctx.drawImage(cieloCv, Math.round(x), Math.round(top), 64 * esc, alto);
+  for (let x = -((((camX * z * 0.05) % (64 * esc)) + 64 * esc) % (64 * esc)) - 64 * esc; x < VW; x += 64 * esc) ctx.drawImage(cieloCv, Math.round(x), Math.round(top), 64 * esc, alto);
   ctx.fillStyle = enPaleta(cols[2]); ctx.fillRect(0, Math.round(horizonte) - 1, VW, VH);
   // estrellas de noche (o siempre, si no hay aire)
   const noche = c.aire ? 1 - sol.d : 1;
   if (noche > 0.05) {
     if (!estrellasCielo) { const rng = mulberry32(5); estrellasCielo = Array.from({ length: 70 }, () => [rng() * 600, rng() * 200, rng()]); }
     for (const [x, y, f] of estrellasCielo) {
-      const sx = ((x - camara.x * 0.02) % 600 + 600) % 600 - 40, sy = y - (camara.y - CIELO) * 0.02 * z;
+      const sx = ((x - camX * 0.02) % 600 + 600) % 600 - 40, sy = y - (camara.y - CIELO) * 0.02 * z;
       if (sy > horizonte - 4) continue;
       if (f * noche < 0.15) continue;
       ctx.fillStyle = Math.sin(tiempo * 2 + f * 30) > 0.6 ? '#ffffff' : RAMP.nieve[2];
@@ -204,8 +223,8 @@ function dibujarCielo() {
   // sol o luna, recorriendo el cielo
   if (c.ciclo !== 'noche') dibujarAstro(sol.fase, horizonte, true);
   if (c.ciclo !== 'dia') dibujarAstro((sol.fase + 0.5) % 1, horizonte, false);
-  if (c.montanas) dibujarMontanas(horizonte, cols, sol);
-  if (c.aire) dibujarNubes(horizonte, sol);
+  if (c.montanas) dibujarMontanas(horizonte, cols, sol, camX);
+  if (c.aire) dibujarNubes(horizonte, sol, camX);
 }
 const astros = {};
 function spriteAstro(esSol) {
@@ -234,9 +253,9 @@ function dibujarAstro(fase, horizonte, esSol) {
 // tres capas de montañas que se mueven al 8, 18 y 32 % de la cámara
 let montanas = null, montanasDe = '';
 function prepararMontanas() {
-  const id = lugarDelAmbiente();
-  if (montanas && montanasDe === id) return;
-  montanasDe = id;
+  const id = lugarDelAmbiente(), clave = id + ':' + ((LUGARES[id] && LUGARES[id].semilla) || 0);
+  if (montanas && montanasDe === clave) return;
+  montanasDe = clave;
   const rng = mulberry32(((LUGARES[id] && LUGARES[id].semilla) || 3) + 11);
   montanas = [0, 1, 2].map(k => {
     const alto = [46, 32, 20][k], n = 512, h = new Float32Array(n), f = [rng() * 6, rng() * 6, rng() * 6];
@@ -247,7 +266,7 @@ function prepararMontanas() {
     return h;
   });
 }
-function dibujarMontanas(horizonte, cols, sol) {
+function dibujarMontanas(horizonte, cols, sol, camX) {
   prepararMontanas();
   const base = LUGARES[lugarDelAmbiente()], T0 = base && TIPOS[base.tipo];
   const roca = hexARgb(T0 && T0.prof ? T0.prof[0] : '#515870');
@@ -257,21 +276,21 @@ function dibujarMontanas(horizonte, cols, sol) {
     const col = enPaleta(mezclar(roca.map(v => v * luz), cols[2], lejania)), cima = enPaleta(mezclar(hexARgb(RAMP.nieve[3]), cols[2], lejania * 0.6));
     const y0 = horizonte + 4 + k * 3;
     for (let sx = 0; sx < VW; sx++) {
-      const wx = Math.floor(sx + camara.x * camara.z * par), alto = h[((wx % 512) + 512) % 512] * Math.min(1.5, camara.z * 0.6);
+      const wx = Math.floor(sx + camX * camara.z * par), alto = h[((wx % 512) + 512) % 512] * Math.min(1.5, camara.z * 0.6);
       ctx.fillStyle = col; ctx.fillRect(sx, Math.round(y0 - alto), 1, Math.ceil(alto) + 2);
       if (k === 0 && alto > 30) { ctx.fillStyle = cima; ctx.fillRect(sx, Math.round(y0 - alto), 1, Math.round((alto - 30) * 0.5) + 1); } // nieve en las del fondo
     }
   });
 }
 let nubes = null;
-function dibujarNubes(horizonte, sol) {
+function dibujarNubes(horizonte, sol, camX) {
   if (!nubes) {
     const rng = mulberry32(21);
     nubes = Array.from({ length: 6 }, () => ({ x: rng() * 700, y: 18 + rng() * 50, cv: hacerNube(rng) }));
   }
   ctx.globalAlpha = 0.5 + 0.5 * sol.d;
   for (const n of nubes) {
-    const sx = ((n.x + tiempo * 3 - camara.x * camara.z * 0.1) % 760 + 760) % 760 - 80;
+    const sx = ((n.x + tiempo * 3 - camX * camara.z * 0.1) % 760 + 760) % 760 - 80;
     const sy = horizonte - 60 - n.y;
     ctx.drawImage(n.cv, Math.round(sx), Math.round(sy));
   }
@@ -342,6 +361,7 @@ function aplicarLuz() {
   for (const l of laseres) foco(l.x, l.y, 1, 0.35, 0.45);
   for (const b of bombas) if (b.t < 0.5) foco(b.x, b.y, 1, 0.72, 0.4);
   if (nave.descubierta && robot.panel && !vuelo) foco(robot.x, robot.y - 6, 0.55, 0.7, 0.9);
+  const tor = torretaAqui(); if (tor && tor.activa) foco(tor.x, tor.y - 26, 0.35, 0.85, 0.95); // la esfera de la torreta (regen.js)
   // se propaga: pierde un 10 % por celda de aire y un 32 % dentro del terreno (dos pasadas, ida y vuelta)
   const paso = (k, j) => {
     const f = solido[k] ? 0.74 : 0.9;

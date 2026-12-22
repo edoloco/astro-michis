@@ -104,7 +104,7 @@ function generarNaveVarada() {
   const f = filasNave(), w = Math.max(...f.map(r => r.length)), h = f.length;
   const x0 = Math.round(CX - w), y0 = Math.round(CY - h);
   estamparDibujo(f, x0, y0, 2, () => true);
-  void x0; void y0;
+  pintarNaveVaradaHD(x0, y0); // los colores de la nave detallada (nave.js)
   calcularCampo();
   const pr = techo(mx(CX - 10)), pp = techo(mx(CX - 18));
   robot.x = pr[0]; robot.y = pr[1]; robot.panel = pp;
@@ -455,6 +455,7 @@ function atracarBarco(B) {
   B.fase = 'atracado';
   B.x = B.x0; B.y = B.y0;
   B.celdas = estamparDibujo(SPRITES.barcoRatas, B.x0, B.y0, BARCO_ESC, solidoBarco);
+  pintarBarcoHD(B.celdas, B.x0, B.y0); // colores del barco detallado (nave.js)
   // una pasarela de abordaje tapa el hueco entre las dos naves
   const tabla = ['#5f574f', '#6b3e26', '#4a3f6b'].map(rgb);
   for (let y = B.y0 + 40; y <= CY + 24; y++) for (let x = Math.round(CX + 14); x <= B.x0 + 36; x++) {
@@ -703,7 +704,7 @@ function dibujarVarado() {
   if (B) {
     const im = SPR.barcoRatas;
     if (B.fase === 'parte') ctx.globalAlpha = clamp(1 - (B.t - 4) / 2, 0, 1);
-    const im2 = B.fase === 'atracado' ? SPR.barcoMastiles : im; // atracado, el casco son celdas (se pueden romper)
+    const im2 = B.fase === 'atracado' ? BARCO_MASTILES_HD.cv : BARCO_HD.cv; // atracado, el casco son celdas (se pueden romper); detallado (nave.js)
     dibujarEspejado(im2, B.x, B.y, im.width * BARCO_ESC, im.height * BARCO_ESC);
     ctx.globalAlpha = 1;
   }
@@ -929,7 +930,7 @@ function dibujarBarcosVuelo(v) {
     ctx.save();
     ctx.translate(Math.round(b.x), Math.round(b.y));
     if (b.vx < 0) ctx.scale(-1, 1);
-    ctx.drawImage(im, -im.width, -im.height, im.width * BARCO_ESC, im.height * BARCO_ESC); // al doble, como atracado
+    ctx.drawImage(BARCO_HD.cv, -im.width, -im.height, im.width * BARCO_ESC, im.height * BARCO_ESC); // al doble, como atracado (detallado, nave.js)
     ctx.restore();
     marcarFuera(v, b.x, b.y, '#ff004d');
     if (b.arpon) { // la cuerda y la punta del arpón
