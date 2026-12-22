@@ -76,6 +76,16 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Con la nave rota y el piloto automático, las ratas igual pueden engancharte y abordarte. Si les ganas, el Make-o-matic
   retoma el aterrizaje de emergencia (15 segundos para abrir el cofre). Si se llevan el ala, viene el comerciante a remolcarte.
 
+## Estilo gráfico y climas
+
+- Todo usa una sola paleta de rampas de color (estilo «Detallado»): sombras moradas o azules, luces amarillas, luz desde arriba a la izquierda y tramado Bayer 4x4.
+- El terreno tiene terrones, borde claro donde toca el aire y sombra abajo. Los túneles son el fondo oscuro de la cueva.
+- La luz se calcula en celdas de 4 px y multiplica la escena: el cielo ilumina hacia abajo, la lava y los cristales brillan y el michi lleva una lucecita.
+- Cielo con degradado tramado, sol y luna, estrellas, tres capas de montañas y nubes.
+- Cada planeta tiene su clima al azar: ciclo de día y noche, día eterno o noche eterna; tormentas de arena y remolinos en los áridos,
+  lluvia en bosques, océanos y hongos, nieve en los helados y ceniza en los volcánicos.
+- El michi conserva su dibujo, pero respira, parpadea y rebota al andar. Los menús usan paneles oscuros y botones con luz arriba.
+
 ## Lo que llevas en la mano
 
 - En la **Mochila** eliges qué llevar en la mano y lo usas con **X**: pistola láser, explosivo, queso, pescado, catnip,

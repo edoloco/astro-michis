@@ -150,13 +150,14 @@ function pintar(i) {
     }
     default: c = colExtra[i];
   }
-  px[i] = c;
+  px[i] = estiloCelda(i, t, c); // la paleta y los bordes del estilo (estilo.js)
   sucio = true;
 }
 function quitarCelda(i) {
   T[i] = dentro[i] ? TUNEL : VACIO;
   bid[i] = 0;
   pintar(i);
+  repintarVecinas(i); // los bordes de alrededor cambian (estilo.js)
   if (MUNDO === 2) despertarAgua(i);
 }
 
@@ -1688,7 +1689,8 @@ function actualizar(dt) {
       actualizarParticulas(dt);
       actualizarPepitas(dt);
       if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); }
-      actualizarComidasSueltas(dt); // (mano.js) // la pistola láser también sirve fuera de la nave
+      actualizarComidasSueltas(dt); // (mano.js)
+      actualizarClima(dt); // día y noche, tormentas, remolinos (ambiente.js) // la pistola láser también sirve fuera de la nave
       if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); if (estado !== 'juego') break; }
       if (MUNDO === 3) { actualizarVarado(dt); if (estado !== 'juego') break; }
       const enNave = cercaRobot();
@@ -1738,11 +1740,12 @@ function dibujarGato() {
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
   else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
-  const im = SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;
+  const ani = animacionGato(spr); // respira, parpadea y rebota al andar (ambiente.js)
+  const im = (!ojosRojos() && ani.ciego) || SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;
   ctx.save();
   ctx.translate(Math.round(gato.x), Math.round(gato.y));
   ctx.rotate(rot);
-  ctx.translate(0, 3 - h / 2);
+  ctx.translate(0, 3 - h / 2 + ani.dy);
   ctx.scale(fx, fy);
   ctx.drawImage(im, -Math.floor(w / 2), -Math.floor(h / 2));
   ctx.restore();
@@ -1759,7 +1762,9 @@ function dibujarEnSuperficie(im, x, y) {
 function dibujar() {
   const z = camara.z;
   if (vueloActivo()) { dibujarVuelo(); return; }
-  dibujarFondo(z);
+  // en los planetas y el asteroide: cielo con día y noche, montañas y nubes (ambiente.js)
+  const conCielo = PLANO && (MUNDO === 1 || MUNDO === 2) && !['portada', 'intro', 'introEspera', 'corte'].includes(estado) && !(estado === 'dialogo' && corteT === 0 && !$('hud').offsetParent);
+  if (conCielo) dibujarCielo(); else dibujarFondo(z);
   if (estado === 'portada') {
     if (imgTitulo.complete) ctx.drawImage(imgTitulo, Math.round((VW - 320) / 2), 0, 320, VH);
     return;
@@ -1775,7 +1780,7 @@ function dibujar() {
   const afuera = estado === 'intro' || estado === 'introEspera' || estado === 'corte' || (estado === 'dialogo' && !$('hud').offsetParent && corteT === 0);
   const aCorte = estado === 'corte' ? clamp(corteT / 0.9, 0, 1) : afuera ? 0 : 1;
   // en el mundo desenrollado se dibuja todo tres veces (una vuelta a cada lado) para que no se vea el borde (plano.js)
-  if (PLANO && MUNDO === 2 && aCorte > 0) dibujarAtmosferaPlana();
+  if (!conCielo && PLANO && MUNDO === 2 && aCorte > 0) dibujarAtmosferaPlana();
   if (PLANO && aCorte > 0) dibujarFondoNucleo(aCorte);
   if (aCorte > 0) dibujarEnvuelto(() => { ctx.globalAlpha = PLANO ? aCorte : 1; dibujarEscena(); ctx.globalAlpha = 1; });
   // vista exterior del asteroide (antes de partirlo por la mitad)
@@ -1786,7 +1791,9 @@ function dibujar() {
     ctx.globalAlpha = 1;
     dibujarGato();
   }
+  if (conCielo) { dibujarClima(); aplicarLuz(); } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (conCielo) dibujarVeloClima();
   if (estado === 'durmiendo') dibujarSueno();
 }
 
