@@ -488,7 +488,7 @@ function atracarBarco(B) {
   const n = 2 + Math.floor(Math.random() * 3) + (varado.ayuda ? 3 : 0), propias = []; // con el comerciante ayudando vienen más
   for (let i = 0; i < n; i++) {
     const up = arribaLocal(B.puerta[0], B.puerta[1]);
-    propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0 });
+    propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0, vaTienda: !!varado.ayuda && i % 2 === 1 });
   }
   ratas.push(...propias);
   elegirRataAlas(propias); // una va directo a desatornillar el ala (alas.js)
@@ -504,6 +504,7 @@ function zarparBarco(B) {
 }
 function ganarBatalla(B) {
   varado.ganado = true;
+  premioTienda(); // si el comerciante peleó con nosotros (tienda.js)
   const p = techo(mx(B.x0 + 29));
   varado.cofre = { x: p[0], y: p[1], abierto: false };
   nuevoEncuentro(varado, 20 + Math.random() * 10);
@@ -593,7 +594,8 @@ function actualizarRatas(dt) {
     // camina: hacia el michi, o de vuelta al barco si ya robó
     const B = varado && varado.barco;
     const casa = r.casa || (B && B.puerta); // las que cruzaron volando vuelven a su barco
-    const obj = r.huye && casa ? casa : r.alas === 'va' ? puntaAla() : quesoSuelto ? [quesoSuelto.x, quesoSuelto.y] : [gato.x, gato.y]; // el queso las atrae (vida.js)
+    const C = varado && varado.comerciante, vaC = r.vaTienda && enPeleaTienda(C); // algunas van por el comerciante (tienda.js)
+    const obj = r.huye && casa ? casa : vaC ? [C.px, C.py] : r.alas === 'va' ? puntaAla() : quesoSuelto ? [quesoSuelto.x, quesoSuelto.y] : [gato.x, gato.y]; // el queso las atrae (vida.js)
     if (r.estado === 'jet') { // atascada: usa el propulsor del traje y vuela derecho
       const dx = obj[0] - r.x, dy = obj[1] - r.y, d = Math.hypot(dx, dy) || 1;
       r.x += dx / d * 32 * dt; r.y += dy / d * 32 * dt; r.tj -= dt; r.mira = Math.sign(dx * der[0] + dy * der[1]) || r.mira;
@@ -617,7 +619,8 @@ function actualizarRatas(dt) {
     if (!moverCuerpo(r, der, vt * dt, suelo, up) && suelo && vt) r.vu = 55; // un obstáculo: salta
     if (!moverCuerpo(r, up, r.vu * dt, false, up)) r.vu = 0;
     if (r.huye && casa && Math.hypot(r.x - casa[0], r.y - casa[1]) < 8) { r.fuera = true; r.escapo = true; }
-    if (!r.huye && !r.alas && gato.vivo && r.cd <= 0 && Math.hypot(r.x - gato.x, r.y - gato.y) < 8) robar(r);
+    if (vaC && !r.huye && r.cd <= 0 && Math.hypot(r.x - C.px, r.y - C.py) < 8) golpearComerciante(r, C);
+    else if (!r.huye && !r.alas && gato.vivo && r.cd <= 0 && Math.hypot(r.x - gato.x, r.y - gato.y) < 8) robar(r);
   }
 }
 function robar(r) {
@@ -883,6 +886,7 @@ function eventosDeViaje(v, dt) {
     else if (d < 70) { pedirVarado(v, 'comerciante'); return; } // el kiosko se queda y llega a la nave sin cortes (espacio.js)
   }
   v.kioscos = v.kioscos.filter(k => !k.fuera);
+  actualizarVendedorPerdido(v, dt); // (tienda.js)
 }
 // chocar con el barco daña el casco y rebota; solo destruye la nave si el casco llega a cero
 function chocarConBarco(v, b) {
@@ -935,6 +939,7 @@ function marcarFuera(v, x, y, col) {
 }
 function dibujarBarcosVuelo(v) {
   dibujarCuerdaRemolque(v); // (alas.js)
+  if (v === vuelo) dibujarVendedorPerdido(v); // (tienda.js)
   for (const k of v.kioscos || []) {
     marcarFuera(v, k.x, k.y, '#5581f5');
     const im = SPR.naveComerciante; // al doble: el mismo tamaño que cuando se pega a la nave

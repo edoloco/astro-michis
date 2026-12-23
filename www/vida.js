@@ -161,7 +161,9 @@ function actualizarComerciante(dt) {
   } else if (c.fase === 'abierto') {
     if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
     const peleando = varado.barco && varado.barco.fase !== 'parte' && ratas.some(r => !r.fuera);
-    if (peleando) { c.quedan = Math.max(c.quedan, 12); ayudarConLaser(c, dt); } // no se va en plena pelea: ayuda con su láser verde
+    if (peleando || c.hp !== undefined) actualizarPeleaTienda(c, dt); // (tienda.js)
+    if (c.fase !== 'abierto') return;
+    if (peleando) { c.quedan = Math.max(c.quedan, 12); if (!c.muerto) ayudarConLaser(c, dt); } // no se va en plena pelea: ayuda con su láser verde
     const antes = c.quedan;
     c.quedan -= dt;
     if (antes > 15 && c.quedan <= 15) aviso('El comerciante dice: "¡Me voy en un ratito!"', 3);
@@ -173,6 +175,8 @@ function actualizarComerciante(dt) {
       for (const p of pepitas) p.quieta = false;
       aviso('El comerciante se fue. ¡Buen viaje!', 2.5);
     }
+  } else if (c.fase === 'escapa' || c.fase === 'robada') {
+    moverKioskoHuyendo(c, dt);
   } else if (c.fase === 'parte') {
     c.x -= 40 * dt * c.t; c.y -= 20 * dt * c.t;
     if (c.t > 5) { varado.comerciante = null; nuevoEncuentro(varado, 10 + Math.random() * 8); }
@@ -185,7 +189,7 @@ function ayudarConLaser(c, dt) {
   let mejor = null, dm = 140;
   for (const r of ratas) { if (r.fuera || r.espera > 0) continue; const d = Math.hypot(r.x - c.px, r.y - c.py); if (d < dm) { dm = d; mejor = r; } }
   if (!mejor) return;
-  c.tLaser = 0.9 + Math.random() * 0.6;
+  c.tLaser = 1.6 + Math.random() * 0.9; // apunta con calma: las ratas alcanzan a llegar
   const up = arribaLocal(c.px, c.py), ox = c.px + up[0] * 4, oy = c.py + up[1] * 4;
   const dx = mejor.x - ox, dy = mejor.y - 1 - oy, d = Math.hypot(dx, dy) || 1;
   laseres.push({ x: ox + dx / d * 5, y: oy + dy / d * 5, vx: dx / d * 230, vy: dy / d * 230, t: 0.9, verde: true });
@@ -195,7 +199,7 @@ function ayudarConLaser(c, dt) {
 }
 function cercaComerciante() {
   const c = varado && varado.comerciante;
-  return !!c && c.fase === 'abierto' && Math.hypot(gato.x - c.px, gato.y - c.py) < 14;
+  return !!c && c.fase === 'abierto' && !c.muerto && Math.hypot(gato.x - c.px, gato.y - c.py) < 14;
 }
 function abrirComerciante() {
   const c = varado.comerciante;
@@ -221,16 +225,30 @@ function opcionesComerciante() {
     { n: 'Adiós', ok: () => true, hacer: () => cerrarLista() },
   ];
   opcionRemolque(ops); // (alas.js)
+  opcionAvisarVendedor(ops); // (tienda.js)
   return ops;
 }
 function dibujarComerciante() {
   const c = varado && varado.comerciante;
   if (!c) return;
   const im = KIOSKO_HD.cv; // detallado (nave.js)
-  if (c.fase === 'parte') ctx.globalAlpha = clamp(1 - (c.t - 3) / 2, 0, 1);
+  if (c.fase === 'parte' || c.fase === 'escapa' || c.fase === 'robada') ctx.globalAlpha = clamp(1 - (c.t - 3) / 2, 0, 1);
   ctx.drawImage(im, Math.round(espejoVarado ? 2 * CX - c.x - c.w : c.x), Math.round(c.y), c.w, c.h); // las letras del kiosko no se dan vuelta
   ctx.globalAlpha = 1;
-  if (c.fase === 'abierto') dibujarEnSuperficie(SPR.comerciante, c.px, c.py);
+  if (c.fase === 'abierto' && c.muerto) { // tendido en el piso
+    const up = arribaLocal(c.px, c.py), im = SPR.comerciante;
+    ctx.save(); ctx.translate(Math.round(c.px), Math.round(c.py)); ctx.rotate(Math.atan2(up[0], -up[1]) + Math.PI / 2); ctx.globalAlpha = 0.85;
+    ctx.drawImage(im, -im.height + 1, -Math.floor(im.width / 2)); ctx.restore(); ctx.globalAlpha = 1;
+  } else if (c.fase === 'abierto') {
+    if (c.golpeT > 0) { c.golpeT -= 1 / 60; ctx.globalAlpha = Math.floor(tiempo * 20) % 2 ? 0.4 : 1; }
+    dibujarEnSuperficie(SPR.comerciante, c.px, c.py); ctx.globalAlpha = 1;
+    if (c.hp !== undefined && c.hp < VIDA_VENDEDOR) { // su barrita de vida
+      const up = arribaLocal(c.px, c.py), bx = Math.round(c.px + up[0] * 13) - 5, by = Math.round(c.py + up[1] * 13);
+      ctx.fillStyle = '#000'; ctx.fillRect(bx - 1, by - 1, 12, 3);
+      ctx.fillStyle = c.hp > 3 ? RAMP.hierba[4] : RAMP.rojo[4]; ctx.fillRect(bx, by, Math.round(10 * c.hp / VIDA_VENDEDOR), 1);
+    }
+  }
+  if (c.fase === 'escapa' || c.fase === 'robada') ctx.globalAlpha = 1;
   if (c.fase === 'abierto' && c.tApunta > 0) { // su pistola láser verde
     c.tApunta -= 1 / 60;
     const up = arribaLocal(c.px, c.py), d = c.apunta;

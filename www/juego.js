@@ -1793,7 +1793,6 @@ function dibujar() {
   if (conCielo) { dibujarClima(); aplicarLuz(); } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (conCielo) dibujarVeloClima();
-  dibujarFinEntrada(); // las nubes de la entrada en la atmósfera se abren (cosmos.js)
   if (estado === 'durmiendo') dibujarSueno();
 }
 

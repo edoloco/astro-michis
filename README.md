@@ -198,6 +198,25 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de
   arena. Solo quedan naufragios de los barcos que te seguían; echan humo hasta que sacas toda su madera.
 
+## Mundo abierto: llegar a un planeta sin cortes
+
+Cerca de un planeta (bajo 125 de altura) la escena deja de dibujar la esfera y muestra su mundo desenrollado desde
+el lado por donde llegas: el fondo gira solo para que el suelo quede abajo, el cielo aparece de a poco, y en los
+planetas con aire atraviesas nubes de verdad antes de tocar el suelo. Los sin aire muestran el espacio de fondo.
+No hay zoom ni pantallazo: despegar es lo mismo al revés (`www/cosmos.js`, `vistaPlana`/`dibujarVueloPlano`).
+
+## Pelea en la tienda (`www/tienda.js`)
+
+Si llegan ratas mientras está el comerciante, él pelea con su láser verde y algunas ratas van por él (tiene 10 de vida,
+con barrita). Puede salir una segunda tanda de ratas del barco y pueden caer meteoritos. Si el comerciante queda muy
+herido a veces huye y las ratas salen tras él:
+- Si lo atrapan, se llevan al comerciante, su kiosko y el ala de nuestra nave.
+- Si escapa (y aún tenemos alas), nos carga la batería al 100 % y nos pide avisar a otra tienda. Al hablar con el
+  próximo kiosko aparece "Avisar del comerciante perdido" (4 de oro); en el viaje esa tienda va a buscarlo y se lo
+  lleva remolcado (se ve si la sigues; el minimapa marca al perdido en cian).
+Si el comerciante cae y las ratas ganan, se llevan su nave. Si ganamos, la tienda da un premio: batería llena,
+catnip, 2 quesos o 2 pescados.
+
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.
