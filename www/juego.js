@@ -423,7 +423,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0 });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0 });
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
@@ -953,13 +953,14 @@ const OBJETOS = {
   pescado: { nombre: 'Pescado', cant: () => inv.pescado || 0, usar: () => comerDeLaMano('pescado') },
   pezCocido: { nombre: 'Pez cocinado', cant: () => inv.pezCocido || 0, usar: () => comerDeLaMano('pezCocido') },
   torreta: { nombre: 'Torreta de regeneración', cant: () => inv.torretas || 0, usar: () => ponerTorreta(), aqui: () => MUNDO !== 3 },
+  leche: { nombre: 'Botella de leche', cant: () => inv.leche || 0, usar: () => comerDeLaMano('leche') },
   catnip: { nombre: 'Catnip', cant: () => inv.catnip || 0, usar: () => { if (inv.catnip > 0) { inv.catnip--; usarCatnip(); } } },
 };
 const objetoAqui = k => !!OBJETOS[k] && (!OBJETOS[k].aqui || OBJETOS[k].aqui());
 const objetoUsable = k => objetoAqui(k) && OBJETOS[k].cant() > 0;
 function comerDeLaMano(k) {
   if (!(inv[k] > 0)) return;
-  inv[k]--; alimentar(COMIDAS[k].vit); SFX.comprar(); aviso(COMIDAS[k].frase, 2); // (vida.js)
+  inv[k]--; alimentar(COMIDAS[k].vit, COMIDAS[k].cura); SFX.comprar(); aviso(COMIDAS[k].frase, 2); // (vida.js)
 }
 // si lo de la mano se acabó, se toma otra cosa útil (en la nave varada primero el láser)
 function asegurarMano() {
@@ -1327,8 +1328,9 @@ function morir(causa) {
   SFX.muerte();
   for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 5 ? '#000' : '#ffec27', 1);
   const habia = perderMochila();
-  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : causa === 'lava' ? '¡Te quemaste con la lava!' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
   estado = 'muerto'; muerteT = 2.4;
+  if (causa === 'cucas' && prepararReinicio()) return; // (cucas.js) vuelves al último planeta seguro
+  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : causa === 'lava' ? '¡Te quemaste con la lava!' : causa === 'hambre' ? '¡El michi se desmayó de hambre!' : causa === 'cucas' ? '¡Las cucatrucas te vencieron!' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
 }
 function aparecerEnBase() { aparecerEnCasa(); }
 
@@ -1647,7 +1649,7 @@ function actualizar(dt) {
       actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt); actualizarPepitas(dt);
       if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); }
       if (MUNDO === 3) actualizarVarado(dt);
-      if (muerteT <= 0) { aparecerEnBase(); estado = 'juego'; }
+      if (muerteT <= 0) { if (reiniciarTrasCucas()) break; aparecerEnBase(); estado = 'juego'; trasRevivir(); } // (cucas.js)
       break;
     case 'vuelo':
       if (pulsado.pausa && mapa.gps) { abrirGps(); return; } // en vuelo, II abre el mapa
@@ -1694,7 +1696,7 @@ function actualizar(dt) {
       actualizarBombas(dt);
       actualizarParticulas(dt);
       actualizarPepitas(dt);
-      if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); }
+      if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); actualizarCucas(dt); } // (cucas.js)
       actualizarComidasSueltas(dt); // (mano.js)
       actualizarClima(dt); // día y noche, tormentas, remolinos (ambiente.js) // la pistola láser también sirve fuera de la nave
       if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); if (estado !== 'juego') break; }
@@ -1836,6 +1838,7 @@ function dibujarTerreno() {
   else dibujarPlaneta2();
   dibujarNaufragios(); // barcos de ratas estrellados (espacio.js)
   dibujarTorreta(); // la torreta de regeneración del planeta (regen.js)
+  dibujarCucas(); // (cucas.js)
   if (nave.descubierta && !despegue && !vuelo) { // al despegar, el Make-o-matic se va en la nave
     dibujarEnSuperficie(SPR.panel, robot.panel[0], robot.panel[1]);
     dibujarEnSuperficie(SPR.makeomatic, robot.x, robot.y);

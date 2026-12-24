@@ -17,6 +17,7 @@ function dibujarMano() {
       else if (k === 'queso') { ctx.fillStyle = '#ffec27'; ctx.fillRect(1, -2, 4, 3); ctx.fillStyle = '#ffa300'; ctx.fillRect(2, -1, 1, 1); }
       else if (k === 'pescado') ctx.drawImage(SPR.pez, 0, -3);
       else if (k === 'pezCocido') ctx.drawImage(SPR.pezCocido, 0, -3);
+      else if (k === 'leche') ctx.drawImage(SPR.leche, 0, -5); // (cucas.js)
       else if (k === 'torreta') { ctx.fillStyle = RAMP.gris[3]; ctx.fillRect(1, -1, 5, 1); ctx.fillStyle = RAMP.oro[3]; ctx.fillRect(3, -2, 1, 3); ctx.fillStyle = RAMP.cian[3]; ctx.fillRect(6, -2, 2, 2); }
       else if (k === 'catnip') { ctx.fillStyle = '#00e436'; ctx.fillRect(1, -2, 2, 2); ctx.fillRect(3, -3, 2, 2); ctx.fillStyle = '#008751'; ctx.fillRect(2, 0, 1, 2); }
       ctx.restore();
@@ -36,6 +37,7 @@ SPRITES.pezCocido = SPRITES.pez.map(f => f.replace(/o/g, 'L').replace(/O/g, 'D')
 SPR.pezCocido = hacerSprite(SPRITES.pezCocido);
 let comidasSueltas = [];
 function laserAEntidades(l) {
+  if (laserACucas(l)) return true; // (cucas.js)
   if (MUNDO === 2) for (const p of peces) {
     if (p.comido || Math.hypot(p.x - l.x, p.y - l.y) > 5) continue;
     p.comido = true; p.espera = 90;

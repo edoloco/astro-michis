@@ -2,7 +2,10 @@
 //  VITALIDAD, COMIDA, CATNIP, SIESTA Y COMERCIANTES
 // ============================================================
 if (inv.vit === undefined) Object.assign(inv, { vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0 });
+const SALUD_MAX = 10; // la barra de vida: 10 espacios
+const HAMBRE_SIN_DANO = 240; // el hambre en 0 recién daña la vida pasados 4 minutos
 const HAMBRE_POR_SEG = 100 / 600; // la vitalidad baja de 100 a 0 en unos 10 minutos
+if (inv.salud === undefined) Object.assign(inv, { salud: SALUD_MAX, hambre0: 0, huevo: 0, leche: 0 });
 const MAX_SIESTA = 30; // durmiendo solo se recupera hasta este porcentaje
 
 // los michis con catnip tienen los ojos rojos
@@ -16,11 +19,13 @@ function factorGravedad() { // gravedad lunar: con catnip o en una luna
 }
 function vidaLenta() { return !!inv.vitOn && inv.vit <= 0; }
 
-function alimentar(cant) {
+function alimentar(cant, cura) {
   const primera = !inv.vitOn;
   if (primera) { inv.vitOn = true; inv.vit = 60; }
   inv.vit = Math.min(100, inv.vit + cant);
-  if (primera) setTimeout(() => aviso('¡Apareció la barra de VITALIDAD! Baja con el hambre: come para llenarla', 4), 200);
+  inv.hambre0 = 0;
+  curarGato(cura === undefined ? Math.max(1, Math.ceil(cant / 15)) : cura); // comer también cura la vida (cucas.js)
+  if (primera) setTimeout(() => aviso('¡Apareció la barra de HAMBRE! Baja con el tiempo: come para llenarla', 4), 200);
 }
 function actualizarVida(dt) {
   if (ojosRojos()) {
@@ -32,7 +37,14 @@ function actualizarVida(dt) {
     inv.vit = Math.max(0, inv.vit - HAMBRE_POR_SEG * dt);
     if (antes > 0 && inv.vit <= 0) aviso('¡El michi tiene mucha hambre! Ahora es más lento en todo', 3.5);
     else if (antes > 20 && inv.vit <= 20) aviso('El michi tiene hambre... ¡busca algo de comer!', 3);
+    // con hambre en 0 por más de 4 minutos, la vida empieza a bajar de a poco
+    if (inv.vit <= 0 && estado !== 'muerto') {
+      const h0 = inv.hambre0 || 0; inv.hambre0 = h0 + dt;
+      if (h0 < HAMBRE_SIN_DANO && inv.hambre0 >= HAMBRE_SIN_DANO) aviso('¡El michi está débil de hambre! Su vida empieza a bajar', 3.5);
+      if (inv.hambre0 >= HAMBRE_SIN_DANO && Math.floor((inv.hambre0 - HAMBRE_SIN_DANO) / 15) !== Math.floor((h0 - HAMBRE_SIN_DANO) / 15)) danarGato(1, 'hambre');
+    }
   }
+  pintarSalud(); actualizarCruces(dt); // (cucas.js)
   const el = $('h-vit');
   el.classList.toggle('oculto', !inv.vitOn);
   if (inv.vitOn) {
@@ -47,13 +59,14 @@ const COMIDAS = {
   pescado: { nombre: 'pescado', vit: 35, frase: '¡Ñam! Pescado del espacio.' },
   queso: { nombre: 'queso', vit: 25, frase: '¡Queso lunar! Delicioso.' },
   pezCocido: { nombre: 'pez cocinado', vit: 60, frase: '¡Pez asado al láser! ¡Riquísimo!' },
+  leche: { nombre: 'botella de leche', vit: 100, cura: SALUD_MAX, frase: '¡Leche fresquita! Hambre y vida al 100 %.' },
 };
 function opcionesComida() {
   const ops = [];
   for (const k in COMIDAS) if (inv[k] > 0) {
     const c = COMIDAS[k];
-    ops.push({ n: `Comer ${c.nombre} × ${inv[k]}`, coste: `+${c.vit} vitalidad`, ok: () => inv[k] > 0,
-      hacer: () => { inv[k]--; alimentar(c.vit); SFX.comprar(); cerrarLista(); aviso(c.frase, 2); } });
+    ops.push({ n: `${k === 'leche' ? 'Tomar' : 'Comer'} ${c.nombre} × ${inv[k]}`, coste: c.cura ? 'hambre y vida al 100 %' : `+${c.vit} hambre, +${Math.max(1, Math.ceil(c.vit / 15))} vida`, ok: () => inv[k] > 0,
+      hacer: () => { inv[k]--; alimentar(c.vit, c.cura); SFX.comprar(); cerrarLista(); aviso(c.frase, 2); } });
   }
   if (inv.catnip > 0) ops.push({ n: `Usar catnip × ${inv.catnip}`, coste: 'gravedad lunar 2 min', ok: () => inv.catnip > 0,
     hacer: () => { inv.catnip--; usarCatnip(); cerrarLista(); } });
@@ -226,6 +239,7 @@ function opcionesComerciante() {
   ];
   opcionRemolque(ops); // (alas.js)
   opcionAvisarVendedor(ops); // (tienda.js)
+  opcionHuevo(ops); // (cucas.js)
   return ops;
 }
 function dibujarComerciante() {

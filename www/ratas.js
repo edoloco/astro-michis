@@ -887,6 +887,7 @@ function eventosDeViaje(v, dt) {
   }
   v.kioscos = v.kioscos.filter(k => !k.fuera);
   actualizarVendedorPerdido(v, dt); // (tienda.js)
+  cucasContraRatas(v, dt); // (cucas.js)
 }
 // chocar con el barco daña el casco y rebota; solo destruye la nave si el casco llega a cero
 function chocarConBarco(v, b) {
@@ -939,7 +940,7 @@ function marcarFuera(v, x, y, col) {
 }
 function dibujarBarcosVuelo(v) {
   dibujarCuerdaRemolque(v); // (alas.js)
-  if (v === vuelo) dibujarVendedorPerdido(v); // (tienda.js)
+  if (v === vuelo) { dibujarVendedorPerdido(v); dibujarRayosCuca(v); } // (tienda.js, cucas.js)
   for (const k of v.kioscos || []) {
     marcarFuera(v, k.x, k.y, '#5581f5');
     const im = SPR.naveComerciante; // al doble: el mismo tamaño que cuando se pega a la nave

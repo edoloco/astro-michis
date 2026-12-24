@@ -243,7 +243,7 @@ function hacerCampo() {
 }
 function liberarTerreno() {
   anotarCambios(); // el planeta recuerda lo que le hiciste (regen.js)
-  comidasSueltas = []; humos = [];
+  comidasSueltas = []; humos = []; cucas = []; balasCuca = []; huevos = [];
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);
@@ -259,6 +259,7 @@ function cargarLugar(id) {
   else if (id === 'asteroide') { MUNDO = 1; generarMundo(semillas.asteroide); }
   else generarPlanetaAleatorio(LUGARES[id]);
   terreno = { x: LUGARES[id].x, y: LUGARES[id].y }; terrenoCargado = true; terrenoDe = id;
+  prepararCucas(id); // (cucas.js)
   restaurarCambios(id); // hoyos y minerales sacados siguen ahí, salvo con una torreta encendida (regen.js)
 }
 // la nave estacionada en (lx, ly) con el Make-o-matic y su panel al lado
@@ -501,7 +502,11 @@ function guardarPartida() {
     inv: Object.assign({}, inv, { bolsa: undefined }),
     nave: { reparada: nave.reparada, rotaLibre: !!nave.rotaLibre, sinAlas: !!nave.sinAlas, carga: Math.floor(nave.carga), parada: !!(naveCaida && naveCaida.parada), x: naveCaida && naveCaida.x, y: naveCaida && naveCaida.y, cara: naveCaida && naveCaida.cara },
   };
-  try { localStorage.setItem('am_partida', JSON.stringify(d)); localStorage.setItem('am_capitulo', '2'); } catch (e) { /* sin almacenamiento */ }
+  try {
+    const j = JSON.stringify(d);
+    localStorage.setItem('am_partida', j); localStorage.setItem('am_capitulo', '2');
+    if (!cucasVivasEn(lugarActual)) localStorage.setItem('am_punto', j); // el último planeta seguro (cucas.js)
+  } catch (e) { /* sin almacenamiento */ }
 }
 // el universo de la partida guardada (las partidas antiguas reciben uno nuevo)
 function prepararUniverso(sem) {

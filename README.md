@@ -217,6 +217,20 @@ herido a veces huye y las ratas salen tras él:
 Si el comerciante cae y las ratas ganan, se llevan su nave. Si ganamos, la tienda da un premio: batería llena,
 catnip, 2 quesos o 2 pescados.
 
+## Vida, hambre y cucatrucas (`www/cucas.js`)
+
+- Barra de **vida** de 10 espacios (corazón) y barra de **hambre** (naranja). El hambre no quita vida, salvo que
+  pase más de 4 minutos en 0: ahí la vida baja 1 espacio cada 15 s. Comer llena el hambre y cura vida
+  (1 espacio por cada 15 de comida), y salen cruces verdes del michi.
+- **Cucatrucas** (dibujos del usuario): bichos invasores que viven en grupo (4 a 6) en uno de cada cuatro planetas
+  más o menos (nunca en el asteroide, el planeta verde ni las lunas). Corren en cuatro patas, se paran y disparan
+  láseres amarillos (1 espacio de vida por golpe). Aguantan 3 disparos del láser.
+- Si te vencen, despiertas en el último planeta seguro (la última partida guardada en un lugar sin cucatrucas,
+  `am_punto`) y pierdes todo lo que hiciste desde entonces.
+- Al vencer al grupo dejan un **huevo de cucatruca**; el comerciante lo cambia por una **botella de leche**, que
+  llena el hambre y la vida al 100 %.
+- Se llevan mal con las ratas: le disparan desde su planeta a los barcos de ratas que pasan cerca.
+
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.
