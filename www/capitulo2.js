@@ -280,6 +280,7 @@ function actualizarCampo(v, dt) {
       camara.temblor = 0.3; SFX.golpe();
       if (v.fase === 'volar' && v.libre) { // en los viajes libres los choques dañan el casco
         v.casco = (v.casco === undefined ? 100 : v.casco) - 20;
+        danarGato(1, 'asteroide'); // el golpe también lo siente el michi (cucas.js)
         if (v.casco <= 0) destruirNave(v, '¡Los asteroides destrozaron la nave!');
       } else if (v.fase === 'volar') v.energia -= 10; else v.golpes++;
       if (v.libre) v.energia = Math.max(v.energia, 0);

@@ -230,6 +230,13 @@ catnip, 2 quesos o 2 pescados.
 - Al vencer al grupo dejan un **huevo de cucatruca**; el comerciante lo cambia por una **botella de leche**, que
   llena el hambre y la vida al 100 %.
 - Se llevan mal con las ratas: le disparan desde su planeta a los barcos de ratas que pasan cerca.
+- Si un barco de ratas se estrella en un planeta, sobreviven 2 o 3 ratas que rondan el naufragio y atacan al michi
+  (quitan vida). Si en ese planeta hay cucatrucas, ratas y cucatrucas pelean entre sí.
+- Los asteroides también quitan vida (1 en vuelo, 2 en la lluvia con la nave detenida). Con la vida en 0, por
+  cualquier causa, se vuelve al último planeta seguro y se pierde lo avanzado (salvo en el primer capítulo).
+- El comerciante repara el casco por 10 de hierro y 2 de fibra vegetal. Los kioskos que llegan desde el viaje
+  también pueden traer ratas detrás (35 %), y el comerciante espera a que lleguen.
+- Al acercarse a un planeta se aplica la misma luz que abajo (día, noche, cuevas), y aparece a medida que bajas.
 
 ## Estructura
 

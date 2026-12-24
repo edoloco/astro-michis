@@ -44,7 +44,7 @@ function actualizarVida(dt) {
       if (inv.hambre0 >= HAMBRE_SIN_DANO && Math.floor((inv.hambre0 - HAMBRE_SIN_DANO) / 15) !== Math.floor((h0 - HAMBRE_SIN_DANO) / 15)) danarGato(1, 'hambre');
     }
   }
-  pintarSalud(); actualizarCruces(dt); // (cucas.js)
+  pintarSalud(); actualizarCruces(dt); revisarReinicio(dt); // (cucas.js)
   const el = $('h-vit');
   el.classList.toggle('oculto', !inv.vitOn);
   if (inv.vitOn) {
@@ -129,7 +129,7 @@ const totalDe = k => (inv[k] || 0) + ((inv.bolsa && inv.bolsa[k]) || 0);
 function tieneMateriales(m) { return Object.keys(m).every(k => totalDe(k) >= m[k]); }
 function gastarMateriales(m) { for (const k in m) { const g = Math.min(m[k], inv[k] || 0); inv[k] = (inv[k] || 0) - g; if (m[k] > g) inv.bolsa[k] -= m[k] - g; } }
 function costeMateriales(m) {
-  const nom = { hojas: 'hojas', cristal: m.cristal > 1 ? 'cristales' : 'cristal' }, falta = Object.keys(m).filter(k => totalDe(k) < m[k]);
+  const nom = { fibra: 'fibra vegetal', hojas: 'hojas', cristal: m.cristal > 1 ? 'cristales' : 'cristal' }, falta = Object.keys(m).filter(k => totalDe(k) < m[k]);
   return Object.keys(m).map(k => `${m[k]} ${nom[k] || k}`).join(' + ') + (falta.length ? ' · te faltan ' + falta.map(k => `${m[k] - totalDe(k)} ${nom[k] || k}`).join(', ') : '');
 }
 function oroTotal() { return (inv.oro || 0) + (inv.bolsa.oro || 0); }
@@ -147,8 +147,12 @@ function llegarComerciante(desde) {
   aviso('¡Se acerca una nave! Parece... ¿un kiosko?', 3);
   tono(700, 0.12, 'triangle', 0.06); setTimeout(() => tono(900, 0.15, 'triangle', 0.06), 140);
 }
+function cascoActual() { const v = varado && varado.vuelo; return v && v.casco !== undefined ? v.casco : nave.casco === undefined ? 100 : nave.casco; }
 function atracarKiosko(c) {
   c.fase = 'abierto'; c.x = c.x0; c.y = c.y0;
+  // también los kioskos que llegan desde el viaje pueden traer ratas detrás (evento doble)
+  const V = varado;
+  if (!c.remolque && !V.doble && !V.ayuda && !V.barco && ratasPermitidas() && Math.random() < 0.35) V.doble = 'ratas';
   c.celdas = estamparDibujo(SPRITES.naveComerciante, c.x0, c.y0, KIOSKO_ESC, () => true, true);
   pintarKioskoHD(c); // el kiosko detallado (nave.js)
   // una pasarela hasta el ala de la nave del michi
@@ -172,7 +176,8 @@ function actualizarComerciante(dt) {
     c.x = lerp(c.xi, c.x0, e); c.y = lerp(c.yi, c.y0, e);
     if (k >= 1) atracarKiosko(c);
   } else if (c.fase === 'abierto') {
-    if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
+    if (varado.doble === 'ratas' || (varado.ayuda && !(varado.barco && varado.barco.fase === 'atracado') && !varado.ganado)) c.quedan = Math.max(c.quedan, 18); // vienen ratas: no se va
+    else if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
     const peleando = varado.barco && varado.barco.fase !== 'parte' && ratas.some(r => !r.fuera);
     if (peleando || c.hp !== undefined) actualizarPeleaTienda(c, dt); // (tienda.js)
     if (c.fase !== 'abierto') return;
@@ -235,6 +240,10 @@ function opcionesComerciante() {
       motivo: () => nave.carga >= 100 ? 'Tu batería ya está llena.' : `Necesito ${h} hojas y ${cr} cristal${cr > 1 ? 'es' : ''}.`,
       hacer: () => { gastarMateriales({ hojas: h, cristal: cr }); nave.carga = pct === 100 ? 100 : Math.min(100, nave.carga + 50); SFX.comprar(); decirEnPanel(`¡Listo! Batería al ${Math.floor(nave.carga)}%. Ya puedes seguir el viaje.`); },
     })),
+    { n: 'Reparar el casco', coste: costeMateriales({ hierro: 10, fibra: 2 }) + ` (casco ${Math.floor(cascoActual())}%)`,
+      ok: () => cascoActual() < 100 && tieneMateriales({ hierro: 10, fibra: 2 }),
+      motivo: () => cascoActual() >= 100 ? 'Tu casco está como nuevo.' : 'Necesito 10 de hierro y 2 de fibra vegetal.',
+      hacer: () => { gastarMateriales({ hierro: 10, fibra: 2 }); nave.casco = 100; if (varado && varado.vuelo) varado.vuelo.casco = 100; SFX.comprar(); decirEnPanel('¡Listo! Casco reparado al 100 %. Como nuevo.'); } },
     { n: 'Adiós', ok: () => true, hacer: () => cerrarLista() },
   ];
   opcionRemolque(ops); // (alas.js)

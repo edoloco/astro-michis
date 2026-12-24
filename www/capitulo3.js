@@ -522,7 +522,7 @@ function nombreGuardado(d) {
   return U[d.lugar] ? U[d.lugar].nombre0 : 'Planeta verde';
 }
 function leerPartida() { try { return JSON.parse(localStorage.getItem('am_partida') || 'null'); } catch (e) { return null; } }
-function borrarPartida() { try { localStorage.removeItem('am_partida'); localStorage.removeItem('am_capitulo'); } catch (e) { /* nada */ } }
+function borrarPartida() { try { localStorage.removeItem('am_punto'); localStorage.removeItem('am_partida'); localStorage.removeItem('am_capitulo'); } catch (e) { /* nada */ } }
 setInterval(() => { if (estado === 'juego') guardarPartida(); }, 15000);
 
 function continuarPartida(d) {

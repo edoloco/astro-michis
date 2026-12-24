@@ -326,9 +326,11 @@ function luzAmbiente() {
   if (ev === 'ceniza') l = mezclar(l, [l[0] * 0.8, l[1] * 0.55, l[2] * 0.5], f);
   return l;
 }
-function aplicarLuz() {
-  if (!PLANO || MUNDO === 3) return;
-  const z = camara.z, mw = VW / z / 2 + 12, mh = VH / z / 2 + 12;
+function aplicarLuz(fuerza = 1) {
+  if (!PLANO || MUNDO === 3 || fuerza <= 0) return;
+  // con la cámara girada (al acercarse al planeta) hay que cubrir la diagonal de la pantalla
+  const z = camara.z, diag = camara.ang ? Math.hypot(VW, VH) / z / 2 + 12 : 0;
+  const mw = diag || VW / z / 2 + 12, mh = diag || VH / z / 2 + 12;
   const gx0 = Math.floor((camara.x - mw) / CELDA_LUZ), gy0 = Math.floor((camara.y - mh) / CELDA_LUZ);
   const gw = Math.ceil(mw * 2 / CELDA_LUZ) + 1, gh = Math.ceil(mh * 2 / CELDA_LUZ) + 1, n = gw * gh;
   if (luzR.length < n) { luzR = new Float32Array(n); luzG = new Float32Array(n); luzB = new Float32Array(n); luzSol = new Uint8Array(n); }
@@ -386,10 +388,11 @@ function aplicarLuz() {
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = fuerza;
   ctx.drawImage(luzCv, gx0 * CELDA_LUZ, gy0 * CELDA_LUZ, gw * CELDA_LUZ, gh * CELDA_LUZ);
   ctx.restore();
   // halos sumados: los ojos del michi brillan en la oscuridad y los láseres dejan estela
-  const oscuridad = 1 - Math.max(amb[0], amb[1], amb[2]);
+  const oscuridad = (1 - Math.max(amb[0], amb[1], amb[2])) * fuerza;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   if (gato.visible && gato.vivo && oscuridad > 0.3) dibujarHalo(gato.x, gato.y - 1, 3, RAMP.oro[2], oscuridad * 0.5);

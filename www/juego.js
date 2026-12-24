@@ -1329,8 +1329,9 @@ function morir(causa) {
   for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 5 ? '#000' : '#ffec27', 1);
   const habia = perderMochila();
   estado = 'muerto'; muerteT = 2.4;
-  if (causa === 'cucas' && prepararReinicio()) return; // (cucas.js) vuelves al último planeta seguro
-  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : causa === 'lava' ? '¡Te quemaste con la lava!' : causa === 'hambre' ? '¡El michi se desmayó de hambre!' : causa === 'cucas' ? '¡Las cucatrucas te vencieron!' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
+  inv.salud = 0;
+  if (prepararReinicio(causa)) return; // (cucas.js) sin vida: vuelves al último planeta y pierdes lo avanzado
+  aviso((causa === 'boom' ? '¡Boom! El explosivo te alcanzó.' : causa === 'lava' ? '¡Te quemaste con la lava!' : causa === 'hambre' ? '¡El michi se desmayó de hambre!' : causa === 'asteroide' ? '¡Un asteroide acabó con el michi!' : causa === 'cucas' ? '¡Las cucatrucas te vencieron!' : '¡Aplastado por una roca!') + (habia ? ' Perdiste tu mochila.' : ''), 3);
 }
 function aparecerEnBase() { aparecerEnCasa(); }
 

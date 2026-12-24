@@ -19,7 +19,7 @@ Object.assign(SPRITES, {
 });
 for (const k of ['cucaA', 'cucaB', 'cucaDispara', 'cucaCorreA', 'cucaCorreB', 'huevoCuca', 'leche']) SPR[k] = hacerSprite(SPRITES[k]);
 
-let cucas = [], balasCuca = [], huevos = [], cruces = [];
+let cucas = [], balasCuca = [], huevos = [], cruces = [], ratasP = [];
 const CUCA_VIDA = 3;
 
 // ¿en qué planetas viven? Uno de cada tres más o menos, nunca en el asteroide, el planeta verde ni las lunas.
@@ -35,12 +35,14 @@ function tieneCucas(id) {
 function cucasVivasEn(id) { return tieneCucas(id) && !(mapa.cucasVencidas && mapa.cucasVencidas[id]); }
 
 // ---------- en el planeta ----------
-const envX = x => ((Math.round(x) % W) + W) % W;
+const envX = x => ((x % W) + W) % W;
 const difX = (a, b) => { let d = a - b; if (PLANO && W) { d = ((d % W) + W * 1.5) % W - W / 2; } return d; };
 function sueloEn(x) { return techo(envX(x))[1]; }
 function prepararCucas(id) {
-  cucas = []; balasCuca = []; huevos = [];
-  if (!PLANO || MUNDO !== 2 || !cucasVivasEn(id)) return;
+  cucas = []; balasCuca = []; huevos = []; ratasP = [];
+  if (!PLANO || MUNDO !== 2) return;
+  prepararRatasNaufragas();
+  if (!cucasVivasEn(id)) return;
   // el nido queda lejos de donde está la nave, del otro lado del planeta
   const base = naveCaida ? naveCaida.x : W / 2, nx = envX(base + W / 2 + (Math.random() - 0.5) * W * 0.3);
   const n = 4 + Math.floor(Math.random() * 3);
@@ -51,17 +53,20 @@ function prepararCucas(id) {
   cucas.nido = nx; cucas.lugar = id; cucas.avisadas = false;
 }
 function actualizarCucas(dt) {
+  actualizarRatasP(dt);
   if (!cucas.length && !balasCuca.length && !huevos.length) return;
   const vivo = gato.vivo && estado === 'juego';
   for (const c of cucas) {
     if (c.muerta) continue;
     c.t += dt; c.cd -= dt; c.golpeT = Math.max(0, c.golpeT - dt);
-    const dx = difX(gato.x, c.x), dy = gato.y - c.y, dist = Math.hypot(dx, dy);
-    if (vivo && dist < 150 && c.estado === 'nido') {
+    const bl = blancoDe(c, vivo, ratasP), dx = bl ? difX(bl.x, c.x) : 0, dy = bl ? bl.y - c.y : 0, dist = bl ? Math.hypot(dx, dy) : 1e9;
+    c.blanco = bl;
+    if (bl && bl.rata && dist < 150) c.estado = 'caza'; // ven una rata: la atacan
+    if (vivo && Math.hypot(difX(gato.x, c.x), gato.y - c.y) < 150 && c.estado === 'nido') {
       for (const o of cucas) if (!o.muerta) o.estado = 'caza';
       if (!cucas.avisadas) { cucas.avisadas = true; aviso('¡Cucatrucas! Bichos invasores que disparan láser. ¡Cuidado!', 3.5); tono(900, 0.15, 'square', 0.05, 1400); }
     }
-    if (c.estado === 'caza' && (!vivo || dist > 280)) c.estado = 'nido';
+    if (c.estado === 'caza' && (!bl || dist > 280)) c.estado = 'nido';
     let vel = 0;
     if (c.estado === 'nido') { // dan vueltas cerca del nido
       const dn = difX(cucas.nido, c.x);
@@ -90,7 +95,9 @@ function actualizarCucas(dt) {
   for (const b of balasCuca) {
     for (let k = 0; k < 3 && b.t > 0; k++) {
       b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-      if (solidoGato(tipo(envX(b.x), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ffec27', 0.3); break; }
+      if (solidoGato(tipo(Math.floor(envX(b.x)), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ffec27', 0.3); break; }
+      const rh = ratasP.find(r => !r.muerta && Math.abs(difX(b.x, r.x)) < 4 && Math.abs(b.y - (r.y - 4)) < 5);
+      if (rh) { b.t = 0; golpearRataP(rh, b.vx); break; }
       if (vivo && Math.abs(difX(b.x, gato.x)) < 3.5 && Math.abs(b.y - (gato.y - 3)) < 4) {
         b.t = 0;
         danarGato(1, 'cucas');
@@ -115,13 +122,17 @@ function actualizarCucas(dt) {
 }
 function dispararCuca(c, dx, dy) {
   c.cd = 2.4 + Math.random() * 1.6; c.tDisparo = 0.35;
-  const ox = c.x + c.mira * 9, oy = c.y - 4;
-  let a = Math.atan2(gato.y - 3 - oy, difX(gato.x, ox)) + (Math.random() - 0.5) * 0.4;
+  const ox = c.x + c.mira * 9, oy = c.y - 4, bl = c.blanco || { x: gato.x, y: gato.y };
+  let a = Math.atan2(bl.y - 3 - oy, difX(bl.x, ox)) + (Math.random() - 0.5) * 0.4;
   balasCuca.push({ x: ox, y: oy, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, t: 2.2 });
   tono(1400, 0.07, 'square', 0.03, 700);
 }
 // el láser del michi les pega
 function laserACucas(l) {
+  for (const r of ratasP) {
+    if (r.muerta || Math.abs(difX(l.x, r.x)) > 5 || l.y < r.y - 11 || l.y > r.y + 1) continue;
+    golpearRataP(r, l.vx); return true;
+  }
   for (const c of cucas) {
     if (c.muerta || Math.abs(difX(l.x, c.x)) > 6 || l.y < c.y - 9 || l.y > c.y + 1) continue;
     c.hp--; c.golpeT = 0.25; c.estado = 'caza';
@@ -134,6 +145,7 @@ function laserACucas(l) {
   return false;
 }
 function matarCuca(c) {
+  if (c.muerta) return;
   c.muerta = true;
   ruidoS(0.3, 0.15, 800); tono(250, 0.25, 'sawtooth', 0.05, 60);
   for (let k = 0; k < 16; k++) particula(c.x, c.y - 4, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60 - 15, k % 3 ? '#6b3e26' : '#ffec27', 0.8);
@@ -157,6 +169,7 @@ function dibujarCucas() {
     ctx.drawImage(im, -4, -im.height);
     ctx.restore();
   }
+  dibujarRatasP();
   for (const b of balasCuca) {
     const s = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / s, uy = b.vy / s;
     ctx.fillStyle = '#ffec27';
@@ -166,16 +179,99 @@ function dibujarCucas() {
   for (const h of huevos) ctx.drawImage(SPR.huevoCuca, Math.round(h.x - 2), Math.round(h.y - 7 + (h.y >= sueloEn(h.x) ? Math.sin(tiempo * 4) * 0.5 : 0)));
 }
 
+// ---------- ratas que sobrevivieron a un naufragio en el planeta ----------
+// Atacan al michi (le quitan vida). Si en el planeta hay cucatrucas, ratas y cucatrucas pelean entre sí.
+function blancoDe(o, vivo, enemigos) {
+  let mejor = null, dm = 1e9;
+  if (vivo) { dm = Math.hypot(difX(gato.x, o.x), gato.y - o.y); mejor = { x: gato.x, y: gato.y, gato: true }; }
+  for (const e of enemigos) {
+    if (e.muerta) continue;
+    const d = Math.hypot(difX(e.x, o.x), e.y - o.y) * 0.8; // prefieren pelear entre ellos
+    if (d < dm) { dm = d; mejor = { x: e.x, y: e.y, rata: e.especie === 'rata', obj: e }; }
+  }
+  return mejor;
+}
+function prepararRatasNaufragas() {
+  for (const w of naufragiosAqui()) {
+    if (w.ratas === false) continue;
+    if (w.nRatas === undefined) w.nRatas = 2 + Math.floor(Math.random() * 2);
+    const p = posNaufragio(w).p;
+    for (let i = 0; i < w.nRatas; i++) {
+      const x = envX(p[0] + (i - 1) * 10 + Math.random() * 5);
+      ratasP.push({ especie: 'rata', w, x, y: sueloEn(x), hp: 3, mira: 1, cd: 1, anim: Math.random(), golpeT: 0, vy: 0, t: 0, x0: p[0] });
+    }
+  }
+}
+function actualizarRatasP(dt) {
+  if (!ratasP.length) return;
+  const vivo = gato.vivo && estado === 'juego';
+  for (const r of ratasP) {
+    if (r.muerta) continue;
+    r.t += dt; r.cd -= dt; r.golpeT = Math.max(0, r.golpeT - dt);
+    // con cucatrucas vivas en el planeta van a buscarlas aunque estén lejos
+    const bl = blancoDe(r, vivo, cucas), dx = bl ? difX(bl.x, r.x) : 0, dist = bl ? Math.hypot(dx, bl.y - r.y) : 1e9;
+    const caza = bl && (dist < 150 || (!bl.gato && cucas.some(c => !c.muerta)));
+    if (caza && !r.avisada && bl.gato) { r.avisada = true; if (!ratasP.avisadas) { ratasP.avisadas = true; aviso('¡Ratas que sobrevivieron al naufragio! Vienen a atacarte', 3); } }
+    let vel = 0;
+    if (caza) {
+      r.mira = Math.sign(dx) || r.mira;
+      if (Math.abs(dx) > 5) vel = 26;
+      else if (r.cd <= 0 && Math.abs(bl.y - r.y) < 10) { // muerde / golpea
+        r.cd = 2.4 + Math.random(); r.golpeT = 0.1;
+        r.x = envX(r.x - r.mira * 9); r.vy = -55; // pega y salta hacia atrás
+        if (bl.gato) { danarGato(1, 'ratas'); gato.vu = 40; }
+        else if (bl.obj) { bl.obj.hp--; bl.obj.golpeT = 0.25; SFX.golpe(); if (bl.obj.hp <= 0) matarCuca(bl.obj); if (!ratasP.pelea) { ratasP.pelea = true; aviso('¡Las ratas y las cucatrucas se pelean!', 3); } }
+      }
+    } else { // rondan su barco
+      const dn = difX(r.x0, r.x);
+      if (Math.abs(dn) > 25) r.mira = Math.sign(dn); else if (Math.random() < dt * 0.5) r.mira = -r.mira;
+      vel = Math.sin(r.t * 1.7 + r.anim * 5) > 0 ? 12 : 0;
+    }
+    if (vel) {
+      const nx = r.x + r.mira * vel * dt, ny = sueloEn(nx);
+      if (ny - r.y > -6) r.x = envX(nx); else if (r.vy === 0) r.vy = -60; // salta los escalones
+      r.anim += dt * vel / 10;
+    }
+    const s = sueloEn(r.x);
+    if (r.vy < 0 || r.y < s) { r.vy += GRAV * dt; r.y += r.vy * dt; if (r.y >= s) { r.y = s; r.vy = 0; } } else { r.y = s; r.vy = 0; }
+  }
+}
+function golpearRataP(r, vx) {
+  r.hp--; r.golpeT = 0.25;
+  tono(300, 0.1, 'square', 0.06, 150);
+  if (r.hp > 0) { r.x = envX(r.x + Math.sign(vx || 1) * 3); r.vy = -40; return; }
+  r.muerta = true;
+  ruidoS(0.4, 0.2, 900);
+  for (let k = 0; k < 14; k++) particula(r.x, r.y - 5, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 2 ? '#c2c3c7' : '#29adff', 0.7);
+  if (Math.random() < 0.5) soltarPepita(r.x, r.y - 4, ['hierro', 'oro', 'carbon'][Math.floor(Math.random() * 3)], 0, -20);
+  if (r.w && ratasP.filter(o => o.w === r.w).every(o => o.muerta)) r.w.ratas = false; // no vuelven
+}
+function dibujarRatasP() {
+  for (const r of ratasP) {
+    if (r.muerta) continue;
+    const im = Math.floor(r.anim * 8) % 2 ? SPR.ratonA : SPR.ratonB;
+    ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y) + 1);
+    if (r.mira < 0) ctx.scale(-1, 1);
+    if (r.golpeT > 0 && Math.floor(tiempo * 20) % 2) ctx.globalAlpha = 0.4;
+    ctx.drawImage(im, -Math.floor(im.width / 2), -im.height);
+    ctx.restore();
+  }
+}
+
 // ---------- la vida del michi ----------
 function danarGato(n, causa) {
   if (!gato.vivo) return;
-  if (estado !== 'juego' && causa === 'hambre') { inv.salud = Math.max(1, inv.salud - n); return; } // volando no se desmaya
   inv.salud = Math.max(0, inv.salud - n);
   saludDolor = 0.5;
   SFX.golpe(); camara.temblor = Math.max(camara.temblor || 0, 0.2);
   for (let k = 0; k < 6; k++) particula(gato.x, gato.y - 3, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, '#ff004d', 0.4);
-  if (inv.salud <= 0) morir(causa);
+  if (inv.salud > 0 || reinicioCucas) return;
+  if (estado === 'juego' && gato.visible) { morir(causa); return; }
+  // sin vida en pleno viaje: también se vuelve al último planeta
+  if (prepararReinicio(causa)) { reinicioT = 3.2; SFX.muerte(); }
+  else inv.salud = 1;
 }
+function revisarReinicio(dt) { if (reinicioT > 0 && (reinicioT -= dt) <= 0) reiniciarTrasCucas(); }
 function curarGato(n) {
   if (n <= 0) return;
   inv.salud = Math.min(SALUD_MAX, (inv.salud || 0) + n);
@@ -216,14 +312,16 @@ function trasRevivir() {
 
 // ---------- vencido por las cucatrucas: de vuelta al último planeta seguro ----------
 let reinicioCucas = false;
-function prepararReinicio() {
+const CAUSAS_FIN = { cucas: '¡Las cucatrucas te vencieron!', ratas: '¡Las ratas te vencieron!', asteroide: '¡Los asteroides acabaron con el michi!', hambre: '¡El michi se desmayó de hambre!', boom: '¡Boom! El explosivo te alcanzó.', lava: '¡Te quemaste con la lava!', roca: '¡Aplastado por una roca!' };
+let reinicioT = 0;
+function prepararReinicio(causa) {
   let punto = null;
   try { punto = localStorage.getItem('am_punto'); } catch (e) { /* nada */ }
   if (!punto) return false;
   reinicioCucas = true; muerteT = 3.2;
   let nombre = 'el último planeta seguro';
   try { nombre = nombreGuardado(JSON.parse(punto)); } catch (e) { /* nada */ }
-  aviso(`¡Las cucatrucas te vencieron! Despiertas en ${nombre}... y pierdes lo que hiciste desde entonces`, 3.2);
+  aviso(`${CAUSAS_FIN[causa] || '¡Te quedaste sin vida!'} Despiertas en ${nombre}... y pierdes lo que hiciste desde entonces`, 3.2);
   return true;
 }
 function reiniciarTrasCucas() {

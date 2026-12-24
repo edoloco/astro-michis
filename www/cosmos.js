@@ -307,6 +307,8 @@ function dibujarVueloPlano(v) {
     ctx.globalAlpha = 1;
   });
   dibujarNaveConTripulacion(sx, sy, v.ang + rotPlano(v.x, v.y), v.giro);
+  // la misma luz que abajo en el planeta (día, noche, cuevas), que aparece a medida que bajas (ambiente.js)
+  aplicarLuz(clamp((ALT_PLANO - alt) / (ALT_PLANO - 45), 0, 1));
   // halos de la turbina, disparos y chispas, en el mundo plano
   halosEspacio({ part: v.part.map(p => Object.assign({}, p, { x: P(p.x, p.y)[0], y: P(p.x, p.y)[1] })), balas: v.balas.map(b => Object.assign({}, b, { x: P(b.x, b.y)[0], y: P(b.x, b.y)[1] })), tFuego: v.tFuego, x: sx, y: sy, ang: v.ang + rotPlano(v.x, v.y) });
   if (mapa.destino && mapa.destino !== terrenoDe && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {

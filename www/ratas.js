@@ -310,6 +310,7 @@ function actualizarLluvia(V, dt) {
     } else if (gato.vivo && Math.hypot(a.x - gato.x, a.y - gato.y) < a.r + 4) {
       a.fuera = true; SFX.golpe(); gato.vu = 50;
       aviso('¡Auch! Un asteroide le pegó al michi', 2);
+      danarGato(2, 'asteroide'); // (cucas.js)
       for (let k = 0; k < 8; k++) particula(a.x, a.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, '#a9aaaf', 0.5);
     }
   }
@@ -425,7 +426,7 @@ function actualizarVarado(dt) {
   if (V.encuentro === 'asteroides' && !V.lluvia && (V.tRatas -= dt) <= 0) empezarLluvia(V);
   // eventos dobles
   const C0 = V.comerciante;
-  if (V.doble === 'ratas' && C0 && C0.fase === 'abierto' && C0.t > 14 && !V.barco) {
+  if (V.doble === 'ratas' && C0 && C0.fase === 'abierto' && C0.t > 7 && !V.barco) {
     V.doble = Math.random() < 0.35 ? 'lluvia' : null; V.encuentro = 'ratas'; V.llegaYa = true; V.tRatas = 0; V.ayuda = true;
   }
   if (V.doble === 'lluvia' && !V.lluvia && ((V.barco && V.barco.fase === 'atracado') || (C0 && C0.fase === 'abierto' && C0.t > 20))) { V.doble = null; empezarLluvia(V); }
