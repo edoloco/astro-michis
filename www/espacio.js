@@ -46,13 +46,13 @@ function actualizarFlotantes(v, dt, recoger) {
     f.x += f.vx * dt; f.y += f.vy * dt; f.giro += f.vgiro * dt; f.t -= dt;
     f.vx *= 1 - 0.05 * dt; f.vy *= 1 - 0.05 * dt;
     // con la nave detenida, lo que flota no se aleja demasiado: queda a tiro del láser
-    if (!recoger && f.tipo !== 'tabla') {
+    if (!recoger && f.tipo !== 'tabla' && !f.muerto) {
       const dx = v.x - f.x, dy = v.y - f.y, d = Math.hypot(dx, dy) || 1;
       if (d > 130) { f.vx += dx / d * 6 * dt; f.vy += dy / d * 6 * dt; f.vx *= 1 - 0.3 * dt; f.vy *= 1 - 0.3 * dt; }
       if (f.t < 20) f.t = 20; // y no desaparece mientras no la recojas o la destruyas
     }
     if (f.tipo !== 'tabla') for (const l of v.balas || []) { // el láser de la nave también les pega
-      if (l.t > 0 && f.t > 0 && Math.hypot(l.x - f.x, l.y - f.y) < (f.tipo === 'mineral' ? 0 : 7)) { l.t = 0; golpearFlotante(v, f, l.vx, l.vy); }
+      if (l.t > 0 && f.t > 0 && !f.muerto && Math.hypot(l.x - f.x, l.y - f.y) < (f.tipo === 'mineral' ? 0 : 7)) { l.t = 0; golpearFlotante(v, f, l.vx, l.vy); }
     }
     if (f.tipo === 'mineral' && recoger && v.fase === 'volar' && Math.hypot(f.x - v.x, f.y - v.y) < 26) {
       f.t = 0; inv.bolsa[f.k] = (inv.bolsa[f.k] || 0) + 1; SFX.hierro();
@@ -65,19 +65,20 @@ function actualizarFlotantes(v, dt, recoger) {
       aviso(`¡Tesoro recogido! ${partes.join(', ')} a la mochila`, 3.5);
     }
   }
-  v.flotantes = v.flotantes.filter(f => f.t > 0 && Math.hypot(f.x - v.x, f.y - v.y) < 3000);
+  v.flotantes = v.flotantes.filter(f => f.t > 0 && !f.muerto && Math.hypot(f.x - v.x, f.y - v.y) < 3000);
 }
 // un láser (de la nave o del michi) le pega a algo que flota: la rata revienta, el cofre se rompe y suelta su botín
 function golpearFlotante(v, f, vx, vy) {
   const al = s => (Math.random() - 0.5) * s;
+  if (f.muerto) return;
   if (f.tipo === 'rata') {
-    f.t = 0; ruidoS(0.3, 0.15, 900);
+    f.t = 0; f.muerto = true; ruidoS(0.3, 0.15, 900);
     for (let k = 0; k < 12; k++) chispaEn(v, f.x, f.y, al(70), al(70), k % 2 ? '#c2c3c7' : '#29adff', 0.6);
     if (Math.random() < 0.5) v.flotantes.push({ tipo: 'mineral', k: ['hierro', 'carbon', 'oro'][Math.floor(Math.random() * 3)], x: f.x, y: f.y, vx: f.vx + al(20), vy: f.vy + al(20), giro: 0, vgiro: al(4), t: 90 });
     return;
   }
   if (f.tipo === 'tesoro') {
-    f.t = 0; ruidoS(0.3, 0.2, 600); SFX.golpe();
+    f.t = 0; f.muerto = true; ruidoS(0.3, 0.2, 600); SFX.golpe();
     for (let k = 0; k < 14; k++) chispaEn(v, f.x, f.y, al(70), al(70), k % 2 ? '#ab5236' : '#ffec27', 0.6);
     for (let k = 0; k < 10; k++) v.flotantes.push({ tipo: 'tabla', x: f.x + al(6), y: f.y + al(6), vx: f.vx + al(50), vy: f.vy + al(50), giro: Math.random() * 6, vgiro: al(8), t: 60, c: ['#ab5236', '#6b3e26', '#ffec27'][k % 3], l: 2 });
     premiosTesoro(k => v.flotantes.push({ tipo: 'mineral', k, x: f.x, y: f.y, vx: f.vx + al(30), vy: f.vy + al(30), giro: 0, vgiro: al(4), t: 120 }), Math.random() < 0.6);
@@ -152,6 +153,21 @@ function danarBarcoAtracado(k, x, y) {
   if (B.danio === Math.floor(DANIO_BARCO_ATRACADO * 0.6)) aviso('¡El barco de las ratas cruje! Sigue disparándole', 2);
   if (B.danio >= DANIO_BARCO_ATRACADO) explotarBarcoAtracado(B);
 }
+const DANIO_BOMBA = 10; // un explosivo vale por 10 disparos de láser
+function bombaABarco(bx, by, r) {
+  const B = varado && varado.barco;
+  if (!B || B.fase !== 'atracado' || !B.set) return;
+  let toca = false;
+  for (let y = Math.floor(by - r - 4); y <= by + r + 4 && !toca; y++) for (let x = Math.floor(bx - r - 4); x <= bx + r + 4; x++) {
+    if (enMundo(x, y) && Math.hypot(x - bx, y - by) <= r + 4 && B.set.has(idx(x, y))) { toca = true; break; }
+  }
+  if (!toca) return;
+  B.danio += DANIO_BOMBA;
+  for (let j = 0; j < 30; j++) particula(bx, by, (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, ['#ab5236', '#6b3e26', '#ffa300'][j % 3], 0.9);
+  camara.temblor = Math.max(camara.temblor, 0.7);
+  if (B.danio >= DANIO_BARCO_ATRACADO) { explotarBarcoAtracado(B); return; }
+  aviso(B.danio >= DANIO_BARCO_ATRACADO * 0.6 ? '¡El explosivo destrozó medio barco! Uno más y revienta' : '¡Pum! El explosivo le abrió un buen boquete al barco', 2.5);
+}
 function explotarBarcoAtracado(B) {
   const V = varado;
   for (const k of B.celdas) if (T[k] === NAVE) {
@@ -191,6 +207,7 @@ function explotarBarcoAtracado(B) {
   aviso('¡El barco de las ratas explotó! El cofre salió volando', 3.5);
 }
 function actualizarCofreFlotante(V, dt) {
+  actualizarCofreAbierto(dt); // (ratas.js)
   const c = V.cofre;
   if (!c || !c.flota) return;
   const up = arribaCampo(c.x, c.y);

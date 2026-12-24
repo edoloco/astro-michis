@@ -47,6 +47,8 @@ function laserAEntidades(l) {
     aviso('¡El láser cocinó el pez! Recógelo', 2);
     return true;
   }
+  const cf = MUNDO === 3 && varado && varado.cofre; // el cofre de las ratas también se rompe a disparos (ratas.js)
+  if (cf && Math.hypot(cf.x - l.x, cf.y - 2 - l.y) < 6) { romperCofre(); return true; }
   const v = MUNDO === 3 && varado && varado.vuelo;
   if (v && v.ast) for (const a of v.ast) {
     if (a.muerto) continue;
@@ -59,7 +61,7 @@ function laserAEntidades(l) {
     return true;
   }
   if (v && v.flotantes) for (const f of v.flotantes) { // ratas y cofres que flotan en el espacio (espacio.js)
-    if (f.t <= 0 || (f.tipo !== 'rata' && f.tipo !== 'tesoro')) continue;
+    if (f.t <= 0 || f.muerto || (f.tipo !== 'rata' && f.tipo !== 'tesoro')) continue;
     const [fx, fy] = aLocal(f.x, f.y);
     if (Math.hypot(fx - l.x, fy - l.y) > 6) continue;
     golpearFlotante(v, f, l.vx, l.vy);

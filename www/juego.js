@@ -1297,6 +1297,7 @@ function explotar(bx, by, r) {
   }
   pepitasDeExplosion(sueltas, bx, by); // los minerales sobreviven a la explosión como pepitas (ratas.js)
   explosionRatas(bx, by, r);
+  if (MUNDO === 3) bombaABarco(bx, by, r); // un explosivo le hace mucho más daño al barco que el láser (espacio.js)
   despertarRocas(bx, by, r);
   for (const id of rotas) {
     const b = rocas[id - 1];
@@ -1607,7 +1608,7 @@ function actualizar(dt) {
   if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('aviso').classList.add('oculto'); }
   tSonidoCavar -= dt; tAvisoRoca -= dt;
   actualizarVida(dt);
-  if (nave.descubierta && nave.carga < 100 && estado !== 'despegue') {
+  if (nave.descubierta && nave.carga < 100 && estado !== 'despegue' && !vuelo) { // volando, la energía es la del viaje (no se carga aparte)
     const antes = Math.floor(nave.carga);
     nave.carga = Math.min(100, nave.carga + dt * 100 / 120);
     if (estado === 'lista' && Math.floor(nave.carga) !== antes) pintarLista();

@@ -553,6 +553,24 @@ function abrirCofre() {
   aviso(`¡El cofre tenía ${partes.join(', ')}! Recógelo`, 3.5);
 }
 
+// un cofre se rompe con el láser o un explosivo: si estaba cerrado suelta lo que tenía; el abierto se deshace solo
+function romperCofre(sinBotin) {
+  const V = varado, c = V && V.cofre;
+  if (!c) return;
+  V.cofre = null;
+  ruidoS(0.3, 0.2, 600); SFX.golpe();
+  for (let k = 0; k < 18; k++) particula(c.x, c.y - 2, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, ['#6b3e26', '#ab5236', '#ffec27'][k % 3], 0.8);
+  if (c.abierto || sinBotin) return;
+  const lanzar = k => soltarPepita(c.x, c.y - 3, k, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40);
+  const partes = premiosTesoro(lanzar, Math.random() < 0.6);
+  aviso(`¡Rompiste el cofre! Soltó ${partes.join(', ')}`, 3);
+}
+function actualizarCofreAbierto(dt) {
+  const c = varado && varado.cofre;
+  if (!c || !c.abierto) return;
+  c.tAbierto = (c.tAbierto || 0) + dt;
+  if (c.tAbierto > 8) romperCofre(true); // ya vacío: se desarma
+}
 // ---------- las ratas ----------
 function moverCuerpo(o, d, cant, escalon, up) {
   const signo = Math.sign(cant);
@@ -577,7 +595,13 @@ function actualizarRatas(dt) {
     r.cd -= dt; r.golpeT -= dt;
     if (r.espera > 0) continue;
     if (r.estado === 'flota') { // empujada fuera del suelo: flota en el vacío
-      r.x += r.vx * dt; r.y += r.vy * dt; r.giro += r.vgiro * dt; r.t += dt;
+      const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
+      if (Math.abs(r.t) > 1.2 && chocaGato(nx, ny) && !r.fuera) { // tocó una superficie: se agarra y vuelve a la pelea
+        r.estado = 'camina'; r.derrotada = false; r.vx = r.vy = 0; r.vu = 0; r.giro = 0; r.huye = false; r.tq = 0;
+        if (!ratas.avisoAgarre) { ratas.avisoAgarre = true; aviso('¡Una rata que flotaba se agarró de la nave!', 2.5); }
+        continue;
+      }
+      r.x = nx; r.y = ny; r.giro += r.vgiro * dt; r.t += dt;
       if (r.t > 30 || !enMundo(Math.floor(r.x), Math.floor(r.y))) r.fuera = true;
       continue;
     }
@@ -806,6 +830,7 @@ function actualizarBarcosVuelo(v, dt) {
     if (balasABarco(v, b)) continue; // explotó (espacio.js)
     if (estrellarEnPlaneta(v, b)) continue;
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
+    if (b.pelea && peleaConCucas(v, b, dt)) continue; // está peleando con las cucatrucas de un planeta (cucas.js)
     const acc = b.huye ? -70 : 55;
     b.vx += dx / d * acc * dt; b.vy += dy / d * acc * dt;
     const s = Math.hypot(b.vx, b.vy), max = b.huye ? 120 : 105;

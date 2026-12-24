@@ -390,9 +390,48 @@ function opcionHuevo(ops) {
 }
 
 // ---------- en el viaje: las cucatrucas le disparan a los barcos de ratas que pasan cerca ----------
+// a veces, al pasar cerca de un planeta con cucatrucas, hay un barco de ratas peleando con ellas
+function buscarPeleasCucas(v) {
+  if (v.fase !== 'volar' || v.rescate || typeof ratasPermitidas !== 'function' || !ratasPermitidas()) return;
+  v.peleasVistas = v.peleasVistas || {};
+  for (const id in LUGARES) {
+    const L = LUGARES[id];
+    if (v.peleasVistas[id] || !cucasVivasEn(id)) continue;
+    const d = Math.hypot(v.x - L.x, v.y - L.y);
+    if (d > L.r + 650 || d < L.r + 250) continue;
+    v.peleasVistas[id] = true;
+    if (Math.random() > 0.5 || v.barcos.some(b => !b.abandonado && !b.huye)) continue;
+    const a = Math.atan2(v.y - L.y, v.x - L.x) + (Math.random() - 0.5) * 0.8;
+    v.barcos.push({ x: L.x + Math.cos(a) * (L.r + 110), y: L.y + Math.sin(a) * (L.r + 110), vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0, cdArpon: 6, pelea: id, aPelea: a });
+    aviso(`¡Un barco de ratas está peleando con las cucatrucas de ${nombreDe(id)}!`, 3.5);
+  }
+}
+// el barco da vueltas sobre el planeta y les dispara; si nos acercamos mucho, viene por nosotros
+function peleaConCucas(v, b, dt) {
+  const L = LUGARES[b.pelea];
+  if (!L || !cucasVivasEn(b.pelea) || b.huye || Math.hypot(v.x - b.x, v.y - b.y) < 140) {
+    if (b.pelea && !b.huye && L && cucasVivasEn(b.pelea)) aviso('¡El barco de ratas dejó a las cucatrucas y viene por ti!', 2.5);
+    b.pelea = null; return false;
+  }
+  b.aPelea += dt * 0.12;
+  const tx = L.x + Math.cos(b.aPelea) * (L.r + 110), ty = L.y + Math.sin(b.aPelea) * (L.r + 110);
+  b.vx = (tx - b.x) * 2; b.vy = (ty - b.y) * 2; // la mira del dibujo va hacia donde avanza
+  b.x += b.vx * dt; b.y += b.vy * dt;
+  b.blanco -= dt;
+  b.cdTiro = (b.cdTiro || 1) - dt;
+  if (b.cdTiro <= 0) { // sus cañonazos rojos hacia la superficie
+    b.cdTiro = 0.7 + Math.random() * 0.8;
+    const a = b.aPelea + (Math.random() - 0.5) * 0.4;
+    v.rayosCuca = v.rayosCuca || [];
+    v.rayosCuca.push({ x0: b.x, y0: b.y, x1: L.x + Math.cos(a) * L.r, y1: L.y + Math.sin(a) * L.r, t: 0.25, rata: true });
+    for (let k = 0; k < 3; k++) chispaEn(v, L.x + Math.cos(a) * L.r, L.y + Math.sin(a) * L.r, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ff004d', 0.4);
+  }
+  return true;
+}
 function cucasContraRatas(v, dt) {
-  if (!v.barcos || !v.barcos.length || typeof LUGARES === 'undefined') return;
   v.rayosCuca = (v.rayosCuca || []).filter(r => (r.t -= dt) > 0);
+  buscarPeleasCucas(v);
+  if (!v.barcos || !v.barcos.length || typeof LUGARES === 'undefined') return;
   for (const b of v.barcos) {
     if (b.fuera || b.abandonado) continue;
     let pl = null;
@@ -413,7 +452,7 @@ function cucasContraRatas(v, dt) {
 function dibujarRayosCuca(v) {
   for (const r of v.rayosCuca || []) {
     ctx.globalAlpha = clamp(r.t / 0.25, 0, 1);
-    ctx.strokeStyle = '#ffec27'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = r.rata ? '#ff004d' : '#ffec27'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
   }
   ctx.globalAlpha = 1;

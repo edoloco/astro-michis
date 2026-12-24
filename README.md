@@ -253,6 +253,12 @@ catnip, 2 quesos o 2 pescados.
   de emergencia, todo tiembla y se funde a blanco; despiertas en el planeta más cercano con la nave destrozada y el
   Make-o-matic cuenta que se salvaron de milagro (no se pierde lo avanzado).
 - El barco de las ratas se va agrietando a medida que recibe daño, en vuelo y atracado.
+- Los explosivos lanzados al barco atracado le hacen 10 veces el daño de un láser (3 lo revientan).
+- Los cofres se rompen a disparos (el cerrado suelta su botín); el cofre ya abierto se desarma solo a los 8 s.
+- Una rata que flota y vuelve a tocar una superficie se agarra y sigue peleando.
+- Volando, la batería solar no se carga aparte: la energía que se ve es la que hay.
+- Al pasar cerca de un planeta con cucatrucas, a veces hay un barco de ratas dando vueltas y peleando con ellas
+  (láseres amarillos desde el suelo, cañonazos rojos desde el barco). Si te acercas mucho, viene por ti.
 
 ## Estructura
 
