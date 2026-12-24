@@ -324,6 +324,7 @@ function ponerGatoJuntoANave() {
 }
 
 function iniciarVueloLibre() {
+  recentrarGiro(); // (giro.js)
   mapa.ruta = []; // el mapa muestra solo el último recorrido
   const origen = lugarActual, O = LUGARES[origen];
   const lx = naveCaida ? naveCaida.x : nave.x0 + nave.w / 2, ly = naveCaida ? naveCaida.y : nave.y0 + nave.h / 2;
@@ -373,7 +374,7 @@ function actualizarVueloLibre(dt) {
     registrarRuta(v.x, v.y);
     if (v.rescate) pilotoRescate(v, dt, Lc); // tras chocar con las ratas, el Make-o-matic pilotea (ratas.js)
     else {
-      v.ang += clamp(ent.x, -1, 1) * 3.2 * dt;
+      v.ang += clamp(Math.abs(ent.x) > 0.15 ? ent.x : ent.x + giroVolante(), -1, 1) * 3.2 * dt; // también con el giroscopio (giro.js)
       // la energía solo se gasta con los propulsores encendidos
       if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= 6 * dt; }
     }
@@ -384,6 +385,11 @@ function actualizarVueloLibre(dt) {
       v.energia = Math.min(3, Math.max(0, v.energia) + 0.4 * dt);
     }
     if (ent.b && !v.rescate) { const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f; }
+    // frenar hasta quedar quieto lejos de todo: la nave se detiene igual que cuando se acaba la batería
+    if (ent.b && !v.rescate && !v.remolque && dCerca > 150 && Math.hypot(v.vx, v.vy) < 4 && !(v.barcos || []).some(b => b.arpon)) {
+      v.tFreno = (v.tFreno || 0) + dt;
+      if (v.tFreno > 0.8) { v.tFreno = 0; pedirVarado(v, 'frenado'); return; }
+    } else v.tFreno = 0;
     if (ent.usar && v.tDisparo <= 0 && v.energia > 1.5) {
       v.tDisparo = 0.22; v.energia -= 1.5;
       v.balas.push({ x: v.x + dir[0] * 34, y: v.y + dir[1] * 34, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
@@ -441,7 +447,7 @@ function actualizarVueloLibre(dt) {
   // al aterrizar la cámara llega al zoom del suelo y al despegar vuelve al del espacio (sin trucos: cerca se ve el mundo plano)
   const zObj = v.fase === 'aterrizaje' ? ZOOM : v.fase === 'salida' ? lerp(ZOOM, 1.3, clamp((v.t - 0.6) / 2.5, 0, 1)) : 1.3;
   camara.z = lerp(camara.z, zObj, Math.min(1, dt * (v.fase === 'aterrizaje' ? 3 : 1.5)));
-  girarCamara(dt, dCerca < 260 ? Math.atan2(upC[0], -upC[1]) : 0, 2);
+  girarCamara(dt, dCerca < 260 ? Math.atan2(upC[0], -upC[1]) : giroOn && v.fase === 'volar' ? v.ang : 0, giroOn && dCerca >= 260 ? 5 : 2); // con giroscopio la nave queda fija y gira el fondo
 }
 
 function aterrizarEnLugar() {

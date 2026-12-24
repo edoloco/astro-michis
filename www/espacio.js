@@ -45,6 +45,12 @@ function actualizarFlotantes(v, dt, recoger) {
   for (const f of v.flotantes) {
     f.x += f.vx * dt; f.y += f.vy * dt; f.giro += f.vgiro * dt; f.t -= dt;
     f.vx *= 1 - 0.05 * dt; f.vy *= 1 - 0.05 * dt;
+    // con la nave detenida, lo que flota no se aleja demasiado: queda a tiro del láser
+    if (!recoger && f.tipo !== 'tabla') {
+      const dx = v.x - f.x, dy = v.y - f.y, d = Math.hypot(dx, dy) || 1;
+      if (d > 130) { f.vx += dx / d * 6 * dt; f.vy += dy / d * 6 * dt; f.vx *= 1 - 0.3 * dt; f.vy *= 1 - 0.3 * dt; }
+      if (f.t < 20) f.t = 20; // y no desaparece mientras no la recojas o la destruyas
+    }
     if (f.tipo !== 'tabla') for (const l of v.balas || []) { // el láser de la nave también les pega
       if (l.t > 0 && f.t > 0 && Math.hypot(l.x - f.x, l.y - f.y) < (f.tipo === 'mineral' ? 0 : 7)) { l.t = 0; golpearFlotante(v, f, l.vx, l.vy); }
     }

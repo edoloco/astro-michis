@@ -243,6 +243,12 @@ catnip, 2 quesos o 2 pescados.
 - Los láseres del michi y de la nave revientan a las ratas que flotan en el espacio y rompen los cofres que flotan:
   su botín queda flotando y se recoge pasando con la nave.
 - El mapa espacial se acerca y aleja con dos dedos (o la rueda del mouse) y se arrastra con un dedo.
+- Con la nave detenida, las ratas y cofres que flotan no se alejan demasiado ni desaparecen: quedan a tiro del
+  láser del michi, que ahora llega más lejos.
+- Frenar del todo en el espacio (mantener B con la nave casi quieta, lejos de los planetas) deja la nave detenida
+  igual que cuando se acaba la batería: se puede caminar por ella y pueden pasar cosas; se despega cuando quieras.
+- Opcional en la pausa: **volar con giroscopio**. Se inclina el teléfono como un volante; la nave queda fija en la
+  pantalla y gira el espacio a su alrededor (`www/giro.js`).
 
 ## Estructura
 

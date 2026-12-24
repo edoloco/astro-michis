@@ -134,7 +134,7 @@ const DIALOGOS_EMBOSCADA = [
 ];
 // la nave queda quieta en el espacio y se vuelve un mundito: sin energía, o enganchada por las ratas
 function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
-  const v = vuelo, emboscada = tipoVarado === 'emboscada', parada = tipoVarado === 'comerciante', sinEnergia = !emboscada && !parada;
+  const v = vuelo, emboscada = tipoVarado === 'emboscada', parada = tipoVarado === 'comerciante', frenado = tipoVarado === 'frenado', sinEnergia = !emboscada && !parada && !frenado;
   // la nave queda mirando hacia donde iba (en la pantalla)
   // la nave ya quedó derecha en el espacio: la cámara no gira, solo se acerca
   espejoVarado = Math.cos(v.ang) < 0;
@@ -143,7 +143,7 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
   if (terrenoCargado) liberarTerreno();
   generarNaveVarada();
   terreno = { x: v.x, y: v.y }; terrenoCargado = true; terrenoDe = 'varado';
-  const encuentro = emboscada ? 'ratas' : parada ? 'nada' : sortearEncuentro();
+  const encuentro = emboscada ? 'ratas' : parada ? 'nada' : sortearEncuentro(); // frenado a voluntad: lo mismo que sin batería (pueden pasar cosas)
   varado = { tRatas: emboscada ? 0 : parada ? 9999 : 3 + Math.random() * 4, lluvia: null, encuentro, barco: null, ganado: false, cofre: null, origen: v.origen, comerciante: null, rescateEmergencia: !!v.rescate && !v.remolque,
     minimo: !sinEnergia && v.energia > 15 ? 0 : CARGA_VARADO, emboscada, camAng, vuelo: v }; // el viaje queda en pausa, con todo lo que había alrededor
   nave.carga = sinEnergia ? 0 : Math.max(0, v.energia); nave.descubierta = true; nave.reparada = 2;
@@ -169,6 +169,10 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
     return;
   }
   sonidoApagado();
+  if (frenado) {
+    setTimeout(() => { if (estado === 'juego' && MUNDO === 3) decir([['robot', '¡Nave detenida! Puedes salir a estirar las patas. Cuando quieras seguir, háblame y despegamos.']]); }, 1000);
+    return;
+  }
   let k = Math.floor(Math.random() * DIALOGOS_SIN_ENERGIA.length);
   if (k === ultimoDialogo) k = (k + 1) % DIALOGOS_SIN_ENERGIA.length;
   ultimoDialogo = k;
@@ -363,6 +367,7 @@ function cargaMinima() { return MUNDO === 3 ? (varado ? varado.minimo : CARGA_VA
 function ratasABordo() { return MUNDO === 3 && ratas.some(r => !r.fuera && !r.derrotada); }
 // despegar desde la nave varada: se sigue volando desde donde quedó
 function despegarVarado() {
+  recentrarGiro(); // (giro.js)
   const cam = aEspacio(camara.x, camara.y);
   camara.x = cam[0]; camara.y = cam[1];
   const x = terreno.x, y = terreno.y, origen = varado ? varado.origen : lugarActual;
@@ -646,7 +651,7 @@ function dispararLaser() {
   if (tLaser > 0 || !gato.vivo) return;
   tLaser = vidaLenta() ? 0.65 : 0.25;
   const d = gato.apunta || gato.mira, o = puntaPistola();
-  laseres.push({ x: o[0], y: o[1], vx: d[0] * 230, vy: d[1] * 230, t: 0.7 });
+  laseres.push({ x: o[0], y: o[1], vx: d[0] * 230, vy: d[1] * 230, t: 1.1 }); // llega lejos: alcanza a lo que flota alrededor
   tono(1500, 0.09, 'sawtooth', 0.04, 400);
 }
 function actualizarLaseres(dt) {

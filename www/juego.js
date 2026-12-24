@@ -792,6 +792,7 @@ function abrirPausa() {
     { n: 'Continuar', ok: () => true, hacer: () => cerrarLista() },
     ...(MUNDO === 3 ? [] : [{ n: 'Volver a la superficie', coste: 'pierdes la mochila', ok: () => true, hacer: () => { cerrarLista(); perderMochila(); aparecerEnBase(); aviso('De vuelta en la superficie'); } }]),
     { n: 'Sonido: ' + (sonidoOn ? 'sí' : 'no'), ok: () => true, hacer: () => { sonidoOn = !sonidoOn; } },
+    { n: 'Volar con giroscopio: ' + (giroOn ? 'sí' : 'no'), coste: 'inclina el teléfono como un volante', ok: () => true, hacer: () => alternarGiro() }, // (giro.js)
     { n: 'Pantalla completa', ok: () => true, hacer: () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen && d.requestFullscreen().catch(() => {})); } },
   ]);
 }
