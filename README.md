@@ -249,6 +249,10 @@ catnip, 2 quesos o 2 pescados.
   igual que cuando se acaba la batería: se puede caminar por ella y pueden pasar cosas; se despega cuando quieras.
 - Opcional en la pausa: **volar con giroscopio**. Se inclina el teléfono como un volante; la nave queda fija en la
   pantalla y gira el espacio a su alrededor (`www/giro.js`).
+- Si el casco llega a 0 en el viaje, la nave se descontrola dando vueltas, el Make-o-matic avisa que intentará un viaje
+  de emergencia, todo tiembla y se funde a blanco; despiertas en el planeta más cercano con la nave destrozada y el
+  Make-o-matic cuenta que se salvaron de milagro (no se pierde lo avanzado).
+- El barco de las ratas se va agrietando a medida que recibe daño, en vuelo y atracado.
 
 ## Estructura
 

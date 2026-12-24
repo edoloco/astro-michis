@@ -481,6 +481,13 @@ function aterrizarEnLugar() {
       ['robot', `Sin alas no podemos volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.`],
       ...(nave.rotaLibre ? [['robot', 'Y el casco sigue roto: también necesito 6 minerales de cualquier tipo para repararlo.']] : []),
     ]);
+  } else if (vuelo0.milagro) { // salvamento de emergencia: se aclara el blanco y el Make-o-matic cuenta
+    fundido.objetivo = 0; fundido.vel = 0.7;
+    setTimeout(() => decir([
+      ['robot', `¡Bip... bup! ¿Michi? ¿Estás bien? ¡Nos salvamos de milagro!`],
+      ['robot', `Logré un aterrizaje de emergencia en ${nombreDe(d.id)}, pero la nave quedó destrozada.`],
+      ['robot', 'Tráeme 6 minerales de cualquier tipo y los transmuto en piezas nuevas.'],
+    ]), 1500);
   } else if (vuelo0.rescate) {
     decir([
       ['robot', `Aterrizamos en ${nombreDe(d.id)}. La nave quedó destrozada por el choque.`],

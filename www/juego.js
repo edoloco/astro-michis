@@ -1854,7 +1854,7 @@ function bucle(t) {
   ultimo = t;
   // pase lo que pase, el juego sigue corriendo: un error no debe congelarlo
   requestAnimationFrame(bucle);
-  try { actualizar(dt); dibujar(); } catch (e) { console.error(e); }
+  try { actualizar(dt); dibujar(); dibujarFundido(dt); } catch (e) { console.error(e); } // (ratas.js)
 }
 ctx.imageSmoothingEnabled = false;
 // arranca cuando todos los scripts (también capitulo2.js) están cargados

@@ -759,6 +759,9 @@ function dibujarEncimaVarado() {
     ctx.restore();
   }
   dibujarBalasRata(); // (cucas.js)
+  { const B = varado.barco; // el barco atracado se va agrietando con los disparos
+    if (B && B.fase === 'atracado' && B.danio > 0) dibujarGrietas((u, w) => [mx(B.x0 + u * BARCO_ESC), B.y0 + w * BARCO_ESC], B.danio / DANIO_BARCO_ATRACADO, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
+  }
   dibujarAlasRobadas(); // (alas.js)
   for (const p of restos) {
     ctx.globalAlpha = clamp(p.t / 10, 0, 1);
@@ -924,13 +927,48 @@ function destruirNave(v, frase) {
     const a = Math.random() * Math.PI * 2, s = 20 + Math.random() * 90;
     chispa(v.x, v.y, Math.cos(a) * s, Math.sin(a) * s, ['#ffec27', '#ffa300', '#ff004d', '#6b3e26', '#9e9e9e'][k % 5], 0.9);
   }
-  decir([
-    ['robot', frase],
-    ['robot', 'Desplegué el panel solar. Nos llevaré al lugar más cercano para aterrizar y repararla.'],
-  ], () => { estado = 'vuelo'; });
+  // sin cortes de diálogo: la nave se descontrola, gira y tiembla; el Make-o-matic intenta un viaje de emergencia
+  v.descontrol = { t: 0 }; v.milagro = true;
+  aviso('Make-o-matic: "¡Perdemos el control! Intentaré un viaje de emergencia... ¡agárrate!"', 4.5);
+  tono(220, 1.2, 'sawtooth', 0.05, 60);
+}
+// la nave sin control: da vueltas, echa chispas y todo se va a blanco; aparecemos cerca del planeta más cercano
+const DESCONTROL_T = 4.5;
+function moverDescontrol(v, dt, Lc) {
+  const D = v.descontrol;
+  if (!D || D.listo) return false;
+  D.t += dt;
+  v.giro = (v.giro || 0); v.ang += (5 + D.t * 1.5) * dt;
+  v.vx *= 1 - 0.6 * dt; v.vy *= 1 - 0.6 * dt;
+  camara.temblor = Math.max(camara.temblor || 0, 0.25);
+  if (Math.random() < 0.8) chispa(v.x + (Math.random() - 0.5) * 30, v.y + (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, ['#ffec27', '#ffa300', '#5f574f'][Math.floor(Math.random() * 3)], 0.6);
+  fundido.objetivo = 1; fundido.vel = 1 / (DESCONTROL_T - 1.5);
+  if (D.t >= DESCONTROL_T && fundido.a >= 0.99) {
+    D.listo = true;
+    // aparecemos sobre el planeta más cercano, ya bajando (todo sigue en blanco)
+    const dx = v.x - Lc.x, dy = v.y - Lc.y, d = Math.hypot(dx, dy) || 1;
+    v.x = Lc.x + dx / d * (Lc.r + 70); v.y = Lc.y + dy / d * (Lc.r + 70); v.vx = v.vy = 0;
+    v.ang = Math.atan2(-dy, -dx);
+    for (const b of v.barcos || []) b.arpon = null;
+    v.barcos = (v.barcos || []).filter(b => Math.hypot(b.x - v.x, b.y - v.y) > 300);
+    v.ast = (v.ast || []).filter(a => Math.hypot(a.x - v.x, a.y - v.y) > 200);
+    camara.x = v.x; camara.y = v.y;
+  }
+  return true;
+}
+// un velo blanco sobre toda la pantalla (solo para el salvamento de emergencia)
+const fundido = { a: 0, objetivo: 0, vel: 1 };
+function dibujarFundido(dt) {
+  if (fundido.objetivo > 0 && !(vuelo && vuelo.descontrol)) { fundido.objetivo = 0; fundido.vel = 0.7; } // ya en tierra (o pasó otra cosa): se aclara
+  if (fundido.objetivo > fundido.a) fundido.a = Math.min(fundido.objetivo, fundido.a + fundido.vel * dt);
+  else if (fundido.objetivo < fundido.a) fundido.a = Math.max(fundido.objetivo, fundido.a - fundido.vel * dt);
+  if (fundido.a <= 0) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = fundido.a; ctx.fillStyle = '#fff1e8'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
 }
 // piloto automático del Make-o-matic hasta el lugar más cercano
 function pilotoRescate(v, dt, Lc) {
+  if (moverDescontrol(v, dt, Lc)) return;
   if ((v.barcos || []).some(b => b.arpon && b.arpon.estado === 'enganchado')) return; // nos tiene enganchados un arpón: nos llevan hacia su barco
   const dx = Lc.x - v.x, dy = Lc.y - v.y, d = Math.hypot(dx, dy) || 1;
   const objetivo = Math.atan2(dy, dx), da = ((objetivo - v.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -939,6 +977,25 @@ function pilotoRescate(v, dt, Lc) {
   v.vx = lerp(v.vx, dx / d * vel, Math.min(1, dt)); v.vy = lerp(v.vy, dy / d * vel, Math.min(1, dt));
   if (v.remolque) { moverRemolque(v, dt); return; } // (alas.js)
   if (Math.random() < 0.4) chispa(v.x, v.y, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, '#5f5f66', 0.8);
+}
+// grietas en el casco de madera del barco de las ratas: más daño, más grietas (y más largas)
+// pos(u, w) lleva una celda del dibujo del barco (36 x 34) a la pantalla
+function dibujarGrietas(pos, frac, sem) {
+  const rng = mulberry32(sem), n = Math.ceil(clamp(frac, 0, 1) * 10);
+  ctx.lineWidth = 1; ctx.lineCap = 'square';
+  for (let i = 0; i < 10; i++) {
+    let u = 5 + rng() * 22, w = 22 + rng() * 8; // en el casco
+    const pasos = 3 + Math.floor(rng() * 4), puntos = [[u, w]];
+    let a = rng() * Math.PI * 2;
+    for (let k = 0; k < pasos; k++) { a += (rng() - 0.5) * 1.6; u += Math.cos(a) * (1 + rng() * 1.5); w += Math.sin(a) * (1 + rng() * 1.5); puntos.push([clamp(u, 3, 28), clamp(w, 21, 31)]); }
+    if (i >= n) continue; // las demás aparecen con más daño
+    const largo = Math.min(puntos.length, 2 + Math.floor((frac * 10 - i) * 2));
+    for (const [col, dx, dy, lw] of [['#f0b070', 1, 1, 1], ['#000000', 0, 0, 1.8]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+      for (let k = 0; k < largo; k++) { const [x, y] = pos(puntos[k][0], puntos[k][1]); k ? ctx.lineTo(Math.round(x) + 0.5 + dx * 0.5, Math.round(y) + 0.5 + dy * 0.5) : ctx.moveTo(Math.round(x) + 0.5 + dx * 0.5, Math.round(y) + 0.5 + dy * 0.5); }
+      ctx.stroke();
+    }
+  }
 }
 // una flechita al borde de la vista apunta a lo que se acerca y aún no se ve
 function marcarFuera(v, x, y, col) {
@@ -966,6 +1023,7 @@ function dibujarBarcosVuelo(v) {
     ctx.translate(Math.round(b.x), Math.round(b.y));
     if (b.vx < 0) ctx.scale(-1, 1);
     ctx.drawImage(BARCO_HD.cv, -im.width, -im.height, im.width * BARCO_ESC, im.height * BARCO_ESC); // al doble, como atracado (detallado, nave.js)
+    if (b.golpes > 0) dibujarGrietas((u, w) => [-im.width + u * BARCO_ESC, -im.height + w * BARCO_ESC], b.golpes / GOLPES_EXPLOTAR, b.semGrietas || (b.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
     ctx.restore();
     marcarFuera(v, b.x, b.y, '#ff004d');
     if (b.arpon) { // la cuerda y la punta del arpón
