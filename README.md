@@ -237,6 +237,12 @@ catnip, 2 quesos o 2 pescados.
 - El comerciante repara el casco por 10 de hierro y 2 de fibra vegetal. Los kioskos que llegan desde el viaje
   también pueden traer ratas detrás (35 %), y el comerciante espera a que lleguen.
 - Al acercarse a un planeta se aplica la misma luz que abajo (día, noche, cuevas), y aparece a medida que bajas.
+- Las cucatrucas pasean de pie y, para correr rápido, se acuestan en cuatro patas.
+- Algunas ratas (30 %) tienen láser: se quedan a distancia y disparan si tienen al michi a tiro (1 de vida).
+- El comerciante solo dispara si tiene una rata a tiro (cerca y sin nada sólido en medio).
+- Los láseres del michi y de la nave revientan a las ratas que flotan en el espacio y rompen los cofres que flotan:
+  su botín queda flotando y se recoge pasando con la nave.
+- El mapa espacial se acerca y aleja con dos dedos (o la rueda del mouse) y se arrastra con un dedo.
 
 ## Estructura
 

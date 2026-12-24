@@ -45,6 +45,13 @@ function actualizarFlotantes(v, dt, recoger) {
   for (const f of v.flotantes) {
     f.x += f.vx * dt; f.y += f.vy * dt; f.giro += f.vgiro * dt; f.t -= dt;
     f.vx *= 1 - 0.05 * dt; f.vy *= 1 - 0.05 * dt;
+    if (f.tipo !== 'tabla') for (const l of v.balas || []) { // el láser de la nave también les pega
+      if (l.t > 0 && f.t > 0 && Math.hypot(l.x - f.x, l.y - f.y) < (f.tipo === 'mineral' ? 0 : 7)) { l.t = 0; golpearFlotante(v, f, l.vx, l.vy); }
+    }
+    if (f.tipo === 'mineral' && recoger && v.fase === 'volar' && Math.hypot(f.x - v.x, f.y - v.y) < 26) {
+      f.t = 0; inv.bolsa[f.k] = (inv.bolsa[f.k] || 0) + 1; SFX.hierro();
+      aviso(`+1 ${MATERIALES[f.k]} a la mochila`, 1.5);
+    }
     if (f.tipo === 'tesoro' && recoger && v.fase === 'volar' && !v.rescate && Math.hypot(f.x - v.x, f.y - v.y) < 28) {
       f.t = 0;
       const partes = premiosTesoro(k => { inv.bolsa[k] = (inv.bolsa[k] || 0) + 1; }, Math.random() < 0.6);
@@ -54,6 +61,24 @@ function actualizarFlotantes(v, dt, recoger) {
   }
   v.flotantes = v.flotantes.filter(f => f.t > 0 && Math.hypot(f.x - v.x, f.y - v.y) < 3000);
 }
+// un láser (de la nave o del michi) le pega a algo que flota: la rata revienta, el cofre se rompe y suelta su botín
+function golpearFlotante(v, f, vx, vy) {
+  const al = s => (Math.random() - 0.5) * s;
+  if (f.tipo === 'rata') {
+    f.t = 0; ruidoS(0.3, 0.15, 900);
+    for (let k = 0; k < 12; k++) chispaEn(v, f.x, f.y, al(70), al(70), k % 2 ? '#c2c3c7' : '#29adff', 0.6);
+    if (Math.random() < 0.5) v.flotantes.push({ tipo: 'mineral', k: ['hierro', 'carbon', 'oro'][Math.floor(Math.random() * 3)], x: f.x, y: f.y, vx: f.vx + al(20), vy: f.vy + al(20), giro: 0, vgiro: al(4), t: 90 });
+    return;
+  }
+  if (f.tipo === 'tesoro') {
+    f.t = 0; ruidoS(0.3, 0.2, 600); SFX.golpe();
+    for (let k = 0; k < 14; k++) chispaEn(v, f.x, f.y, al(70), al(70), k % 2 ? '#ab5236' : '#ffec27', 0.6);
+    for (let k = 0; k < 10; k++) v.flotantes.push({ tipo: 'tabla', x: f.x + al(6), y: f.y + al(6), vx: f.vx + al(50), vy: f.vy + al(50), giro: Math.random() * 6, vgiro: al(8), t: 60, c: ['#ab5236', '#6b3e26', '#ffec27'][k % 3], l: 2 });
+    premiosTesoro(k => v.flotantes.push({ tipo: 'mineral', k, x: f.x, y: f.y, vx: f.vx + al(30), vy: f.vy + al(30), giro: 0, vgiro: al(4), t: 120 }), Math.random() < 0.6);
+    if (v === vuelo || MUNDO === 3) aviso('¡El cofre se rompió! Su botín quedó flotando: pasa a recogerlo', 3);
+  }
+}
+const COLOR_MINERAL = { hierro: '#c2c3c7', carbon: '#3b3b3b', polvora: '#ff004d', cristal: '#66dcc0', hojas: '#00e436', oro: '#ffec27' };
 function dibujarFlotantes(v) {
   if (!v.flotantes) return;
   for (const f of v.flotantes) {
@@ -63,6 +88,10 @@ function dibujarFlotantes(v) {
     else if (f.tipo === 'tesoro') {
       const im = SPR.cofre; ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
       if (Math.floor(tiempo * 3) % 2) { ctx.fillStyle = '#ffec27'; ctx.fillRect(-1, -Math.floor(im.height / 2) - 3, 2, 2); }
+    } else if (f.tipo === 'mineral') {
+      ctx.fillStyle = '#000'; ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillStyle = COLOR_MINERAL[f.k] || '#fff'; ctx.fillRect(-1, -1, 2, 2);
+      if (Math.floor(tiempo * 4 + f.vgiro) % 3 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(-1, -1, 1, 1); }
     } else { ctx.fillStyle = f.c; ctx.fillRect(-f.l / 2, 0, f.l, 1); }
     ctx.restore();
     if (f.tipo === 'tesoro' && v === vuelo) marcarFuera(v, f.x, f.y, '#ffec27');

@@ -204,9 +204,11 @@ function actualizarComerciante(dt) {
 function ayudarConLaser(c, dt) {
   c.tLaser = (c.tLaser || 0.8) - dt;
   if (c.tLaser > 0 || c.px === undefined) return;
-  let mejor = null, dm = 140;
-  for (const r of ratas) { if (r.fuera || r.espera > 0) continue; const d = Math.hypot(r.x - c.px, r.y - c.py); if (d < dm) { dm = d; mejor = r; } }
-  if (!mejor) return;
+  // solo dispara si tiene una rata a tiro: cerca y sin nada sólido en medio
+  let mejor = null, dm = 115;
+  const up0 = arribaLocal(c.px, c.py), ox0 = c.px + up0[0] * 4, oy0 = c.py + up0[1] * 4;
+  for (const r of ratas) { if (r.fuera || r.espera > 0) continue; const d = Math.hypot(r.x - c.px, r.y - c.py); if (d < dm && aTiro(ox0, oy0, r.x, r.y - 1)) { dm = d; mejor = r; } }
+  if (!mejor) { c.tLaser = 0.3; return; }
   c.tLaser = 1.6 + Math.random() * 0.9; // apunta con calma: las ratas alcanzan a llegar
   const up = arribaLocal(c.px, c.py), ox = c.px + up[0] * 4, oy = c.py + up[1] * 4;
   const dx = mejor.x - ox, dy = mejor.y - 1 - oy, d = Math.hypot(dx, dy) || 1;
@@ -214,6 +216,11 @@ function ayudarConLaser(c, dt) {
   c.apunta = [dx / d, dy / d]; c.tApunta = 0.4;
   tono(1100, 0.08, 'sawtooth', 0.035, 500);
   if (!c.avisoAyuda) { c.avisoAyuda = true; aviso('Comerciante: "¡Nadie roba en mi kiosko! ¡Te ayudo, michi!"', 3); }
+}
+function aTiro(x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 2);
+  for (let i = 3; i < n - 2; i++) { const t = i / n; if (solidoGato(tipo(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t)))) return false; }
+  return true;
 }
 function cercaComerciante() {
   const c = varado && varado.comerciante;

@@ -379,7 +379,7 @@ function despegarVarado() {
   }
   liberarTerreno();
   MUNDO = 2;
-  varado = null; ratas = []; laseres = []; restos = []; pepitas = []; quesoSuelto = null;
+  varado = null; ratas = []; laseres = []; restos = []; pepitas = []; quesoSuelto = null; balasRata = [];
   const pausado = V && V.vuelo;
   if (pausado) { // se retoma el mismo viaje: los asteroides, barcos y kioskos siguen donde estaban
     vuelo = pausado;
@@ -465,6 +465,7 @@ function actualizarVarado(dt) {
   actualizarRatas(dt);
   actualizarAlas(dt); // (alas.js)
   actualizarLaseres(dt);
+  actualizarBalasRata(dt); // (cucas.js)
   for (const p of restos) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }
   restos = restos.filter(p => p.t > 0);
 }
@@ -489,7 +490,7 @@ function atracarBarco(B) {
   const n = 2 + Math.floor(Math.random() * 3) + (varado.ayuda ? 3 : 0), propias = []; // con el comerciante ayudando vienen más
   for (let i = 0; i < n; i++) {
     const up = arribaLocal(B.puerta[0], B.puerta[1]);
-    propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0, vaTienda: !!varado.ayuda && i % 2 === 1 });
+    propias.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.6, giro: 0, vaTienda: !!varado.ayuda && i % 2 === 1, armada: Math.random() < 0.3 });
   }
   ratas.push(...propias);
   elegirRataAlas(propias); // una va directo a desatornillar el ala (alas.js)
@@ -612,7 +613,10 @@ function actualizarRatas(dt) {
       r.tq = 0; r.qx = r.x; r.qy = r.y;
     }
     const da = (obj[0] - r.x) * der[0] + (obj[1] - r.y) * der[1], dist = Math.abs(da);
-    let vt = dist > 3 && (r.huye || gato.vivo) ? Math.sign(da) * (r.huye ? 30 : 24) : 0;
+    // algunas ratas tienen láser: se quedan a distancia y disparan si tienen al michi a tiro (cucas.js)
+    r.apunta = r.armada && !r.huye && !r.alas && !vaC && gato.vivo && estado === 'juego' && Math.hypot(gato.x - r.x, gato.y - r.y) < 75 && aTiro(r.x + up[0] * 3, r.y + up[1] * 3, gato.x + up[0] * 2, gato.y + up[1] * 2);
+    if (r.apunta) { r.mira = Math.sign(da) || r.mira; if (r.cd <= 0) dispararRata(r, up); }
+    let vt = dist > 3 && !r.apunta && (r.huye || gato.vivo) ? Math.sign(da) * (r.huye ? 30 : 24) : 0;
     if (vt) { r.mira = Math.sign(vt); r.anim += dt; }
     const suelo = chocaGato(r.x - up[0] * 1.2, r.y - up[1] * 1.2);
     r.vu = suelo && r.vu <= 0 ? 0 : Math.max(r.vu - GRAV * dt, -120);
@@ -746,8 +750,10 @@ function dibujarEncimaVarado() {
     ctx.translate(0, 3 - im.height / 2);
     ctx.scale(r.mira > 0 ? -1 : 1, 1);
     ctx.drawImage(im, -Math.floor(im.width / 2), -Math.floor(im.height / 2));
+    if (r.armada && r.estado !== 'flota') { ctx.fillStyle = '#5f574f'; ctx.fillRect(-Math.floor(im.width / 2) - 2, 1, 3, 1); ctx.fillStyle = '#ff004d'; ctx.fillRect(-Math.floor(im.width / 2) - 3, 1, 1, 1); } // su pistolita
     ctx.restore();
   }
+  dibujarBalasRata(); // (cucas.js)
   dibujarAlasRobadas(); // (alas.js)
   for (const p of restos) {
     ctx.globalAlpha = clamp(p.t / 10, 0, 1);

@@ -72,11 +72,11 @@ function actualizarCucas(dt) {
       const dn = difX(cucas.nido, c.x);
       if (Math.abs(dn) > 30) c.mira = Math.sign(dn);
       else if (Math.random() < dt * 0.4) c.mira = -c.mira;
-      vel = Math.sin(c.t * 1.3 + c.anim * 6) > 0.2 ? 14 : 0;
-      c.pose = vel ? 'corre' : 'parada';
+      vel = Math.sin(c.t * 1.3 + c.anim * 6) > 0.2 ? 12 : 0;
+      c.pose = vel ? 'camina' : 'parada'; // pasean de pie
     } else {
       c.mira = Math.sign(dx) || c.mira;
-      if (Math.abs(dx) > 55 + c.anim * 25) { vel = 30; c.pose = 'corre'; }
+      if (Math.abs(dx) > 55 + (c.anim % 1) * 25) { vel = 58; c.pose = 'corre'; } // acostadas, en cuatro patas, corren rápido
       else {
         c.pose = c.tDisparo > 0 ? 'dispara' : 'parada';
         if (c.cd <= 0) dispararCuca(c, dx, dy);
@@ -96,11 +96,13 @@ function actualizarCucas(dt) {
     for (let k = 0; k < 3 && b.t > 0; k++) {
       b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
       if (solidoGato(tipo(Math.floor(envX(b.x)), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ffec27', 0.3); break; }
-      const rh = ratasP.find(r => !r.muerta && Math.abs(difX(b.x, r.x)) < 4 && Math.abs(b.y - (r.y - 4)) < 5);
+      const rh = b.deRata ? null : ratasP.find(r => !r.muerta && Math.abs(difX(b.x, r.x)) < 4 && Math.abs(b.y - (r.y - 4)) < 5);
       if (rh) { b.t = 0; golpearRataP(rh, b.vx); break; }
+      const ch = b.deRata ? cucas.find(c => !c.muerta && Math.abs(difX(b.x, c.x)) < 5 && b.y > c.y - 9 && b.y < c.y + 1) : null;
+      if (ch) { b.t = 0; ch.hp--; ch.golpeT = 0.25; if (ch.hp <= 0) matarCuca(ch); break; }
       if (vivo && Math.abs(difX(b.x, gato.x)) < 3.5 && Math.abs(b.y - (gato.y - 3)) < 4) {
         b.t = 0;
-        danarGato(1, 'cucas');
+        danarGato(1, b.deRata ? 'ratas' : 'cucas');
         gato.vu = 30;
         break;
       }
@@ -161,7 +163,7 @@ function dibujarCucas() {
   if (MUNDO !== 2) return;
   for (const c of cucas) {
     if (c.muerta) continue;
-    const corre = c.pose === 'corre', im = c.pose === 'dispara' ? SPR.cucaDispara : corre ? (Math.floor(c.anim * 4) % 2 ? SPR.cucaCorreA : SPR.cucaCorreB) : (Math.floor(c.t * 2) % 2 ? SPR.cucaA : SPR.cucaB);
+    const im = c.pose === 'dispara' ? SPR.cucaDispara : c.pose === 'corre' ? (Math.floor(c.anim * 4) % 2 ? SPR.cucaCorreA : SPR.cucaCorreB) : c.pose === 'camina' ? (Math.floor(c.anim * 3) % 2 ? SPR.cucaA : SPR.cucaB) : SPR.cucaA;
     ctx.save();
     ctx.translate(Math.round(c.x), Math.round(c.y) + 1);
     if (c.mira < 0) ctx.scale(-1, 1);
@@ -172,7 +174,7 @@ function dibujarCucas() {
   dibujarRatasP();
   for (const b of balasCuca) {
     const s = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / s, uy = b.vy / s;
-    ctx.fillStyle = '#ffec27';
+    ctx.fillStyle = b.deRata ? '#ff004d' : '#ffec27';
     for (let k = 0; k < 5; k++) ctx.fillRect(Math.round(b.x - ux * k), Math.round(b.y - uy * k), 1, 1);
     ctx.fillStyle = '#fff1e8'; ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
   }
@@ -198,7 +200,7 @@ function prepararRatasNaufragas() {
     const p = posNaufragio(w).p;
     for (let i = 0; i < w.nRatas; i++) {
       const x = envX(p[0] + (i - 1) * 10 + Math.random() * 5);
-      ratasP.push({ especie: 'rata', w, x, y: sueloEn(x), hp: 3, mira: 1, cd: 1, anim: Math.random(), golpeT: 0, vy: 0, t: 0, x0: p[0] });
+      ratasP.push({ especie: 'rata', armada: Math.random() < 0.3, w, x, y: sueloEn(x), hp: 3, mira: 1, cd: 1, anim: Math.random(), golpeT: 0, vy: 0, t: 0, x0: p[0] });
     }
   }
 }
@@ -215,7 +217,14 @@ function actualizarRatasP(dt) {
     let vel = 0;
     if (caza) {
       r.mira = Math.sign(dx) || r.mira;
-      if (Math.abs(dx) > 5) vel = 26;
+      if (r.armada && dist < 80 && dist > 18) { // con láser: se queda a distancia y dispara
+        if (r.cd <= 0) {
+          r.cd = 2.2 + Math.random() * 1.2;
+          const ox = r.x + r.mira * 5, oy = r.y - 4, a = Math.atan2(bl.y - 3 - oy, difX(bl.x, ox)) + (Math.random() - 0.5) * 0.3;
+          balasCuca.push({ x: ox, y: oy, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, t: 1.8, deRata: true });
+          tono(1250, 0.07, 'square', 0.03, 600);
+        }
+      } else if (Math.abs(dx) > 5) vel = 26;
       else if (r.cd <= 0 && Math.abs(bl.y - r.y) < 10) { // muerde / golpea
         r.cd = 2.4 + Math.random(); r.golpeT = 0.1;
         r.x = envX(r.x - r.mira * 9); r.vy = -55; // pega y salta hacia atrás
@@ -251,10 +260,41 @@ function dibujarRatasP() {
     if (r.muerta) continue;
     const im = Math.floor(r.anim * 8) % 2 ? SPR.ratonA : SPR.ratonB;
     ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y) + 1);
-    if (r.mira < 0) ctx.scale(-1, 1);
+    if (r.mira > 0) ctx.scale(-1, 1); // el dibujo de la rata mira a la izquierda
     if (r.golpeT > 0 && Math.floor(tiempo * 20) % 2) ctx.globalAlpha = 0.4;
     ctx.drawImage(im, -Math.floor(im.width / 2), -im.height);
+    if (r.armada) { ctx.fillStyle = '#5f574f'; ctx.fillRect(-Math.floor(im.width / 2) - 2, -6, 3, 1); ctx.fillStyle = '#ff004d'; ctx.fillRect(-Math.floor(im.width / 2) - 3, -6, 1, 1); }
     ctx.restore();
+  }
+}
+
+// ---------- ratas con láser (en la nave varada) ----------
+let balasRata = [];
+function dispararRata(r, up) {
+  r.cd = 2.2 + Math.random() * 1.2;
+  const ox = r.x + up[0] * 3, oy = r.y + up[1] * 3, a = Math.atan2(gato.y + up[1] * 2 - oy, gato.x + up[0] * 2 - ox) + (Math.random() - 0.5) * 0.3;
+  balasRata.push({ x: ox, y: oy, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, t: 1.6 });
+  tono(1250, 0.07, 'square', 0.03, 600);
+  if (!balasRata.avisada) { balasRata.avisada = true; aviso('¡Cuidado! Esa rata tiene un láser', 2.5); }
+}
+function actualizarBalasRata(dt) {
+  for (const b of balasRata) {
+    for (let k = 0; k < 3 && b.t > 0; k++) {
+      b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
+      if (solidoGato(tipo(Math.floor(b.x), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ff004d', 0.3); break; }
+      const up = arribaLocal(gato.x, gato.y);
+      if (gato.vivo && Math.hypot(b.x - (gato.x + up[0] * 2), b.y - (gato.y + up[1] * 2)) < 4) { b.t = 0; danarGato(1, 'ratas'); break; }
+    }
+    b.t -= dt;
+  }
+  balasRata = balasRata.filter(b => b.t > 0);
+}
+function dibujarBalasRata() {
+  for (const b of balasRata) {
+    const s = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / s, uy = b.vy / s;
+    ctx.fillStyle = '#ff004d';
+    for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(b.x - ux * k), Math.round(b.y - uy * k), 1, 1);
+    ctx.fillStyle = '#ffccaa'; ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
   }
 }
 

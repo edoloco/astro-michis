@@ -131,8 +131,8 @@ function dibujarMapaGps() {
   if (vuelo) { xs.push(vuelo.x); ys.push(vuelo.y); }
   let x0 = Math.min(...xs, 0), x1 = Math.max(...xs, 0), y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 0);
   const m = 200; x0 -= m; x1 += m; y0 -= m; y1 += m;
-  const s = Math.min((w - 16) / (x1 - x0), (h - 16) / (y1 - y0));
-  const ox = w / 2 - (x0 + x1) / 2 * s, oy = h / 2 - (y0 + y1) / 2 * s;
+  const s = Math.min((w - 16) / (x1 - x0), (h - 16) / (y1 - y0)) * gpsZoom.z; // zoom con dos dedos (o la rueda)
+  const ox = w / 2 - (x0 + x1) / 2 * s + gpsZoom.px, oy = h / 2 - (y0 + y1) / 2 * s + gpsZoom.py;
   const P = (x, y) => [ox + x * s, oy + y * s];
   gpsEsc = { ox, oy, s };
   // espacio explorado: un poco menos oscuro, con estrellas
@@ -165,16 +165,55 @@ function dibujarMapaGps() {
   c.strokeStyle = '#c2c3c7'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
 }
 let gpsEsc = { ox: 0, oy: 0, s: 1 };
+// zoom y arrastre del mapa: dos dedos acercan o alejan, un dedo lo mueve, un toque elige un lugar
+const gpsZoom = { z: 1, px: 0, py: 0 }, gpsDedos = new Map();
+let gpsGesto = null;
+const enGps = e => { const b = gcv.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * gcv.width, (e.clientY - b.top) / b.height * gcv.height]; };
+function zoomGpsEn(mx, my, f) {
+  const z0 = gpsZoom.z, z1 = clamp(z0 * f, 1, 10), k = z1 / z0, w = gcv.width, h = gcv.height;
+  gpsZoom.px = (mx - w / 2) - ((mx - w / 2) - gpsZoom.px) * k; gpsZoom.py = (my - h / 2) - ((my - h / 2) - gpsZoom.py) * k;
+  gpsZoom.z = z1;
+  if (z1 === 1) { gpsZoom.px = gpsZoom.py = 0; }
+  dibujarMapaGps();
+}
 gcv.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  const b = gcv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * gcv.width, y = (e.clientY - b.top) / b.height * gcv.height;
+  try { gcv.setPointerCapture(e.pointerId); } catch (er) { /* nada */ }
+  gpsDedos.set(e.pointerId, enGps(e));
+  if (gpsDedos.size === 1) gpsGesto = { tipo: 'toque', ini: enGps(e), movio: false };
+  else if (gpsDedos.size === 2) { const [a, b] = [...gpsDedos.values()]; gpsGesto = { tipo: 'pinza', d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; }
+});
+gcv.addEventListener('pointermove', e => {
+  if (!gpsDedos.has(e.pointerId) || !gpsGesto) return;
+  const ant = gpsDedos.get(e.pointerId), p = enGps(e);
+  gpsDedos.set(e.pointerId, p);
+  if (gpsGesto.tipo === 'pinza' && gpsDedos.size >= 2) {
+    const [a, b] = [...gpsDedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    zoomGpsEn((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / gpsGesto.d); gpsGesto.d = d;
+  } else if (gpsGesto.tipo === 'toque') {
+    if (Math.hypot(p[0] - gpsGesto.ini[0], p[1] - gpsGesto.ini[1]) > 4) gpsGesto.movio = true;
+    if (gpsGesto.movio && gpsZoom.z > 1) { gpsZoom.px += p[0] - ant[0]; gpsZoom.py += p[1] - ant[1]; dibujarMapaGps(); }
+  }
+});
+const soltarGps = e => {
+  if (!gpsDedos.has(e.pointerId)) return;
+  const p = gpsDedos.get(e.pointerId);
+  gpsDedos.delete(e.pointerId);
+  if (gpsGesto && gpsGesto.tipo === 'toque' && !gpsGesto.movio && e.type === 'pointerup') elegirEnGps(p[0], p[1]);
+  if (!gpsDedos.size) gpsGesto = null;
+  else if (gpsGesto && gpsGesto.tipo === 'pinza') gpsGesto = { tipo: 'toque', ini: [...gpsDedos.values()][0], movio: true }; // queda un dedo: arrastra
+};
+gcv.addEventListener('pointerup', soltarGps);
+gcv.addEventListener('pointercancel', soltarGps);
+gcv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = enGps(e); zoomGpsEn(x, y, e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
+function elegirEnGps(x, y) {
   let mejor = null, dm = 40;
   for (const id of mapa.vistos) {
     const L = LUGARES[id], d = Math.hypot(gpsEsc.ox + L.x * gpsEsc.s - x, gpsEsc.oy + L.y * gpsEsc.s - y);
     if (d < dm) { dm = d; mejor = id; }
   }
   if (mejor) { gpsSel = mejor; SFX.bip(); pintarGps(); }
-});
+}
 function marcarDestino() {
   if (gpsSel === lugarActual && !vuelo) { SFX.no(); $('gps-texto').textContent = 'Ya estamos aquí. Elige otro lugar.'; return; }
   mapa.destino = gpsSel; SFX.comprar();

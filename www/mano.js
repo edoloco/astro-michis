@@ -58,6 +58,13 @@ function laserAEntidades(l) {
     if (Math.random() < 0.4) soltarPepita(ax, ay, ['hierro', 'carbon', 'cristal', 'polvora'][Math.floor(Math.random() * 4)], 0, 0);
     return true;
   }
+  if (v && v.flotantes) for (const f of v.flotantes) { // ratas y cofres que flotan en el espacio (espacio.js)
+    if (f.t <= 0 || (f.tipo !== 'rata' && f.tipo !== 'tesoro')) continue;
+    const [fx, fy] = aLocal(f.x, f.y);
+    if (Math.hypot(fx - l.x, fy - l.y) > 6) continue;
+    golpearFlotante(v, f, l.vx, l.vy);
+    return true;
+  }
   return false;
 }
 function actualizarComidasSueltas(dt) {
