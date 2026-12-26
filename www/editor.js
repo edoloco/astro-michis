@@ -274,7 +274,7 @@ function aceptarEd() {
     o.vy = 0; o.tRev = 0; muebles.push(o);
     if (esPuerta(o)) { if (o.ab === undefined) o.ab = true; if (!o.ab) cerrarHoja(o); }
     refrescarFrente(); SFX.comprar(); cerrarEditor(); guardarPartida();
-    aviso(o.comp === 'cerradura' ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
+    aviso(o.comp === 'cerradura' ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.item === 'carbon' ? 'Dispárale con el láser para encenderlo. Apóyalo en metal' : o.item === 'queso' ? 'Dispárale con el láser para fundirlo' : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
   }
 }
 function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
@@ -320,6 +320,7 @@ function recogerElegido() {
   decirEd(`${o.n} a la mochila`); armarBotones();
 }
 function desarmarElegido() {
+  if (ed.sel.item) { recogerElegido(); return; } // un material no se desarma
   const o = sacarElegido(), q = costoDibujo(o.d);
   soltarCosas(o); pagar({ mat: q.mat.map(v => -v), tinte: {} }); // vuelve el material, la pintura no
   SFX.viga(); ed.sel = null; guardarPartida();

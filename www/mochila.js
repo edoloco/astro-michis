@@ -139,7 +139,7 @@ const COLUMNAS = 9, FILAS_MOCHILA = 3;
 // todo lo que el michi lleva encima: objetos, tablas y cuerda, y los minerales sin entregar
 function llevaEncima() {
   const r = {};
-  for (const k in OBJETOS) { const n = OBJETOS[k].cant(); if (n > 0) r[k] = OBJETOS[k].sinCantidad ? '' : n; }
+  for (const k in OBJETOS) { if (OBJETOS[k].material) continue; const n = OBJETOS[k].cant(); if (n > 0) r[k] = OBJETOS[k].sinCantidad ? '' : n; }
   if (!nave.descubierta && inv.fibra > 0) r.fibra = inv.fibra; // antes de conocer al Make-o-matic no hay dónde guardarla
   for (const k of ['ramas', 'cuerda', 'huevo']) if (inv[k] > 0) r[k] = inv[k];
   for (const k in MATERIALES) if (inv.bolsa[k] > 0) r[k] = inv.bolsa[k];
@@ -163,7 +163,8 @@ function infoItem(id, guardado) {
   if (!id) return `Toca un objeto para llevarlo en la mano. Arrástralo para cambiarlo de casilla.`;
   const o = OBJETOS[id], uso = USO_ITEM[id] || (o && o.imagen ? 'Lo construiste tú: se coloca donde quieras.' : '');
   let t = '';
-  if (guardado) t = uso || 'Lo usa el Make-o-matic para transmutar.';
+  if (o && inv.sel === id && objetoAqui(id) && (o.material || COMIBLES.includes(id))) t = o.material ? `En la mano: se coloca con ${tecla('X')}. ${uso}` : MUNDO === 3 ? uso : `En la mano: toca ${tecla('X')} para comerlo, mantenlo para colocarlo.`;
+  else if (guardado) t = uso || 'Lo usa el Make-o-matic para transmutar.';
   else if (o) t = !objetoAqui(id) ? `${uso} Aquí no se puede usar.` : inv.sel === id ? `En la mano: se usa con ${tecla('X')}. ${uso}` : uso;
   else if (id in MATERIALES) t = 'Se pierde si mueres: entrégalo al Make-o-matic.';
   else t = uso;
@@ -186,7 +187,12 @@ const vistaMochila = {
     return h + `</div><div class="v-info">${infoItem(id, guardado)}</div>`;
   },
   tocar(f) {
-    if (f.startsWith('g:')) { lista.ver = f; SFX.bip(); return; }
+    if (f.startsWith('g:')) { // un material guardado también se puede llevar en la mano para colocarlo
+      const g = f.slice(2);
+      if (OBJETOS[g] && inv.sel === g && lista.ver === f) { SFX.bip(); cerrarLista(); return; }
+      lista.ver = f; if (OBJETOS[g] && objetoAqui(g)) inv.sel = g;
+      SFX.bip(); return;
+    }
     const k = inv.casillas[+f.slice(1)];
     if (k && inv.sel === k && lista.ver === f) { SFX.bip(); cerrarLista(); return; } // otro toque a lo que ya está en la mano: a jugar
     lista.ver = k ? f : '';

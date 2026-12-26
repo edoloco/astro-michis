@@ -252,3 +252,9 @@ canvas { image-rendering: pixelated; }
 .dlg-op { font: inherit; font-size: calc(var(--u) * 6.5); font-weight: 800; color: #fff; text-shadow: inherit; background: #3a3b49; border: calc(var(--u) * 1) solid #12121a; min-height: calc(var(--u) * 16); padding: 0 calc(var(--u) * 4); cursor: pointer; }
 .dlg-op.sel { border-color: #ffc845; }
 .dlg-op:active { background: #784a30; }
+
+/* las indicaciones y los avisos van arriba, entre la mochila y la pausa, para no tapar la acción (en vuelo quedan al centro) */
+#indicaciones { display: contents; }
+#hud:not(.oculto) ~ #indicaciones { position: absolute; z-index: 3; left: calc(var(--u) * 72); top: calc(var(--u) * 3); width: calc(50% - var(--u) * 82); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 3); pointer-events: none; }
+#hud:not(.oculto) ~ #indicaciones > div { position: static; transform: none; animation: none; white-space: normal; font-size: calc(var(--u) * 6.5); line-height: 1.2; padding: calc(var(--u) * 1.5) calc(var(--u) * 3); text-align: left; max-width: 100%; box-sizing: border-box; }
+#hud:not(.oculto) ~ #indicaciones > .oculto { display: none; }

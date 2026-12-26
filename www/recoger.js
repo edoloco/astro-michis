@@ -26,6 +26,7 @@ function registrarMuebles() { // OBJETOS refleja lo que hay en inv.muebles
   mueblesReg = inv.muebles; nReg = (inv.muebles || []).length;
 }
 function guardarMueble(o) {
+  if (o.item) { recogerCosa(o); return; } // (materiales.js)
   quitarMuebles(m => m === o);
   soltarCosas(o);
   aMochila(o);
@@ -38,7 +39,7 @@ function aMochila(o) {
   if (!objetoUsable(inv.sel)) inv.sel = claveMueble(o);
   SFX.guardar();
 }
-function sacarDeMochila(o) { inv.muebles = inv.muebles.filter(m => m !== o); registrarMuebles(); }
+function sacarDeMochila(o) { if (o.item) { gastarCosa(o.item); return; } inv.muebles = inv.muebles.filter(m => m !== o); registrarMuebles(); }
 
 // ---------- andamios y vigas ----------
 function despejarCelda(i) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); repintarVecinas(i); if (MUNDO === 2) despertarAgua(i); }
@@ -98,7 +99,7 @@ function recogerTorreta() {
 // ---------- mantener A ----------
 function objetoAlLado(cerca) { // { q, nombre, tomar } de lo que se recogería ahora
   if (MUNDO === 3 || !PLANO || !gato.vivo || (cerca && cerca !== 'mueble' && cerca !== 'torreta')) return null;
-  const mueble = o => ({ q: 'mueble', nombre: o.n.toLowerCase(), tomar: () => guardarMueble(o) });
+  const mueble = o => o.item && o.fuego > 0 ? { q: 'fuego', verbo: 'apagar', nombre: o.n.toLowerCase(), tomar: () => apagarCosa(o) } : ({ q: 'mueble', nombre: o.n.toLowerCase(), tomar: () => guardarMueble(o) });
   if (cerca === 'mueble') { const o = muebleCerca(); return o ? mueble(o) : null; }
   if (cerca === 'torreta') return { q: 'torreta', nombre: 'torreta', tomar: recogerTorreta };
   const a = andamioCerca();
@@ -110,6 +111,7 @@ function objetoAlLado(cerca) { // { q, nombre, tomar } de lo que se recogería a
 }
 function actualizarRecoger(dt, cerca) { // devuelve el texto del cartel (o '')
   registrarMuebles();
+  actualizarUsoLargo(dt); // (materiales.js)
   const quieto = Math.hypot(ent.x, ent.y) < 0.3;
   quietoT = quieto ? quietoT + dt : 0;
   if (!ent.a || !quieto) { recoge = null; if (guardarLuego) { guardarLuego = false; guardarPartida(); } }
@@ -127,12 +129,12 @@ function actualizarRecoger(dt, cerca) { // devuelve el texto del cartel (o '')
   if (!ob) return '';
   if (cerca) return ` · mantén ${tecla('A')}: recoger`;
   if (quietoT < 0.7 || (ob.q !== 'mueble' && (mapa.recogio || 0) >= 8)) return ''; // cuando ya se sabe, el cartel no estorba al trepar
-  return `Mantén ${tecla('A')}: recoger ${ob.nombre}`;
+  return `Mantén ${tecla('A')}: ${ob.verbo || 'recoger'} ${ob.nombre}`;
 }
 function colocarDeMochila() { // X con un objeto en la mano: se abre la vista para ubicarlo
   const o = porColocar;
   porColocar = null;
-  if (!o || !puedeConstruir()) return false;
+  if (!o || !PLANO || MUNDO === 3 || estado !== 'juego') return false;
   gato.sentado = null;
   o.x = Math.round(gato.x + (gato.miraLocal[0] < 0 ? -o.w - 6 : 6)); o.y = Math.round(gato.y + 3 - o.h);
   abrirColocar(null, o, true);
