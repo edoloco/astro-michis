@@ -382,11 +382,11 @@ function recogerMadera() {
   if (!w) return;
   const n = Math.min(3, maderaQueda(w));
   w.madera = maderaQueda(w) - n;
-  inv.bolsa.madera = (inv.bolsa.madera || 0) + n;
+  inv.ramas += n; // son tablas, igual que las de los árboles y las ramitas
   SFX.rama();
   const { p, up } = posNaufragio(w);
   for (let k = 0; k < 10; k++) particula(p[0] + up[0] * 6, p[1] + up[1] * 6, (Math.random() - 0.5) * 40, -Math.random() * 30, '#ab5236', 0.6);
-  aviso(w.madera > 0 ? `+${n} madera del naufragio` : `+${n} madera. Del barco ya no queda nada útil`, 2);
+  aviso(w.madera > 0 ? `+${n} tablas del naufragio` : `+${n} tablas. Del barco ya no queda nada útil`, 2);
   guardarPartida();
 }
 function cercaNaufragio() {

@@ -505,7 +505,7 @@ function prepararLlegada(desdeGuardado) {
     ['michi', '¡Qué lindo! Hay pasto, agua y árboles... ¡Y en el lago nada un PEZ! ¡Tengo tanta hambre!'],
     ['robot', 'Tiene atmósfera y sol, así que el panel solar cargará igual. Para reparar la nave necesito HIERRO y CARBÓN.'],
     ['robot', 'Bajo tierra también hay pólvora, hojas... y LAVA. ¡No la toques o te quemarás! Y si cavas bajo un lago, el agua se escurre.'],
-    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. De los árboles puedes sacar ramas y yo te hago más.'],
+    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. De los árboles puedes sacar tablas y yo te hago más.'],
   ], () => aviso(desdeGuardado ? 'Busca hierro y carbón bajo tierra' : '¡Atrapa el pez del lago!', 3));
 }
 
@@ -665,7 +665,7 @@ function arbolCerca() {
 function recogerArbol() {
   if (!arbolSel) return;
   arbolSel.cd = 30; inv.ramas += 2; SFX.rama();
-  aviso('+2 ramas', 1.4);
+  aviso('+2 tablas', 1.4);
 }
 function textoPista2() {
   for (const a of arboles) if (a.cd > 0) a.cd -= 0.25; // (se llama cada 0,25 s)

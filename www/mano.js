@@ -38,6 +38,7 @@ SPR.pezCocido = hacerSprite(SPRITES.pezCocido);
 let comidasSueltas = [];
 function laserAEntidades(l) {
   if (laserACucas(l)) return true; // (cucas.js)
+  if (disparoAMueble(l)) return true; // (construccion.js)
   if (MUNDO === 2) for (const p of peces) {
     if (p.comido || Math.hypot(p.x - l.x, p.y - l.y) > 5) continue;
     p.comido = true; p.espera = 90;

@@ -16,7 +16,7 @@ let mapa = mapaNuevo();
 let lugarActual = 'asteroide';
 let reveladoSet = new Set();
 // un lugar visto pero no visitado aún no tiene nombre
-const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) ? LUGARES[id].nombre0 : 'Lugar desconocido');
+const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) || LUGARES[id].vecino ? LUGARES[id].nombre0 : 'Lugar desconocido');
 
 function reiniciarMapa() {
   mapa = mapaNuevo(); lugarActual = 'asteroide'; reveladoSet = new Set();
@@ -149,7 +149,7 @@ function dibujarMapaGps() {
   for (const [x, y] of mapa.ruta) { const [a, b] = P(x, y); c.fillRect(Math.round(a), Math.round(b), 1, 1); }
   c.font = 'bold 7px sans-serif'; c.textAlign = 'center';
   for (const id of mapa.vistos) {
-    const L = LUGARES[id], [a, b] = P(L.x, L.y), r = Math.max(4, L.r * s), visto = mapa.visitados.includes(id);
+    const L = LUGARES[id], [a, b] = P(L.x, L.y), r = Math.max(4, L.r * s), visto = mapa.visitados.includes(id) || !!L.vecino;
     c.fillStyle = L.color; c.beginPath(); c.arc(a, b, r, 0, Math.PI * 2); c.fill();
     c.strokeStyle = '#1d2b53'; c.lineWidth = 1.5; c.stroke();
     if (id === 'verde') { c.fillStyle = '#29adff'; c.beginPath(); c.arc(a - r * 0.3, b - r * 0.2, r * 0.35, 0, Math.PI * 2); c.fill(); }
@@ -404,7 +404,7 @@ function actualizarVueloLibre(dt) {
     else if (terrenoCargado && dCerca > 1100) liberarTerreno();
     // al llegar a un lugar, la nave aterriza sola
     if (dCerca < 30 && terrenoDe === cerca && v.t > 2) {
-      const [lx, ly] = aLocal(v.x, v.y), p = superficie(anguloDe(lx, ly)), up = arribaEspacio(p[0], p[1]), upL = arribaLocal(p[0], p[1]);
+      const [lx, ly] = aLocal(v.x, v.y), p = superficie(anguloLibre(anguloDe(lx, ly))), up = arribaEspacio(p[0], p[1]), upL = arribaLocal(p[0], p[1]);
       const rUp = Math.atan2(up[0], -up[1]);
       const cara = Math.cos(v.ang - camara.ang) < 0 ? -1 : 1;
       v.fase = 'aterrizaje'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y; v.a0 = v.ang;
@@ -596,7 +596,8 @@ function continuarPartida(d) {
   }
   nave.descubierta = true;
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
-  Object.assign(inv, d.inv || {});
+  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false }, d.inv || {});
+  if (!inv.tablasOk) { inv.ramas = (inv.ramas || 0) + (inv.madera || 0); inv.madera = 0; inv.tablasOk = true; } // la madera de los naufragios ahora son tablas
   inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
   varado = null; ratas = []; pepitas = [];
   inv.pxHierro = inv.pxPolvora = inv.pxCarbon = inv.pxHojas = 0;

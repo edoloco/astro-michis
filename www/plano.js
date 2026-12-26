@@ -56,7 +56,8 @@ function enrollarImagen(exterior) {
     const u = Math.floor(xDeAngulo(Math.atan2(dy, dx))) % W, v = Math.floor(CY - d);
     if (v < 0 || v >= H) continue;
     const i = v * W + u;
-    if (exterior) { if (dentro[i]) p[y * n + x] = T[i] === CORTEZA || T[i] === PASTO ? colExtra[i] : c1; }
+    if (!exterior && fachada && fachada.px[i]) p[y * n + x] = fachada.px[i]; // las fachadas de los refugios (construccion.js)
+    else if (exterior) { if (dentro[i]) p[y * n + x] = T[i] === CORTEZA || T[i] === PASTO ? colExtra[i] : c1; }
     else p[y * n + x] = px[i];
   }
   c.putImageData(im, 0, 0);

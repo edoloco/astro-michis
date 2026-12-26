@@ -33,6 +33,32 @@ const TIPOS = {
   ruinas: { nombre: 'Planeta de ruinas', r: [150, 210], sup: ['#c9a878', '#b89868', '#d8b888'], tierra: ['#9a7a5a', '#8a6c50', '#a88866'], prof: ['#6a5040', '#5f4838', '#745a48'],
     atm: [220, 190, 150], lejos: '#b89868', min: { hierro: 20, cristal: 10, polvora: 10 }, ruinas: 9, lagos: 0, lava: 3, rocas: 14, arboles: 2, relieve: 4 },
 };
+// los planetitas de los vecinos (vecinos.js): siempre están cerca del asteroide hogar
+Object.assign(TIPOS, {
+  construccion: { nombre: 'Planeta en construcción', r: [90, 90], sup: ['#3a3b49', '#3a3b49', '#24242f'], tierra: ['#8a573e', '#8a573e', '#683e33'], prof: ['#515870', '#353850', '#515870'],
+    atm: [250, 215, 180], lejos: '#d98f6c', min: { hierro: 16, carbon: 6 }, lagos: 0, lava: 0, rocas: 0, arboles: 0, relieve: 0 },
+  arcoiris: { nombre: 'Planeta arcoíris', r: [90, 90], sup: ['#dd3f40', '#ffc845', '#62a644', '#5a94de'], tierra: ['#ee96a4', '#ffc9c6'], prof: ['#7f43ae', '#b26ce2'],
+    atm: [200, 220, 255], lejos: '#ee96a4', min: { cristal: 8, hojas: 8 }, lagos: 1, lava: 0, rocas: 0, arboles: 4, relieve: 1 },
+});
+const VECINOS = [
+  { id: 'construccion', tipo: 'construccion', semilla: 789, a: 2.35, clima: { ciclo: 'dia', eventos: [], montanas: false, fondo: 'ciudad', cielo: ['#c98d7a', '#f0c8a4', '#f7e0c4'] } },
+  { id: 'arcoiris', tipo: 'arcoiris', semilla: 790, a: -2.45, clima: { ciclo: 'dia', eventos: [], montanas: false, fondo: 'arcoiris', cielo: ['#5a94de', '#88c8f2', '#ffe2ee'] } },
+];
+// se suman al final, sin gastar azar: los demás lugares del universo no cambian
+function sumarVecinos(U) {
+  for (const v of VECINOS) {
+    const r = TIPOS[v.tipo].r[0]; let mejor = null;
+    for (let k = 0; k < 24; k++) for (const d of [600, 680, 760]) { // el sitio con más espacio, cerca del ángulo que le toca
+      const a = v.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.06, x = Math.round(Math.cos(a) * d), y = Math.round(Math.sin(a) * d);
+      let aire = 1e9; for (const id in U) aire = Math.min(aire, Math.hypot(U[id].x - x, U[id].y - y) - U[id].r - r);
+      const nota = Math.min(aire, 330) - k * 2;
+      if (!mejor || nota > mejor.nota) mejor = { nota, x, y };
+    }
+    const T0 = TIPOS[v.tipo];
+    U[v.id] = { id: v.id, x: mejor.x, y: mejor.y, r, tipo: v.tipo, atm: T0.atm, color: T0.lejos, nombre0: T0.nombre, semilla: v.semilla, riqueza: 1, vecino: true, clima: v.clima };
+  }
+  return U;
+}
 // donde hay plantas o agua líquida siempre hay aire (el hielo no cuenta)
 function conVida(T0, atm) { return (T0.arboles > 0 || T0.lagos > 0 || T0.oceano) && T0 !== TIPOS.helado ? (T0.atm || [120, 190, 255]) : atm; }
 // los tipos de los lugares extra (de p18 en adelante), con su propio azar para no tocar los anteriores
@@ -98,7 +124,7 @@ function generarUniverso(semilla) {
       break;
     }
   }
-  return U;
+  return sumarVecinos(U);
 }
 
 // imagen para ver un lugar de lejos
@@ -128,6 +154,7 @@ function imagenLejanaBase(L) {
   if (L.tipo === 'jungla') manchas('#127a30', 18, 7), manchas('#3aa335', 10, 4);
   if (L.tipo === 'pantano') manchas('#1d8fe0', 10, 5), manchas('#40402f', 8, 6);
   if (L.tipo === 'tundra') manchas('#ffffff', 14, 7), manchas('#abcbe2', 6, 5);
+  if (L.vecino) pintarVecinoLejos(L, x, m, r); // (vecinos.js)
   if (L.tipo === 'ruinas') manchas('#6a5040', 12, 4);
   return c;
 }
@@ -243,5 +270,6 @@ function generarPlanetaAleatorio(L) {
   for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
   casa.x = Math.round(CX); casa.y = superficie(-Math.PI / 2)[1];
+  if (L.vecino) decorarVecino(L); // (vecinos.js)
   for (let i = 0; i < N; i++) pintar(i);
 }

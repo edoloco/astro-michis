@@ -23,9 +23,9 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 1. Al empezar a cavar, el asteroide se ve **partido por la mitad** (vista de corte). La cámara sigue de cerca al michi y **gira con él**: abajo siempre es el centro del asteroide, por dentro y por fuera. El interior se va revelando a medida que excavas.
 2. Cavas como en *Liero*: mantén **A** y apunta con el joystick.
 3. Los michis de asteroide **no escalan paredes**: solo caminan y saltan (**B**). Para salir de un pozo hondo hacen falta **andamios**.
-4. En la superficie hay **ramas secas** (vuelven a crecer con el tiempo) y una **mesa de trabajo**:
-   - 2 ramas → 1 cuerda
-   - 2 ramas + 1 cuerda → 2 andamios de madera
+4. En la superficie hay **ramitas** que dan **tablas** (vuelven a crecer con el tiempo) y una **mesa de trabajo**:
+   - 2 tablas → 1 cuerda
+   - 2 tablas + 1 cuerda → 2 andamios de madera
 5. Los **andamios** se ponen con **X**, se apilan uno encima de otro y se suben con el joystick.
 6. Las **rocas caen hacia el centro** del asteroide: si cavas debajo de ellas primero **vibran** y luego **caen**.
    Si te caen encima, el michi muere y **pierde lo que lleva en la mochila** (lo encontrado en esa incursión).
@@ -70,7 +70,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
 - Al cavar se limpian los pedacitos sueltos de 1 píxel que trababan al michi, y puede subir escalones de hasta 4 píxeles.
 - En el tutorial la nave está siempre al fondo, sobre el núcleo. Al encontrarla, el Make-o-matic te da **50 andamios** para subir
-  y te enseña que, si le traes materiales, él fabrica cosas por ti (por ejemplo 2 andamios con 3 ramas).
+  y te enseña que, si le traes materiales, él fabrica cosas por ti (por ejemplo 2 andamios con 3 tablas).
 - Debajo del mundo plano todo es negro, para que no se vea el núcleo que falta.
 
 - Con la nave rota y el piloto automático, las ratas igual pueden engancharte y abordarte. Si les ganas, el Make-o-matic
@@ -98,7 +98,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 ## Naufragios
 
 - Un barco de ratas que cae en un planeta queda **destrozado**: el casco partido, los mástiles tirados y tablas sueltas.
-- Además del cofre, junto al barco puedes sacar **madera** con **A** (15 en total, de a 3).
+- Además del cofre, junto al barco puedes sacar **tablas** con **A** (15 en total, de a 3).
 
 ## Las alas de la nave
 
@@ -111,7 +111,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 
 ## Mundo 2: el planeta verde
 
-1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar ramas (vuelven a crecer).
+1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar tablas (vuelven a crecer).
    La nave cae junto a un lago con un **pez**: ¡Michi lo atrapa y se lo come! (después aparecen más).
    El agua está hecha de partículas: si cavas bajo un lago, se escurre por los túneles.
 2. Bajo tierra hay **hierro**, **carbón**, **hojas**, **pólvora** y bolsas de **lava** (¡quema!). El núcleo vuelve a ser de obsidiana.
@@ -179,7 +179,7 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 
 - Sin torreta, cada planeta queda como lo dejaste: hoyos, túneles, andamios, vigas, rocas caídas y minerales sacados
   siguen ahí en la próxima visita (`www/regen.js` guarda solo la diferencia con el terreno recién generado).
-- **Torreta de regeneración** (antena tesla) en el Make-o-matic: 4 cristal + 10 ramas + 4 cuerda + 3 hierro. Se pone con
+- **Torreta de regeneración** (antena tesla) en el Make-o-matic: 4 cristal + 10 tablas + 4 cuerda + 3 hierro. Se pone con
   X sobre suelo firme, una por planeta. Con A se enciende o se apaga; encendida, el planeta está como nuevo en cada visita.
 - El Make-o-matic muestra lo que puedes fabricar con lo que tienes y lo de la misión en curso, con lo que te falta.
 - Estilo «Detallado» también en el espacio (`www/cosmos.js`): nebulosas tramadas, estrellas de la paleta, planetas y
@@ -196,7 +196,7 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
 - Luces en el espacio: halos tramados en la turbina, los disparos, el láser, las chispas y las explosiones, en vuelo y
   en la nave varada.
 - Los lugares sin atmósfera muestran el espacio de fondo (sin montañas ni nubes); arena y remolinos solo en planetas de
-  arena. Solo quedan naufragios de los barcos que te seguían; echan humo hasta que sacas toda su madera.
+  arena. Solo quedan naufragios de los barcos que te seguían; echan humo hasta que sacas todas sus tablas.
 
 ## Mundo abierto: llegar a un planeta sin cortes
 
@@ -260,6 +260,25 @@ catnip, 2 quesos o 2 pescados.
 - Volando, la batería solar no se carga aparte: la energía que se ve es la que hay.
 - Al pasar cerca de un planeta con cucatrucas, a veces hay un barco de ratas dando vueltas y peleando con ellas
   (láseres amarillos desde el suelo, cañonazos rojos desde el barco). Si te acercas mucho, viene por ti.
+
+## Construir en pixel art (`www/construccion.js`, `www/editor.js`, `www/vecinos.js`)
+
+- Cerca del asteroide inicial hay dos planetas pequeños: el **planeta en construcción**, donde **Constructo Cat** enseña a
+  construir (sin hablar con él no aparece el botón **Construir**) y regala los planos de la ventana, la silla y la puerta,
+  y el **planeta arcoíris**, donde **Picto-Miau** hace pigmentos con oro y el material que da el color (un bote tiñe
+  8000 píxeles de madera).
+- Los píxeles de construcción miden lo mismo que los del michi. Materiales en el Make-o-matic: 1 tabla = 9 de madera,
+  1 hierro = 9 de metal, 1 cristal = 9 de vidrio.
+- Herramientas: lápiz, cubo, goma, mover, deshacer, rehacer, malla y zoom (también con dos dedos).
+- **Paredes** en tres capas: *frente* (fachada), *dentro* (paredes laterales y techo, son sólidas) y *atrás* (pared del
+  fondo). La madera natural es más oscura mientras más atrás. Se pinta después de armarla.
+- Al entrar, la fachada desaparece y lo de afuera se oscurece en degradado; al salir reaparece.
+- No se puede encerrar un espacio: siempre queda un paso para el michi. Solo las puertas cierran.
+- **Objetos**: *sueltos* (caen al suelo) o *anclados* (se fijan atrás, dentro o al frente). Usos: *montable* (sentarse),
+  *repisa* (guardar cosas en los huecos y encima) y *cerradura* (puerta: cerrada se ve su última línea de la derecha).
+  Una pieza anclada dentro y sin uso sirve de escalera. Se guardan como planos y se arman solos si alcanza el material;
+  al desarmarlos se recupera.
+- La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 
 ## Estructura
 

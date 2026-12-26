@@ -11,7 +11,8 @@ let T0base = null, baseDe = null, baseMapa = null, rocas0 = [];
 const CON_COLOR = t => t !== VACIO && t !== TUNEL && t !== TIERRA; // celdas puestas que guardan su color
 
 // justo después de generar un lugar: se recuerda cómo era y se le aplica lo que le hiciste
-function restaurarCambios(id) {
+function restaurarCambios(id) { restaurarTerreno(id); restaurarConstrucciones(id); } // (construccion.js)
+function restaurarTerreno(id) {
   T0base = T.slice(); baseDe = id; baseMapa = mapa;
   rocas0 = rocas.map(b => [b.ox, b.oy]);
   const tor = torretaDe(id);
@@ -53,13 +54,14 @@ function restaurarCambios(id) {
 function anotarCambios() {
   const id = baseDe;
   if (!id || id !== terrenoDe || baseMapa !== mapa || !T0base || T0base.length !== T.length || MUNDO === 3) return;
+  anotarConstrucciones(id); // lo construido se guarda aparte: la torreta no lo borra
   if (!mapa.cambios) mapa.cambios = {};
   const tor = torretaDe(id);
   if (tor && tor.activa) { delete mapa.cambios[id]; return; } // igual se va a regenerar
   const partes = [];
   let ult = 0;
   for (let i = 0; i < T.length; i++) {
-    const t = T[i];
+    const t = T[i] > CRISTAL ? (dentro[i] ? TUNEL : VACIO) : T[i];
     if (t === T0base[i] || t === ROCA) continue; // las rocas se anotan aparte
     partes.push((i - ult).toString(36) + '.' + t.toString(36) + (CON_COLOR(t) ? '.' + (colExtra[i] >>> 0).toString(36) : ''));
     ult = i;
@@ -77,7 +79,7 @@ function anotarCambios() {
 
 // ---------- la torreta de regeneración ----------
 const COSTE_TORRETA = { cristal: 4, ramas: 10, cuerda: 4, hierro: 3 };
-const NOMBRE_COSTE = { cristal: 'cristal', ramas: 'ramas', cuerda: 'cuerda', hierro: 'hierro' };
+const NOMBRE_COSTE = { cristal: 'cristal', ramas: 'tablas', cuerda: 'cuerda', hierro: 'hierro' };
 function torretaDe(id) { return (mapa && mapa.torretas && mapa.torretas[id]) || null; }
 function torretaAqui() { return MUNDO !== 3 && terrenoDe ? torretaDe(terrenoDe) : null; }
 function opcionTorreta(ops) {
