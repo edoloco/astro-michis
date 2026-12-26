@@ -195,6 +195,7 @@ function actualizarEscaleras(m) {
   for (const o of [...(m.planos || []), ...Object.values(m.construcciones || {}).flatMap(c => c.m || [])]) if (!o.suelto && o.dim === DENTRO && !o.comp) o.comp = 'escalable';
 }
 function imagenMueble(o) {
+  if (o.item) return imagenCosa(o.item, o.flip); // (materiales.js)
   const clave = o.d + (o.flip ? '1' : '0'), v = cvMueble.get(o);
   if (v && v.clave === clave) return v.cv;
   const cv = document.createElement('canvas'); cv.width = o.w; cv.height = o.h;
@@ -373,7 +374,7 @@ function apoyado(o) {
   cadaPixel(o, (x, y, m, c, cx, cy) => {
     if (si || letraEn(o, cx, cy + 1) !== '.') return;
     if (y + 1 >= H || solidoGato(tipo(x, y + 1))) { si = true; return; }
-    for (const p of muebles) if (p !== o && (p.comp === 'repisa' || esTrepable(p)) && p.dim !== FRENTE && letraMundo(p, x, y + 1) !== '.' && letraMundo(p, x, y) === '.') { si = true; return; }
+    for (const p of muebles) if (p !== o && (p.comp === 'repisa' || esTrepable(p) || (o.item && !p.item)) && p.dim !== FRENTE && letraMundo(p, x, y + 1) !== '.' && letraMundo(p, x, y) === '.') { si = true; return; }
   });
   return si;
 }
@@ -440,8 +441,9 @@ function impactoConstruccion(x, y) { // un disparo dio en algo sólido
 function disparoAMueble(l) { // los objetos de adentro también reciben los disparos (las puertas cerradas son sólidas y van aparte)
   if (!muebles.length || MUNDO === 3) return false;
   const x = Math.floor(envolverX(l.x)), y = Math.floor(l.y);
+  if (disparoACosa(x, y)) return true; // (materiales.js)
   for (const o of muebles) {
-    if (o.dim !== DENTRO || esPuerta(o) || o.fuera || gato.sentado === o) continue;
+    if (o.item || o.dim !== DENTRO || esPuerta(o) || o.fuera || gato.sentado === o) continue;
     const [m, c] = leerPx(letraMundo(o, x, y));
     if (!m) continue;
     if (m === 2) { tono(1800, 0.05, 'square', 0.03, 900); return true; }
@@ -465,6 +467,7 @@ function explosionConstruccion(bx, by, r) {
   }
   for (const o of muebles) {
     if (!tocaMueble(o, Math.floor(bx - r), by - r, r * 2, r * 2)) continue;
+    if (o.item) { calentarCosa(o); continue; }
     const golpes = [];
     cadaPixel(o, (x, y) => { if (Math.hypot(difX(x, bx), y - by) <= r) golpes.push([x, y]); });
     for (const [x, y] of golpes) romperPixel(o, x, y);
@@ -479,7 +482,7 @@ function actualizarFuego(dt) {
     tFuego2 = 0.5;
     if (capas && typeof lavaAct !== 'undefined') for (const i of lavaAct) if (T[i] === LAVA) prenderVecinas(i, 0.5, 0.5);
   }
-  if (!fuegos.size) return;
+  if (!fuegos.size) { if (fondos.length) { fondos = []; deFondo.clear(); } fuegoVivo.clear(); return; }
   const llueve = clima.ev === 'lluvia' || clima.ev === 'nieve';
   for (const [q, t] of [...fuegos]) {
     const k = Math.floor(q / N), i = q % N, x = i % W, y = (i / W) | 0;
@@ -488,8 +491,11 @@ function actualizarFuego(dt) {
     if (t > dt) { fuegos.set(q, t - dt); if (Math.random() < dt * 1.5) particula(x, y - 1, (Math.random() - 0.5) * 8, -14, Math.random() < 0.6 ? '#ffa300' : '#5f574f', 0.5); continue; }
     fuegos.delete(q);
     ponerCelda(k, i, 0, 0);
+    if (k === DENTRO) quemarFondo(x, y); // (materiales.js)
+    if (deFondo.delete(q)) continue;
+    if (fuegoVivo.delete(q)) extenderVivo(i);
     prenderVecinas(i, 0.21, 0.03, k); // casi siempre se apaga solo: deja un hoyo, no se lleva la casa entera
-    for (const o of muebles) if (!o.arde && Math.random() < 0.05 && letraMundo(o, x, y) !== '.') o.arde = 1.5;
+    for (const o of muebles) if (!o.item && !o.arde && Math.random() < 0.05 && letraMundo(o, x, y) !== '.') o.arde = 1.5;
   }
   if (gato.vivo && estado === 'juego') { // quema al michi si pisa las llamas
     gato.tQuema = Math.max(0, (gato.tQuema || 0) - dt);
@@ -545,7 +551,7 @@ function comprimirCapa(k) { // "hueco.valor.largo" en base 36
 function anotarConstrucciones(id) {
   if (!mapa.construcciones) mapa.construcciones = {};
   const c = capas ? [0, 1, 2].map(comprimirCapa) : ['', '', ''];
-  const m = muebles.filter(o => !o.fuera).map(({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0 }) => ({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0 }));
+  const m = muebles.filter(o => !o.fuera).map(({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego }) => ({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego }));
   if (!m.length && !c.some(Boolean)) { delete mapa.construcciones[id]; return; }
   mapa.construcciones[id] = { c, m };
 }
@@ -621,7 +627,8 @@ function usarMueble() {
 }
 function actualizarConstruccion(dt) {
   if (MUNDO === 3) return;
-  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarFachada(dt);
+  quitarFocosCosas(); // (materiales.js)
+  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarCosas(dt); actualizarFachada(dt);
 }
 // el michi se agacha si el techo está muy bajo para su cabeza
 Object.assign(SPRITES, {
@@ -650,6 +657,7 @@ function dibujarMuebles() { // detrás del michi
   for (const k of [ATRAS, DENTRO]) for (const o of muebles) if (o.dim === k) dibujarMueble(o);
 }
 function dibujarFuego() {
+  dibujarFuegoCosas(); // (materiales.js)
   for (const q of fuegos.keys()) {
     const i = q % N, x = i % W, y = (i / W) | 0, f = Math.floor(tiempo * 12 + x * 3 + y * 5) % 3;
     if (Math.floor(q / N) === FRENTE && alfaFachada < 0.5) continue;

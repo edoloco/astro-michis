@@ -1317,7 +1317,7 @@ function cartel(txt) {
   el.classList.remove('oculto');
 }
 function cambiarObjeto() {
-  const ks = Object.keys(OBJETOS).filter(objetoUsable);
+  const ks = Object.keys(OBJETOS).filter(k => objetoUsable(k) && !OBJETOS[k].material);
   if (!ks.length) return;
   inv.sel = ks[(ks.indexOf(inv.sel) + 1) % ks.length];
   SFX.bip();
