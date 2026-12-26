@@ -63,16 +63,18 @@ function htmlIcono(id, lado = 14) { // píxeles enteros mientras quepa en el lad
 }
 
 // ---------- nombres y para qué sirve cada cosa ----------
+// fibra que rinde cada tabla y cada hoja, y la que lleva una cuerda (también en la mesa de trabajo)
+const FIBRA_TABLA = 3, FIBRA_HOJA = 2, FIBRA_CUERDA = 3;
 const NOMBRE_ITEM = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro', ramas: 'tablas', cuerda: 'cuerda', fibra: 'fibra vegetal', papel: 'papel',
   madera: 'píxeles de madera', metal: 'píxeles de metal', vidrio: 'píxeles de vidrio', huevo: 'huevo de cucatruca', mineral: 'minerales de cualquier tipo' };
 const USO_ITEM = {
   andamio: 'Se apila para subir.', viga: 'Sostiene las rocas que tiemblan.', bomba: 'Rompe rocas. ¡Aléjate!', laser: 'Contra ratas, cucatrucas y asteroides.', queso: 'Se come. En la nave, atrae a las ratas.',
   pescado: 'Se come: +35 de hambre.', pezCocido: 'Se come: +60 de hambre.', leche: 'Llena el hambre y la vida.', catnip: 'Gravedad lunar por 2 minutos.', torreta: 'Renueva el planeta en cada visita.',
-  ramas: 'Para cuerda, andamios y madera de construir.', cuerda: 'Para andamios y torretas.', huevo: 'El comerciante lo cambia por leche.', oro: 'Lo aceptan el comerciante y Picto-Miau.',
-  madera: 'Para construir.', metal: 'Para construir.', vidrio: 'Para construir.', fibra: 'Para papel y para reparar el casco.', papel: 'Todavía no tiene uso.',
+  ramas: 'Para fibra, andamios y madera de construir.', cuerda: 'Para andamios y torretas.', huevo: 'El comerciante lo cambia por leche.', oro: 'Lo aceptan el comerciante y Picto-Miau.',
+  madera: 'Para construir.', metal: 'Para construir.', vidrio: 'Para construir.', fibra: 'Para cuerda, papel y para reparar el casco.', papel: 'Todavía no tiene uso.',
 };
 const DONDE_ITEM = { hierro: 'El hierro está bajo tierra.', polvora: 'La pólvora suele estar en lo profundo.', carbon: 'El carbón está bajo tierra, en los planetas.', hojas: 'Las hojas están bajo tierra, en los planetas con vida.', cristal: 'El cristal está en asteroides de cristal y en ruinas.',
-  ramas: 'Las tablas salen de ramitas, árboles y naufragios.', cuerda: 'La cuerda la hago con 2 tablas.', fibra: 'La fibra la hago con 2 hojas.', mineral: 'Sirven hierro, pólvora, carbón, hojas y cristal.' };
+  ramas: 'Las tablas salen de ramitas, árboles y naufragios.', cuerda: `La cuerda la hago con ${FIBRA_CUERDA} fibras.`, fibra: 'La fibra la hago con tablas o con hojas.', mineral: 'Sirven hierro, pólvora, carbón, hojas y cristal.' };
 const mayus = t => t[0].toUpperCase() + t.slice(1);
 const nombreItem = id => OBJETOS[id] ? OBJETOS[id].nombre : id.startsWith('pig:') ? PIGMENTOS.find(p => p.id === id.slice(4)).nombre : mayus(NOMBRE_ITEM[id] || id);
 const limpio = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); // los nombres de los planos los escribe quien juega
@@ -138,6 +140,7 @@ const COLUMNAS = 9, FILAS_MOCHILA = 3;
 function llevaEncima() {
   const r = {};
   for (const k in OBJETOS) { const n = OBJETOS[k].cant(); if (n > 0) r[k] = OBJETOS[k].sinCantidad ? '' : n; }
+  if (!nave.descubierta && inv.fibra > 0) r.fibra = inv.fibra; // antes de conocer al Make-o-matic no hay dónde guardarla
   for (const k of ['ramas', 'cuerda', 'huevo']) if (inv[k] > 0) r[k] = inv[k];
   for (const k in MATERIALES) if (inv.bolsa[k] > 0) r[k] = inv.bolsa[k];
   return r;
@@ -260,9 +263,10 @@ function recetas() {
     : { id: 'andamio', n: 'Andamios', ico: 'andamio', a: 'andamios', cant: 2, usa: { ramas: 3 }, mano: true, serie: true });
   rs.push({ id: 'viga', n: 'Vigas', ico: 'viga', a: 'vigas', cant: 2, usa: { hierro: 1 }, serie: true });
   rs.push({ id: 'bomba', n: 'Explosivo', ico: 'bomba', a: 'bombas', cant: 1, usa: { polvora: 1, hierro: 1 }, serie: true });
+  rs.push({ id: 'cuerda', n: 'Cuerda', ico: 'cuerda', a: 'cuerda', cant: 1, usa: { fibra: FIBRA_CUERDA }, serie: true });
+  rs.push({ id: 'fibra-tabla', n: 'Fibra de tablas', ico: 'fibra', a: 'fibra', cant: FIBRA_TABLA, usa: { ramas: 1 }, serie: true });
   if (viaja) {
-    rs.push({ id: 'cuerda', n: 'Cuerda', ico: 'cuerda', a: 'cuerda', cant: 1, usa: { ramas: 2 }, serie: true });
-    rs.push({ id: 'fibra', n: 'Fibra vegetal', ico: 'fibra', a: 'fibra', cant: 1, usa: { hojas: 2 }, serie: true });
+    rs.push({ id: 'fibra-hoja', n: 'Fibra de hojas', ico: 'fibra', a: 'fibra', cant: FIBRA_HOJA, usa: { hojas: 1 }, serie: true });
     rs.push({ id: 'papel', n: 'Papel', ico: 'papel', a: 'papel', cant: 1, usa: { fibra: 2 }, serie: true });
   }
   if (MUNDO !== 3 && viaja) rs.push({ id: 'torreta', n: 'Torreta de regeneración', ico: 'torreta', a: 'torretas', cant: 1, usa: COSTE_TORRETA, mano: true,
