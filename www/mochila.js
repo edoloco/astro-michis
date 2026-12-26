@@ -123,7 +123,7 @@ function tocarVista(id) {
 panelVista.addEventListener('click', e => {
   e.stopPropagation();
   const b = e.target.closest('[data-f]');
-  if (!b || !lista || !lista.vista || performance.now() - finArrastre < 80) return;
+  if (!b || !lista || !lista.vista || performance.now() - finArrastre < 400 && b.classList.contains('cas')) return; // ese toque ya se atendió
   lista.teclas = false; lista.f = b.dataset.f;
   tocarVista(b.dataset.f);
 });
@@ -158,7 +158,7 @@ function ordenarCasillas(tiene) {
 }
 function infoItem(id, guardado) {
   if (!id) return `Toca un objeto para llevarlo en la mano. Arrástralo para cambiarlo de casilla.`;
-  const o = OBJETOS[id], uso = USO_ITEM[id] || '';
+  const o = OBJETOS[id], uso = USO_ITEM[id] || (o && o.imagen ? 'Lo construiste tú: se coloca donde quieras.' : '');
   let t = '';
   if (guardado) t = uso || 'Lo usa el Make-o-matic para transmutar.';
   else if (o) t = !objetoAqui(id) ? `${uso} Aquí no se puede usar.` : inv.sel === id ? `En la mano: se usa con ${tecla('X')}. ${uso}` : uso;
@@ -218,7 +218,10 @@ function soltarArrastre(e) {
   if (!arrastre || e.pointerId !== arrastre.id) return;
   const { de, fantasma } = arrastre;
   arrastre = null;
-  if (!fantasma) return;
+  if (!fantasma) { // un toque: se atiende aquí, porque tras arrastrar el navegador a veces se come el 'click' siguiente
+    if (e.type === 'pointerup' && lista && lista.vista === vistaMochila) { finArrastre = performance.now(); lista.teclas = false; tocarVista(lista.f = 'm' + de); }
+    return;
+  }
   fantasma.remove(); finArrastre = performance.now();
   if (!lista || lista.vista !== vistaMochila) return;
   const el = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest('.cas[data-f^="m"]');
