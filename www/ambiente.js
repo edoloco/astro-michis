@@ -1,8 +1,8 @@
 'use strict';
 // ============================================================
 //  AMBIENTE: cielo, montañas, luz, día y noche, climas y animaciones
-//  (estilo «Detallado»: la luz se pinta en celdas de 4 px que
-//  multiplican la escena; el cielo es un degradado con tramado)
+//  (estilo «Detallado»: la luz se calcula en celdas de 4 px, se
+//  suaviza y multiplica la escena; el cielo es un degradado con tramado)
 // ============================================================
 let reloj = 0; // avanza mientras se juega en un lugar (día y noche)
 const LUZ_NOCHE = [0.24, 0.26, 0.46], LUZ_DIA = [1, 0.97, 0.92];
@@ -316,9 +316,16 @@ function hacerNube(rng) {
   return cvs;
 }
 
-// ---------- la luz: celdas de 4 px que multiplican la escena ----------
-const CELDA_LUZ = 4;
-let luzCv = null, luzCtx = null, luzIm = null, luzR = new Float32Array(0), luzG = new Float32Array(0), luzB = new Float32Array(0), luzSol = new Uint8Array(0);
+// ---------- la luz: se calcula en celdas de 4 px, se suaviza y multiplica la escena ----------
+// Hay dos luces que se reparten por separado y luego se suman: la del cielo (una sola
+// intensidad, teñida con el color del ambiente) y la de las lámparas (michi, fuego, lava, láser...).
+const CELDA_LUZ = 4, MARGEN_LUZ = 48; // el margen evita que una luz aparezca de golpe al entrar en la pantalla
+const LUZ_MINIMA = [0.045, 0.045, 0.07]; // la oscuridad más cerrada: azulada, nunca negro puro
+let luzCv = null, luzCtx = null, luzIm = null, luzSol = new Uint8Array(0);
+let luzR = new Float32Array(0), luzG = luzR, luzB = luzR, luzCielo = luzR, luzPaso = luzR, luzTmp = luzR;
+let lucesExtra = [];
+// una luz para este cuadro (hay que pedirla en cada cuadro, antes de aplicarLuz); halo = radio del resplandor en píxeles
+function luzExtra(x, y, r, g, b, halo = 0) { if (lucesExtra.length < 400) lucesExtra.push([x, y, r, g, b, halo]); }
 function luzAmbiente() {
   const c = climaDe(lugarDelAmbiente()), sol = solDe(c);
   let l = mezclar(LUZ_NOCHE, LUZ_DIA, sol.d);
@@ -329,90 +336,163 @@ function luzAmbiente() {
   if (ev === 'ceniza') l = mezclar(l, [l[0] * 0.8, l[1] * 0.55, l[2] * 0.5], f);
   return l;
 }
-function aplicarLuz(fuerza = 1) {
-  if (!PLANO || MUNDO === 3 || fuerza <= 0) return;
+// reparte la luz a las celdas vecinas, también en diagonal para que los halos salgan redondos.
+// luzPaso[j] es lo que deja pasar la celda j: el aire casi todo, el terreno menos
+function repartirLuz(v, gw, gh, aire) {
+  const RAIZ2 = Math.SQRT2, orto = new Float32Array(2), diag = new Float32Array(2);
+  orto[0] = aire; orto[1] = aire * 0.84;
+  for (let i = 0; i < 2; i++) diag[i] = Math.pow(orto[i], RAIZ2);
+  for (let rep = 0; rep < 2; rep++) {
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const k = gy * gw + gx; let m = v[k], q;
+      if (gx > 0 && (q = v[k - 1] * orto[luzPaso[k - 1]]) > m) m = q;
+      if (gy > 0) {
+        if ((q = v[k - gw] * orto[luzPaso[k - gw]]) > m) m = q;
+        if (gx > 0 && (q = v[k - gw - 1] * diag[luzPaso[k - gw - 1]]) > m) m = q;
+        if (gx < gw - 1 && (q = v[k - gw + 1] * diag[luzPaso[k - gw + 1]]) > m) m = q;
+      }
+      v[k] = m;
+    }
+    for (let gy = gh - 1; gy >= 0; gy--) for (let gx = gw - 1; gx >= 0; gx--) {
+      const k = gy * gw + gx; let m = v[k], q;
+      if (gx < gw - 1 && (q = v[k + 1] * orto[luzPaso[k + 1]]) > m) m = q;
+      if (gy < gh - 1) {
+        if ((q = v[k + gw] * orto[luzPaso[k + gw]]) > m) m = q;
+        if (gx < gw - 1 && (q = v[k + gw + 1] * diag[luzPaso[k + gw + 1]]) > m) m = q;
+        if (gx > 0 && (q = v[k + gw - 1] * diag[luzPaso[k + gw - 1]]) > m) m = q;
+      }
+      v[k] = m;
+    }
+  }
+}
+// promedio con las vecinas (1-2-1 a lo ancho y a lo alto); el cielo abierto no se oscurece junto al suelo
+function suavizarLuz(v, gw, gh) {
+  const t = luzTmp;
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; t[k] = (v[gx ? k - 1 : k] + 2 * v[k] + v[gx < gw - 1 ? k + 1 : k]) / 4; }
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const k = gy * gw + gx, m = (t[gy ? k - gw : k] + 2 * t[k] + t[gy < gh - 1 ? k + gw : k]) / 4;
+    if (!luzSol[k] || m > v[k]) v[k] = m;
+  }
+}
+const tapaCielo = t => t !== T_VIDRIO && t !== ANDAMIO && solidoGato(t);
+// El mapa se calcula un cuadro sí y otro no (para los teléfonos modestos) y se dibuja en todos
+let luzMapa = null, luzCuadro = 0; // { T, gx0, gy0, gw, gh, halos }
+const cercaDeCamara = x => camara.x + difX(x, camara.x); // el mundo da la vuelta
+function calcularLuz() {
   // con la cámara girada (al acercarse al planeta) hay que cubrir la diagonal de la pantalla
-  const z = camara.z, diag = camara.ang ? Math.hypot(VW, VH) / z / 2 + 12 : 0;
-  const mw = diag || VW / z / 2 + 12, mh = diag || VH / z / 2 + 12;
+  const z = camara.z, diag = camara.ang ? Math.hypot(VW, VH) / z / 2 : 0;
+  const mw = (diag || VW / z / 2) + MARGEN_LUZ, mh = (diag || VH / z / 2) + MARGEN_LUZ;
   const gx0 = Math.floor((camara.x - mw) / CELDA_LUZ), gy0 = Math.floor((camara.y - mh) / CELDA_LUZ);
-  const gw = Math.ceil(mw * 2 / CELDA_LUZ) + 1, gh = Math.ceil(mh * 2 / CELDA_LUZ) + 1, n = gw * gh;
-  if (luzR.length < n) { luzR = new Float32Array(n); luzG = new Float32Array(n); luzB = new Float32Array(n); luzSol = new Uint8Array(n); }
+  const gw = Math.ceil(mw * 2 / CELDA_LUZ) + 1, gh = Math.ceil(mh * 2 / CELDA_LUZ) + 1, n = gw * gh, a = luzMapa;
+  const extras = lucesExtra; lucesExtra = [];
+  if (++luzCuadro % 2 && a && a.T === T && a.gw === gw && a.gh === gh && Math.abs(a.gx0 - gx0) < 4 && Math.abs(a.gy0 - gy0) < 4) return;
+  if (luzR.length < n) { [luzR, luzG, luzB, luzCielo, luzTmp] = [0, 0, 0, 0, 0].map(() => new Float32Array(n)); luzPaso = new Uint8Array(n); luzSol = new Uint8Array(n); }
   if (!luzCv || luzCv.width !== gw || luzCv.height !== gh) {
     luzCv = document.createElement('canvas'); luzCv.width = gw; luzCv.height = gh; luzCtx = luzCv.getContext('2d'); luzIm = luzCtx.createImageData(gw, gh);
   }
-  const amb = luzAmbiente(), solido = new Uint8Array(n);
+  const amb = luzAmbiente();
   // el cielo ilumina las columnas abiertas hasta tocar el suelo; lava y cristales brillan
   for (let gx = 0; gx < gw; gx++) {
     const wx = (gx0 + gx) * CELDA_LUZ + 2;
     let cielo = true;
     // ¿hay suelo arriba del borde de la vista?
-    for (let y = Math.max(0, (gy0) * CELDA_LUZ - 2); y >= 0 && cielo; y -= 3) if (solidoGato(tipo(wx, y))) cielo = false;
+    for (let y = Math.min(H, gy0 * CELDA_LUZ) - 1; y >= 0 && cielo; y--) if (tapaCielo(tipo(wx, y))) cielo = false;
     for (let gy = 0; gy < gh; gy++) {
-      const k = gy * gw + gx, wy = (gy0 + gy) * CELDA_LUZ + 2, t = tipo(wx, wy), op = (solidoGato(t) && t !== T_VIDRIO) || t === ANDAMIO || t === VIGA;
-      solido[k] = op ? 1 : 0;
-      if (op && t !== ANDAMIO) cielo = false;
-      let r = 0, g = 0, b = 0;
-      luzSol[k] = cielo && !op ? 1 : 0;
-      if (cielo) { r = amb[0]; g = amb[1]; b = amb[2]; }
-      if (t === LAVA) { r = Math.max(r, 1); g = Math.max(g, 0.42); b = Math.max(b, 0.12); }
-      else if (t === CRISTAL) { r = Math.max(r, 0.1); g = Math.max(g, 0.4); b = Math.max(b, 0.38); }
+      const k = gy * gw + gx, wy = (gy0 + gy) * CELDA_LUZ + 2, t = tipo(wx, wy);
+      for (let y = wy - 2; y < wy + 2 && cielo; y++) if (tapaCielo(tipo(wx, y))) cielo = false; // píxel a píxel: un techo fino también da sombra
+      luzPaso[k] = tapaCielo(t) || t === ANDAMIO ? 1 : 0;
+      luzSol[k] = cielo ? 1 : 0;
+      luzR[k] = luzG[k] = luzB[k] = 0;
+      if (t === LAVA) { luzR[k] = 1; luzG[k] = 0.5; luzB[k] = 0.2; }
+      else if (t === CRISTAL) { luzR[k] = 0.2; luzG[k] = 0.44; luzB[k] = 0.42; }
       const lc = capas ? luzConstruccion(envolverX(wx), wy) : 0; // fachada al aire libre, interior en penumbra (construccion.js)
-      if (lc) { r = Math.max(r, amb[0] * lc); g = Math.max(g, amb[1] * lc); b = Math.max(b, amb[2] * lc); if (lc === 1) luzSol[k] = 1; }
-      luzR[k] = r; luzG[k] = g; luzB[k] = b;
+      if (lc === 1) luzSol[k] = 1;
+      luzCielo[k] = cielo ? 1 : lc;
     }
   }
-  // luces que se mueven: el michi lleva una lucecita en el casco; los láseres y las explosiones
+  // lámparas: se reparten entre las cuatro celdas más cercanas, así la luz se desliza al moverse en vez de saltar
   const foco = (x, y, r, g, b) => {
-    const gx = Math.floor(x / CELDA_LUZ) - gx0, gy = Math.floor(y / CELDA_LUZ) - gy0;
-    if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return;
-    const k = gy * gw + gx; luzR[k] = Math.max(luzR[k], r); luzG[k] = Math.max(luzG[k], g); luzB[k] = Math.max(luzB[k], b);
+    const fx = cercaDeCamara(x) / CELDA_LUZ - gx0 - 0.5, fy = y / CELDA_LUZ - gy0 - 0.5, cx = Math.floor(fx), cy = Math.floor(fy);
+    for (let gy = cy; gy <= cy + 1; gy++) for (let gx = cx; gx <= cx + 1; gx++) {
+      if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) continue;
+      const k = gy * gw + gx, f = Math.pow(0.88, Math.hypot(gx - fx, gy - fy));
+      luzR[k] = Math.max(luzR[k], r * f); luzG[k] = Math.max(luzG[k], g * f); luzB[k] = Math.max(luzB[k], b * f);
+    }
   };
-  if (gato.visible) foco(gato.x, gato.y - 2, 1, 0.86, 0.66);
+  const halos = []; // [x, y, radio, color, fuerza]: el resplandor que se suma encima
+  const oscuridad = 1 - Math.max(amb[0], amb[1], amb[2]);
+  if (gato.visible) { foco(gato.x, gato.y - 2, 0.97, 0.82, 0.62); if (gato.vivo && oscuridad > 0.3) halos.push([gato.x, gato.y - 1, 10, RAMP.oro[1], oscuridad * 0.14]); }
   for (const l of laseres) foco(l.x, l.y, 1, 0.35, 0.45);
-  for (const b of bombas) if (b.t < 0.5) foco(b.x, b.y, 1, 0.72, 0.4);
-  if (nave.descubierta && robot.panel && !vuelo) foco(robot.x, robot.y - 6, 0.55, 0.7, 0.9);
-  const tor = torretaAqui(); if (tor && tor.activa) foco(tor.x, tor.y - 26, 0.35, 0.85, 0.95); // la esfera de la torreta (regen.js)
-  for (const q of fuegos.keys()) foco((q % N) % W, ((q % N) / W) | 0, 1, 0.6, 0.25);
-  // se propaga: pierde un 10 % por celda de aire y un 32 % dentro del terreno (dos pasadas, ida y vuelta)
-  const paso = (k, j) => {
-    const f = solido[k] ? 0.74 : 0.9;
-    const r = luzR[j] * f, g = luzG[j] * f, b = luzB[j] * f;
-    if (r > luzR[k]) luzR[k] = r; if (g > luzG[k]) luzG[k] = g; if (b > luzB[k]) luzB[k] = b;
-  };
-  for (let rep = 0; rep < 2; rep++) {
-    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; if (gx > 0) paso(k, k - 1); if (gy > 0) paso(k, k - gw); }
-    for (let gy = gh - 1; gy >= 0; gy--) for (let gx = gw - 1; gx >= 0; gx--) { const k = gy * gw + gx; if (gx < gw - 1) paso(k, k + 1); if (gy < gh - 1) paso(k, k + gw); }
+  for (const b of bombas) if (b.t < 0.5) { foco(b.x, b.y, 1, 0.72, 0.4); halos.push([b.x, b.y, 12, RAMP.oro[2], 0.5]); }
+  if (nave.descubierta && robot.panel && !vuelo) foco(robot.x, robot.y - 6, 0.5, 0.62, 0.8);
+  const tor = torretaAqui(); if (tor && tor.activa) { foco(tor.x, tor.y - 26, 0.35, 0.85, 0.95); halos.push([tor.x, tor.y - 26, 10, RAMP.cian[2], 0.4]); } // la esfera de la torreta (regen.js)
+  // el fuego: las llamas que están juntas forman una sola luz, que tiembla
+  const hogueras = new Map();
+  for (const q of fuegos.keys()) {
+    const i = q % N, x = i % W, y = (i / W) | 0, c = (y >> 3) * W + (x >> 3), h = hogueras.get(c);
+    if (h) { h[0] += x; h[1] += y; h[2]++; } else hogueras.set(c, [x, y, 1]);
+  }
+  for (const [c, h] of hogueras) {
+    const x = h[0] / h[2] + 0.5, y = h[1] / h[2], f = 0.9 + 0.06 * Math.sin(tiempo * 9 + c) + 0.04 * Math.sin(tiempo * 23 + c * 2);
+    foco(x, y, f, 0.68 * f, 0.32 * f); halos.push([x, y - 1, 13 + Math.min(5, h[2] / 3), RAMP.oro[1], 0.42 * f]);
+  }
+  for (const [x, y, r, g, b, halo] of extras) { foco(x, y, r, g, b); if (halo) halos.push([x, y, halo, rgbAHex([r * 200, g * 200, b * 200]), 0.5]); }
+  repartirLuz(luzCielo, gw, gh, 0.9);
+  for (const v of [luzR, luzG, luzB]) repartirLuz(v, gw, gh, 0.88);
+  // las lámparas caen en curva (centro parejo, borde que se desvanece) y se suman a la del cielo sin quemar
+  for (let k = 0; k < n; k++) {
+    const c = luzCielo[k], r = luzR[k], g = luzG[k], b = luzB[k];
+    luzR[k] = 1 - (1 - amb[0] * c) * (1 - r * r * (3 - 2 * r));
+    luzG[k] = 1 - (1 - amb[1] * c) * (1 - g * g * (3 - 2 * g));
+    luzB[k] = 1 - (1 - amb[2] * c) * (1 - b * b * (3 - 2 * b));
   }
   oscurecerAfuera(gx0, gy0, gw, gh); // dentro de un refugio, lo de afuera se apaga de a poco (construccion.js)
-  // unos 20 niveles, con tramado entre uno y otro
-  const p = new Uint32Array(luzIm.data.buffer);
-  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
-    const k = gy * gw + gx, d = luzSol[k] ? 0 : bayer(gx0 + gx, gy0 + gy) - 0.5; // al aire libre, luz pareja
-    const q = v => Math.round(clamp(Math.floor(Math.min(1, v) * 20 + d) / 20, 0.035, 1) * 255);
-    p[k] = (255 << 24 | q(luzB[k]) << 16 | q(luzG[k]) << 8 | q(luzR[k])) >>> 0;
+  for (const v of [luzR, luzG, luzB]) suavizarLuz(v, gw, gh);
+  const p = luzIm.data;
+  for (let k = 0, j = 0; k < n; k++, j += 4) {
+    p[j] = Math.max(LUZ_MINIMA[0], luzR[k]) * 255; p[j + 1] = Math.max(LUZ_MINIMA[1], luzG[k]) * 255; p[j + 2] = Math.max(LUZ_MINIMA[2], luzB[k]) * 255; p[j + 3] = 255;
   }
   luzCtx.putImageData(luzIm, 0, 0);
+  luzMapa = { T, gx0, gy0, gw, gh, halos };
+}
+function aplicarLuz(fuerza = 1) {
+  if (!PLANO || MUNDO === 3 || fuerza <= 0) { lucesExtra = []; return; }
+  calcularLuz();
+  const { gx0, gy0, gw, gh, halos } = luzMapa;
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true; // al ampliarla se funde entre celda y celda: ni bloques ni tramado
   ctx.globalAlpha = fuerza;
   ctx.drawImage(luzCv, gx0 * CELDA_LUZ, gy0 * CELDA_LUZ, gw * CELDA_LUZ, gh * CELDA_LUZ);
   ctx.restore();
-  // halos sumados: los ojos del michi brillan en la oscuridad y los láseres dejan estela
-  const oscuridad = (1 - Math.max(amb[0], amb[1], amb[2])) * fuerza;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  if (gato.visible && gato.vivo && oscuridad > 0.3) dibujarHalo(gato.x, gato.y - 1, 3, RAMP.oro[2], oscuridad * 0.5);
-  for (const l of laseres) dibujarHalo(l.x, l.y, 3, RAMP.rojo[3], 0.5);
+  for (const [x, y, r, col, f] of halos) dibujarHalo(cercaDeCamara(x), y, r, col, f * fuerza);
+  for (const l of laseres) dibujarHalo(cercaDeCamara(l.x), l.y, 7, RAMP.rojo[3], 0.6 * fuerza);
   ctx.restore();
 }
-function dibujarHalo(x, y, r, col, fuerza) {
-  ctx.fillStyle = col;
-  for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
-    const q = (xx * xx + yy * yy) / (r * r);
-    if (q > 1 || bayer(xx + 8, yy + 8) > (1 - q) * fuerza) continue;
-    ctx.fillRect(Math.round(x) + xx, Math.round(y) + yy, 1, 1);
+// resplandor redondo que se desvanece hacia el borde (un dibujo por color, ampliado al radio pedido)
+const cacheHalo = new Map();
+function spriteHalo(col) {
+  let c = cacheHalo.get(col);
+  if (c) return c;
+  const n = 32, m = n / 2, [r, g, b] = hexARgb(col);
+  c = document.createElement('canvas'); c.width = c.height = n;
+  const x = c.getContext('2d'), im = x.createImageData(n, n), d = im.data;
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) {
+    const q = Math.min(1, ((xx - m + 0.5) ** 2 + (yy - m + 0.5) ** 2) / (m * m)), j = (yy * n + xx) * 4;
+    d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = Math.pow(1 - q, 1.6) * 255;
   }
+  x.putImageData(im, 0, 0);
+  if (cacheHalo.size > 60) cacheHalo.clear();
+  cacheHalo.set(col, c);
+  return c;
+}
+function dibujarHalo(x, y, r, col, fuerza) {
+  const a = ctx.globalAlpha, s = ctx.imageSmoothingEnabled, m = r + 0.5;
+  ctx.globalAlpha = a * clamp(fuerza, 0, 1); ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(spriteHalo(col), x - m, y - m, m * 2, m * 2);
+  ctx.globalAlpha = a; ctx.imageSmoothingEnabled = s;
 }
 
 // ---------- los personajes: misma forma, más vida ----------

@@ -77,7 +77,7 @@ function estiloCelda(i, t, c) {
   const x = i % W, y = (i / W) | 0;
   if (t === 1) { // túnel: fondo de cueva
     const tt = tonoDe(c), rp = RAMP_PX[tt.rampa];
-    let k = Math.min(tt.i, 1) + (bayer(x, y) < 0.3 ? 1 : 0);
+    let k = Math.min(tt.i, 1) + (hash2((x + ((y * 5) & 7)) >> 2, y >> 1) > 0.8 ? 1 : 0); // terrones, como el resto del suelo
     if (!esAire(tipo(x, y - 1)) || !esAire(tipo(x, y - 2))) k = 0; // sombra bajo los bloques de delante
     else if (!esAire(tipo(x - 1, y))) k = Math.max(0, k - 1);
     return rp[Math.max(0, Math.min(rp.length - 1, k))];
@@ -94,7 +94,7 @@ function estiloCelda(i, t, c) {
   const abajo = esAire(tipo(x, y + 1)), der = esAire(tipo(x + 1, y));
   if (arriba || izq) k += 1 + (arriba && t === 15 ? 1 : 0); // las puntas del pasto brillan más
   else if (abajo || der) k -= 1;
-  else if (esAire(tipo(x, y + 2)) || esAire(tipo(x + 2, y))) k -= bayer(x, y) < 0.5 ? 1 : 0;
+  else if (esAire(tipo(x, y + 2)) || esAire(tipo(x + 2, y))) k -= h < 0.5 ? 1 : 0;
   return rp[Math.max(0, Math.min(rp.length - 1, k))];
 }
 // al cambiar una celda, sus vecinas cambian de borde: se repintan
