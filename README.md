@@ -24,7 +24,8 @@ para repararla y poder salir a explorar el universo en busca de comida y recurso
 2. Cavas como en *Liero*: mantén **A** y apunta con el joystick.
 3. Los michis de asteroide **no escalan paredes**: solo caminan y saltan (**B**). Para salir de un pozo hondo hacen falta **andamios**.
 4. En la superficie hay **ramitas** que dan **tablas** (vuelven a crecer con el tiempo) y una **mesa de trabajo**:
-   - 2 tablas → 1 cuerda
+   - 1 tabla → 3 fibras vegetales
+   - 3 fibras vegetales → 1 cuerda
    - 2 tablas + 1 cuerda → 2 andamios de madera
 5. Los **andamios** se ponen con **X**, se apilan uno encima de otro y se suben con el joystick.
 6. Las **rocas caen hacia el centro** del asteroide: si cavas debajo de ellas primero **vibran** y luego **caen**.
@@ -126,7 +127,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 2. Bajo tierra hay **hierro**, **carbón**, **hojas**, **pólvora** y bolsas de **lava** (¡quema!). El núcleo vuelve a ser de obsidiana.
 3. Aquí no hay mesa de trabajo: el Make-o-matic hace cuerda y andamios, además de vigas y explosivos.
 4. Reparar la nave: casco = 4 hierro · motor = 3 carbón + 2 hierro.
-5. Hojas: 2 hojas → 1 fibra vegetal · 2 fibras vegetales → 1 papel.
+5. Fibra vegetal: 1 hoja → 2 fibras · 1 tabla → 3 fibras. Con ella: 3 fibras → 1 cuerda · 2 fibras vegetales → 1 papel.
 6. Para salir del planeta verde hace falta un **mapa**: el Make-o-matic pide **50 hojas** para mejorar la nave con un **GPS**.
 7. El GPS es un mapa (marco gris, fondo negro) que registra los lugares visitados y el camino de la nave. El Make-o-matic
    enseña a usarlo: **poner nombre** a los planetas y **marcar un destino** para que la flecha amarilla lo indique al volar.

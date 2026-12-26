@@ -667,7 +667,7 @@ function pintarLista() {
   lista.sel = clamp(lista.sel, 0, ops.length - 1);
   const t = [];
   if (inv.hierro || inv.polvora) t.push(`${inv.hierro} hierro`, `${inv.polvora} pólvora`);
-  t.push(`${inv.ramas} tablas`, `${inv.cuerda} cuerda`);
+  t.push(`${inv.ramas} tablas`, `${inv.fibra || 0} fibra`, `${inv.cuerda} cuerda`);
   $('panel-tienes').textContent = 'Tienes: ' + (textoTienes(lista.quien) || t.join(' · ')); // (vecinos.js)
   const cont = $('panel-lista');
   cont.innerHTML = '';
@@ -721,9 +721,12 @@ function camaraHablando(dt) {
 
 function abrirMesa() {
   abrirLista('mesa', 'Aquí transformo tablas en cosas útiles.', () => [
-    { n: 'Hacer cuerda', coste: '2 tablas', ok: () => inv.ramas >= 2,
-      motivo: () => 'Necesito 2 tablas para sacar fibras y trenzar una cuerda.',
-      hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista!'); } },
+    { n: `Hacer ${FIBRA_TABLA} fibras vegetales`, coste: '1 tabla', ok: () => inv.ramas >= 1,
+      motivo: () => 'Necesito 1 tabla para sacarle las fibras.',
+      hacer: () => { inv.ramas -= 1; inv.fibra = (inv.fibra || 0) + FIBRA_TABLA; SFX.comprar(); decirEnPanel(`¡${FIBRA_TABLA} fibras! Con ${FIBRA_CUERDA} se trenza una cuerda.`); } }, // (cantidades en mochila.js)
+    { n: 'Hacer cuerda', coste: `${FIBRA_CUERDA} fibras vegetales`, ok: () => (inv.fibra || 0) >= FIBRA_CUERDA,
+      motivo: () => `Necesito ${FIBRA_CUERDA} fibras vegetales para trenzar una cuerda. Salen de una tabla.`,
+      hacer: () => { inv.fibra -= FIBRA_CUERDA; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista! Sirve para atar andamios.'); } },
     { n: 'Hacer 2 andamios de madera', coste: '2 tablas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
       motivo: () => inv.cuerda < 1 ? 'Primero necesito una cuerda para atar la madera.' : 'Necesito 2 tablas más.',
       hacer: () => { inv.ramas -= 2; inv.cuerda -= 1; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); decirEnPanel(`¡2 andamios! Ponlos con ${tecla('X')} y apílalos para subir.`); } },
@@ -933,7 +936,7 @@ function usarObjeto() {
   // X usa lo que el michi lleva en la mano
   if (MUNDO !== 3 && inv.vigas > 0 && inv.sel !== 'viga' && rocaTemblandoCerca()) { ponerViga(); return; }
   if (!asegurarMano()) {
-    aviso(inv.ramas || inv.cuerda ? 'Fabrica andamios en la mesa de trabajo' : 'No tienes nada en la mano: junta tablas o pídele cosas al Make-o-matic', 2.5);
+    aviso(inv.ramas || inv.cuerda || inv.fibra ? 'Fabrica andamios en la mesa de trabajo' : 'No tienes nada en la mano: junta tablas o pídele cosas al Make-o-matic', 2.5);
     SFX.no(); return;
   }
   OBJETOS[inv.sel].usar();
@@ -1699,7 +1702,7 @@ function textoPista(enNave) {
   if (MUNDO === 3) return textoPistaVarado();
   const temblando = rocas.find(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga con ${tecla('X')} o aléjate!` : '¡Aléjate de la roca!';
-  if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramitas por la superficie: dan tablas';
+  if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 3 || (inv.ramas >= 2 && (inv.cuerda || inv.fibra >= FIBRA_CUERDA)) ? 'Ve a la mesa de trabajo a hacer fibra, cuerda y andamios' : 'Junta ramitas por la superficie: dan tablas';
   if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`;
   if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
