@@ -86,6 +86,15 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
   lluvia en bosques, océanos y hongos, nieve en los helados y ceniza en los volcánicos.
 - El michi conserva su dibujo, pero respira, parpadea y rebota al andar. Los menús usan paneles oscuros y botones con luz arriba.
 
+## Mochila en casillas y menú del Make-o-matic (`www/mochila.js`)
+
+- La **Mochila** es una rejilla de casillas. Tocar un objeto lo pone en la mano (otro toque cierra) y arrastrarlo lo cambia
+  de casilla; el orden se guarda con la partida. Abajo, en café, está lo guardado en el Make-o-matic.
+- El **Make-o-matic** abre con tres botones: **Mapa**, **Despegar** y **Transmutar**, más la misión en curso si la hay.
+- En **Transmutar** le presentas uno o más materiales y te ofrece lo que puede hacer con ellos, con lo que tienes, lo que
+  pide y lo que te falta. Sin presentar nada, muestra lo que ya alcanza y la misión.
+- Las recetas están en `recetas()`: para agregar una basta con una línea.
+
 ## Lo que llevas en la mano
 
 - En la **Mochila** eliges qué llevar en la mano y lo usas con **X**: pistola láser, explosivo, queso, pescado, catnip,

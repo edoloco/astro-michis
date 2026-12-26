@@ -62,23 +62,13 @@ function faltaMapa() {
   if (!mapa.listo) return 'Antes de despegar, aprende a usar el mapa.';
   return '';
 }
-function opcionesMapa(ops) {
-  if (MUNDO === 2 && !mapa.gps) {
-    ops.push({ n: 'Mejorar la nave: GPS', coste: costeFalta(50, inv.hojas || 0, 'hojas'), ok: () => (inv.hojas || 0) >= 50,
-      motivo: () => `Necesito 50 hojas para construir el GPS. Tienes ${inv.hojas || 0}. Están bajo tierra.`,
-      hacer: () => {
-        inv.hojas -= 50; mapa.gps = true; mapa.paso = 1; SFX.comprar(); cerrarLista(); guardarPartida();
-        decir([
-          ['robot', '¡Bip bup! Con las hojas fabriqué papel especial y mejoré la nave: ¡ahora tiene GPS!'],
-          ['robot', 'El GPS es un mapa que va registrando los lugares que visitamos y el camino que recorre la nave.'],
-          ['robot', 'Te enseño a usarlo. Sin aprender esto no despegamos: ¡no quiero perderme en el espacio!'],
-        ], () => abrirGps());
-      } });
-  } else if (mapa.gps && !mapa.listo) {
-    ops.push({ n: 'Aprender a usar el mapa', coste: 'GPS', ok: () => true, hacer: () => { cerrarLista(); abrirGps(); } });
-  } else if (mapa.gps) {
-    ops.push({ n: 'Mapa', coste: mapa.destino ? 'destino: ' + nombreDe(mapa.destino) : 'sin destino', ok: () => true, hacer: () => { cerrarLista(); abrirGps(); } });
-  }
+function estrenarGps() { // lo construye el Make-o-matic (recetas en mochila.js)
+  mapa.gps = true; mapa.paso = 1; cerrarLista(); guardarPartida();
+  decir([
+    ['robot', '¡Bip bup! Con las hojas fabriqué papel especial y mejoré la nave: ¡ahora tiene GPS!'],
+    ['robot', 'El GPS es un mapa que va registrando los lugares que visitamos y el camino que recorre la nave.'],
+    ['robot', 'Te enseño a usarlo. Sin aprender esto no despegamos: ¡no quiero perderme en el espacio!'],
+  ], () => abrirGps());
 }
 
 // ============================================================

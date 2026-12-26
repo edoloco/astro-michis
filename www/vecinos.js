@@ -221,24 +221,10 @@ function tiendaPicto() {
 // ============================================================
 //  MAKE-O-MATIC, MOCHILA Y EL PRIMER AVISO
 // ============================================================
-function opcionesPixeles(ops) {
-  if (!mapa.construir) return;
-  for (const [de, nombre, a] of [['ramas', 'tabla', 'madera'], ['hierro', 'hierro', 'metal'], ['cristal', 'cristal', 'vidrio']]) for (const n of [1, 10]) {
-    ops.push({ n: `Hacer ${n * 9} píxeles de ${a}`, coste: `${n} ${nombre}${n > 1 && de === 'ramas' ? 's' : ''}`, ok: () => (inv[de] || 0) >= n, motivo: () => `Necesito ${n} de ${nombre}.`,
-      hacer: () => { inv[de] -= n; inv[a] = (inv[a] || 0) + n * 9; SFX.comprar(); decirEnPanel(`¡${n * 9} píxeles de ${a}! Ya tienes ${inv[a]} para construir.`); } });
-  }
-}
 function textoTienes(quien) {
   if (quien === 'constructo' || quien === 'construir') return `${tengo('madera')} madera · ${tengo('metal')} metal · ${tengo('vidrio')} vidrio`;
   if (quien === 'picto') return `${tengo('oro')} oro`;
-  if (quien === 'robot') return `${inv.hierro} hierro · ${inv.polvora} pólvora` + (MUNDO === 2 ? ` · ${inv.carbon || 0} carbón · ${inv.hojas || 0} hojas · ${inv.fibra || 0} fibra · ${inv.papel || 0} papel` : '') + (mapa.construir ? ` · ${inv.ramas} tablas · ${inv.cristal || 0} cristal` : '');
   return '';
-}
-function htmlConstruccion(ico) {
-  let h = '';
-  for (const k of ['madera', 'metal', 'vidrio']) if (inv[k]) h += ico(k, inv[k], 'px de ' + k);
-  for (const p of PIGMENTOS) if (inv.pigmentos && inv.pigmentos[p.id] > 0) h += `<span class="item"><span class="ico" style="background:${p.hex}"></span><b>${inv.pigmentos[p.id]}</b><small>${p.nombre.toLowerCase()}</small></span>`;
-  return h;
 }
 // una sola vez: el Make-o-matic capta la señal de los vecinos y los marca en el mapa
 let tVecinos = 0;

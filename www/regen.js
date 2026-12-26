@@ -79,26 +79,8 @@ function anotarCambios() {
 
 // ---------- la torreta de regeneración ----------
 const COSTE_TORRETA = { cristal: 4, ramas: 10, cuerda: 4, hierro: 3 };
-const NOMBRE_COSTE = { cristal: 'cristal', ramas: 'tablas', cuerda: 'cuerda', hierro: 'hierro' };
 function torretaDe(id) { return (mapa && mapa.torretas && mapa.torretas[id]) || null; }
 function torretaAqui() { return MUNDO !== 3 && terrenoDe ? torretaDe(terrenoDe) : null; }
-function opcionTorreta(ops) {
-  if (MUNDO === 3) return;
-  const falta = Object.keys(COSTE_TORRETA).filter(k => (inv[k] || 0) < COSTE_TORRETA[k]);
-  ops.push({
-    n: 'Torreta de regeneración',
-    coste: Object.keys(COSTE_TORRETA).map(k => `${COSTE_TORRETA[k]} ${NOMBRE_COSTE[k]}`).join(' + ') + (falta.length ? ' · te faltan ' + falta.map(k => `${COSTE_TORRETA[k] - (inv[k] || 0)} ${NOMBRE_COSTE[k]}`).join(', ') : ''),
-    ok: () => !falta.length,
-    pista: () => (inv.cristal || 0) > 0 || (inv.torretas || 0) > 0, // aparece en la lista apenas tienes cristal
-    motivo: () => 'Para la torreta me faltan ' + falta.map(k => `${COSTE_TORRETA[k] - (inv[k] || 0)} ${NOMBRE_COSTE[k]}`).join(', ') + '.',
-    hacer: () => {
-      for (const k in COSTE_TORRETA) inv[k] -= COSTE_TORRETA[k];
-      inv.torretas = (inv.torretas || 0) + 1; inv.sel = 'torreta';
-      SFX.comprar();
-      decirEnPanel(`¡Torreta de regeneración lista! Ponla con ${tecla('X')} en el planeta que quieras. Mientras esté encendida, ese planeta estará como nuevo cada vez que vuelvas. Solo cabe una por planeta.`);
-    },
-  });
-}
 function ponerTorreta() {
   if (MUNDO === 3 || !terrenoDe) return;
   if (!(inv.torretas > 0)) return;
