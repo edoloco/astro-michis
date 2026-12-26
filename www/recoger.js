@@ -32,7 +32,7 @@ function guardarMueble(o) {
   aviso(`${o.n} a la mochila`, 1.8);
 }
 function aMochila(o) {
-  o.ab = true; o.flip = false; o.vy = 0;
+  o.ab = true; o.vy = 0;
   if (!inv.muebles) inv.muebles = [];
   inv.muebles.push(o); registrarMuebles();
   if (!objetoUsable(inv.sel)) inv.sel = claveMueble(o);

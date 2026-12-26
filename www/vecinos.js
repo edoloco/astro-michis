@@ -175,7 +175,7 @@ const SALUDOS_CONSTRUCTO = [
 const TEMAS_CONSTRUCTO = [
   ['Paredes', 'Elige la capa DENTRO y dibuja las paredes y el techo con el lápiz. En ATRÁS, rellena el fondo con el cubo. En FRENTE, dibuja la fachada: desaparece cuando entras.'],
   ['Objetos', 'Dibújalo en la mesa y guárdalo como plano. MONTABLE es para sentarse, RECOSTABLE para camas, ESCALABLE para trepar, REPISA para guardar cosas y CERRADURA para puertas.'],
-  ['Puertas', 'Abierta se ve de frente. Cerrada solo se ve su última línea de la derecha, que es la que tapa el paso. Con Voltear, esa línea queda a la izquierda.'],
+  ['Puertas', 'Abierta se ve de frente. Cerrada solo se ve su última línea de la derecha, que es la que tapa el paso. Con Invertir, esa línea queda a la izquierda.'],
   ['Escaleras', 'Dibuja un objeto y elige ESCALABLE: el michi sube y baja por él como en un andamio. Si es suelto, puedes apilar varios.'],
   ['Colores', 'Eso es arte de PICTO-MIAU. Vive en un planetita arcoíris, también cerca del asteroide hogar. Mira tu mapa.'],
   ['Recoger', null],

@@ -327,6 +327,14 @@ function ranurasDe(o) {
   }
   return r;
 }
+function invertirMueble(o) { // en espejo, de izquierda a derecha; lo guardado sigue en su hueco
+  const antes = o.comp === 'repisa' ? ranurasDe(o) : [];
+  o.flip = !o.flip;
+  if (!antes.length) return;
+  const cosas = {}, ahora = ranurasDe(o);
+  for (const k in o.cosas || {}) { const q = antes[k], j = q ? ahora.findIndex(p => p[1] === q[1] && Math.abs(p[0] - (o.w - q[0])) < 0.01) : -1; cosas[j < 0 ? k : j] = o.cosas[k]; }
+  o.cosas = cosas;
+}
 function abrirRepisa(o) {
   const huecos = ranurasDe(o);
   o.cosas = o.cosas || {};
