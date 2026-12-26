@@ -26,7 +26,7 @@ const CUCA_VIDA = 3;
 // Se decide con un hash del id: no toca la secuencia del universo.
 function tieneCucas(id) {
   const L = LUGARES && LUGARES[id];
-  if (!L || id === 'asteroide' || id === 'verde' || L.luna || L.tipo === 'hogar') return false;
+  if (!L || L.vecino || id === 'asteroide' || id === 'verde' || L.luna || L.tipo === 'hogar') return false;
   let h = (semillas && semillas.universo) | 0;
   for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
@@ -95,7 +95,8 @@ function actualizarCucas(dt) {
   for (const b of balasCuca) {
     for (let k = 0; k < 3 && b.t > 0; k++) {
       b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-      if (solidoGato(tipo(Math.floor(envX(b.x)), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ffec27', 0.3); break; }
+      if (disparoAMueble(b)) { b.t = 0; break; } // (construccion.js)
+      if (solidoGato(tipo(Math.floor(envX(b.x)), Math.floor(b.y)))) { b.t = 0; impactoConstruccion(b.x, b.y); for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ffec27', 0.3); break; }
       const rh = b.deRata ? null : ratasP.find(r => !r.muerta && Math.abs(difX(b.x, r.x)) < 4 && Math.abs(b.y - (r.y - 4)) < 5);
       if (rh) { b.t = 0; golpearRataP(rh, b.vx); break; }
       const ch = b.deRata ? cucas.find(c => !c.muerta && Math.abs(difX(b.x, c.x)) < 5 && b.y > c.y - 9 && b.y < c.y + 1) : null;
@@ -359,7 +360,7 @@ function trasRevivir() {
 
 // ---------- vencido por las cucatrucas: de vuelta al último planeta seguro ----------
 let reinicioCucas = false;
-const CAUSAS_FIN = { cucas: '¡Las cucatrucas te vencieron!', ratas: '¡Las ratas te vencieron!', asteroide: '¡Los asteroides acabaron con el michi!', hambre: '¡El michi se desmayó de hambre!', boom: '¡Boom! El explosivo te alcanzó.', lava: '¡Te quemaste con la lava!', roca: '¡Aplastado por una roca!' };
+const CAUSAS_FIN = { cucas: '¡Las cucatrucas te vencieron!', ratas: '¡Las ratas te vencieron!', asteroide: '¡Los asteroides acabaron con el michi!', hambre: '¡El michi se desmayó de hambre!', boom: '¡Boom! El explosivo te alcanzó.', lava: '¡Te quemaste con la lava!', fuego: '¡Te quemaste con el fuego!', roca: '¡Aplastado por una roca!' };
 let reinicioT = 0;
 function prepararReinicio(causa) {
   let punto = null;

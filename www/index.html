@@ -17,6 +17,7 @@
   <div id="hud" class="oculto">
     <div id="hud-izq">
       <button id="b-mochila"><span class="ico mochila"></span>Mochila<b id="h-bolsa" class="globo oculto">0</b></button>
+      <button id="b-construir" class="oculto">Construir</button>
       <div id="h-salud" class="fila oculto"><span class="ico corazon"></span><div id="h-salud-s"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div id="h-vit" class="fila oculto"><span class="ico hambre"></span><div class="barra"><div id="h-vit-b"></div></div></div>
     </div>
@@ -57,6 +58,23 @@
       <div>Nombre para <b id="gps-nombre-de"></b>:</div>
       <input id="gps-input" maxlength="18" autocomplete="off" spellcheck="false">
       <button class="boton" id="gps-ok"><span class="bn">Listo</span></button>
+    </div>
+  </div>
+
+  <div id="editor" class="oculto">
+    <div id="ed-lienzo"></div>
+    <div id="ed-izq"></div>
+    <div id="ed-arriba"><div id="ed-capas"></div><div id="ed-texto"></div></div>
+    <div id="ed-der"></div>
+    <div id="ed-fin"></div>
+    <div id="ed-guardar" class="oculto">
+      <label for="ed-nombre">Nombre del objeto</label>
+      <input id="ed-nombre" maxlength="18" autocomplete="off" spellcheck="false">
+      <div class="ed-fila"><b>Física</b><div id="ed-op-fisica"></div></div>
+      <div class="ed-fila"><b>Capa</b><div id="ed-op-dim"></div></div>
+      <div class="ed-fila"><b>Uso</b><div id="ed-op-comp"></div></div>
+      <div id="ed-nota"></div>
+      <div class="ed-fin2"><button class="ed-b rojo" id="ed-g-no">Volver</button><button class="ed-b verde" id="ed-g-ok">Guardar plano</button></div>
     </div>
   </div>
 
@@ -116,5 +134,8 @@
 <script src="regen.js"></script>
 <script src="cucas.js"></script>
 <script src="giro.js"></script>
+<script src="construccion.js"></script>
+<script src="editor.js"></script>
+<script src="vecinos.js"></script>
 </body>
 </html>

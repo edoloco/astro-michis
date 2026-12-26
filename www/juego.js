@@ -108,6 +108,7 @@ function prepararMundo(radio, nucleo, plano = true) {
   if (plano) { W = 2 * Math.round(Math.PI * radio); H = CIELO + radio; CX = W / 2; CY = CIELO + radio; }
   else { W = H = Math.ceil(radio * 2 + 60); CX = CY = W / 2; }
   N = W * H;
+  soltarConstrucciones(); // (construccion.js)
   T = new Uint8Array(N); vis = new Uint8Array(N); dentro = new Uint8Array(N); ruido = new Uint8Array(N);
   colExtra = new Uint32Array(N); bid = new Int16Array(N);
   imgMundo = new ImageData(W, H); px = new Uint32Array(imgMundo.data.buffer);
@@ -126,7 +127,7 @@ const COL = {
 const idx = (x, y) => y * W + (PLANO ? ((x % W) + W) % W : x); // el mundo plano da la vuelta por los costados
 const enMundo = (x, y) => y >= 0 && y < H && (PLANO || (x >= 0 && x < W));
 const tipo = (x, y) => enMundo(x, y) ? T[idx(x, y)] : VACIO;
-const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA || t === CRISTAL;
+const solidoGato = t => t === TIERRA || t === CORTEZA || t === ROCA || t === HIERRO || t === POLVORA || t === NAVE || t === NUCLEO || t === CARBON || t === HOJAS || t === PASTO || t === PIEDRA || t === CRISTAL || t > CRISTAL; // más allá del cristal: lo construido (construccion.js)
 const solidoRoca = t => t >= TIERRA && t !== AGUA;
 const cavable = t => t === TIERRA || t === CORTEZA || t === HIERRO || t === POLVORA || t === CARBON || t === HOJAS || t === PASTO || t === CRISTAL;
 
@@ -134,7 +135,8 @@ let rocas = [];
 
 function pintar(i) {
   const t = T[i];
-  let c;
+  let c = pxConstruido(i, t); // (construccion.js)
+  if (c !== null) { px[i] = t === TUNEL && !vis[i] ? NEGRO_FONDO : c; sucio = true; return; }
   if (t === VACIO) c = 0;
   else if (t === CORTEZA || t === PASTO) c = colExtra[i];
   else if (!vis[i]) c = COL.negro;
@@ -154,6 +156,7 @@ function pintar(i) {
   sucio = true;
 }
 function quitarCelda(i) {
+  if (T[i] > CRISTAL) olvidarCelda(i); // (construccion.js)
   T[i] = dentro[i] ? TUNEL : VACIO;
   bid[i] = 0;
   pintar(i);
@@ -166,7 +169,7 @@ function superficie(ang) {
   if (PLANO) { // mundo desenrollado: se baja por la columna hasta tocar el suelo
     const x = Math.floor(xDeAngulo(ang));
     let y = 0;
-    while (y < H && tipo(x, y) === VACIO) y++;
+    while (y < H && (tipo(x, y) === VACIO || tipo(x, y) > CRISTAL)) y++; // un refugio no es suelo
     return [x + 0.5, y];
   }
   const c = Math.cos(ang), s = Math.sin(ang);
@@ -329,7 +332,7 @@ function dirCaida(b) {
   if (l < 2.5) return null;
   return [Math.round(dx / l), Math.round(dy / l)];
 }
-const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO || t === CARBON || t === HOJAS || t === CRISTAL; // los andamios de madera se rompen
+const blando = t => t === TIERRA || t === HIERRO || t === POLVORA || t === ANDAMIO || t === CARBON || t === HOJAS || t === CRISTAL || t === 18 || t === 20; // los andamios y lo construido de madera o vidrio se rompen
 // Mira lo que hay justo delante de la roca en la dirección d.
 // Devuelve { base, viga, duro, blandas: [índices] }
 function contactos(b, ox, oy, d, enSuelo) {
@@ -423,7 +426,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0 });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true });
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
@@ -572,6 +575,9 @@ const QUIEN = {
   pausa: { nombre: 'Pausa', spr: 'quieto' },
   mochila: { nombre: 'Mochila', spr: 'quieto' },
   comerciante: { nombre: 'Comerciante', spr: 'comerciante' },
+  constructo: { nombre: 'Constructo Cat', spr: 'constructo' },
+  picto: { nombre: 'Picto-Miau', spr: 'picto' },
+  construir: { nombre: 'Construir', spr: 'martillo' },
 };
 function ponerRetrato(quien) {
   const q = QUIEN[quien], s = SPR[q.spr], rc = $('retrato');
@@ -610,6 +616,7 @@ function cerrarDialogo() { $('dialogo').classList.add('oculto'); }
 // Panel de opciones grande, pensado para el móvil (Make-o-matic, mesa, pausa)
 let lista = null;
 function ponerGatoAlLado(fx, fy) {
+  if (capas) return; // con un refugio cerca no se le mueve: podría quedar del otro lado de una pared
   // el michi se coloca a la izquierda de con quien habla, para que ambos se vean
   const a = anguloDe(fx, fy), up0 = arribaLocal(fx, fy);
   for (const da of [-0.07, -0.09, 0.07, 0.09]) {
@@ -636,8 +643,8 @@ function pintarLista() {
   const t = [];
   if (inv.hierro || inv.polvora || lista.quien === 'robot') t.push(`${inv.hierro} hierro`, `${inv.polvora} pólvora`);
   if (MUNDO === 2 && lista.quien === 'robot') t.push(`${inv.carbon || 0} carbón`, `${inv.hojas || 0} hojas`, `${inv.fibra || 0} fibra`, `${inv.papel || 0} papel`);
-  if (lista.quien !== 'robot') t.push(`${inv.ramas} ramas`, `${inv.cuerda} cuerda`);
-  $('panel-tienes').textContent = 'Tienes: ' + t.join(' · ');
+  if (lista.quien !== 'robot') t.push(`${inv.ramas} tablas`, `${inv.cuerda} cuerda`);
+  $('panel-tienes').textContent = 'Tienes: ' + (textoTienes(lista.quien) || t.join(' · ')); // (vecinos.js)
   const esMochila = lista.quien === 'mochila';
   $('panel-tienes').classList.toggle('oculto', esMochila);
   $('panel-items').classList.toggle('oculto', !esMochila);
@@ -649,6 +656,7 @@ function pintarLista() {
     d.className = 'boton' + (k === lista.sel ? ' sel' : '') + (o.ok() ? '' : ' no');
     d.innerHTML = '<span class="bn"></span><span class="bc"></span>';
     d.children[0].textContent = o.n; d.children[1].textContent = o.coste || '';
+    if (o.color) { const m = document.createElement('i'); m.className = 'muestra'; m.style.background = o.color; d.children[0].prepend(m); } // los pigmentos muestran su color
     // 'click' y no 'pointerdown': así se puede deslizar el dedo para desplazar el menú sin elegir nada
     d.addEventListener('click', e => { e.stopPropagation(); if (!lista) return; lista.sel = k; elegirOpcion(); });
     cont.appendChild(d);
@@ -696,14 +704,14 @@ function abrirMakeomatic() {
         hacer: () => { inv.hierro -= 1; inv.vigas += 2; SFX.comprar(); decirEnPanel('¡Transmutación completa! 2 vigas listas.'); } },
     ];
     opcionReparacionChoque(ops);
-    if (MUNDO === 1) ops.push({ n: 'Fabricar 2 andamios', coste: '3 ramas', ok: () => inv.ramas >= 3, motivo: () => 'Tráeme 3 ramas secas: las hay en la superficie.',
+    if (MUNDO === 1) ops.push({ n: 'Fabricar 2 andamios', coste: '3 tablas', ok: () => inv.ramas >= 3, motivo: () => 'Tráeme 3 tablas: las hay en la superficie.',
       hacer: () => { inv.ramas -= 3; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); decirEnPanel('¡2 andamios listos! Tú me traes materiales y yo fabrico.'); } });
     opcionAlas(ops); // (alas.js)
     if (MUNDO === 2) {
-      ops.push({ n: 'Hacer cuerda', coste: '2 ramas', ok: () => inv.ramas >= 2, motivo: () => 'Necesito 2 ramas. Los árboles tienen.',
+      ops.push({ n: 'Hacer cuerda', coste: '2 tablas', ok: () => inv.ramas >= 2, motivo: () => 'Necesito 2 tablas. Las dan los árboles.',
         hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista!'); } });
-      ops.push({ n: 'Hacer 2 andamios', coste: '2 ramas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
-        motivo: () => inv.cuerda < 1 ? 'Primero haz una cuerda.' : 'Necesito 2 ramas más.',
+      ops.push({ n: 'Hacer 2 andamios', coste: '2 tablas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
+        motivo: () => inv.cuerda < 1 ? 'Primero haz una cuerda.' : 'Necesito 2 tablas más.',
         hacer: () => { inv.ramas -= 2; inv.cuerda -= 1; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); decirEnPanel('¡2 andamios listos!'); } });
       ops.push({ n: 'Hacer fibra vegetal', coste: '2 hojas', ok: () => (inv.hojas || 0) >= 2, motivo: () => 'Necesito 2 hojas. Están bajo tierra.',
         hacer: () => { inv.hojas -= 2; inv.fibra = (inv.fibra || 0) + 1; SFX.comprar(); decirEnPanel('¡Fibra vegetal lista!'); } });
@@ -733,6 +741,7 @@ function abrirMakeomatic() {
       ok: () => !nave.sinAlas && nave.reparada >= 2 && nave.carga >= cargaMinima() && !faltaMapa() && !ratasABordo(),
       motivo: () => ratasABordo() ? '¡Hay ratas a bordo! Primero hay que echarlas.' : nave.sinAlas ? `Sin alas la nave no puede volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.` : nave.reparada < 2 ? 'Primero hay que reparar casco y motor.' : faltaMapa() || (MUNDO === 3 ? `La nave no se mueve hasta tener ${CARGA_VARADO}% de batería.` : 'La batería solar aún no está llena. Sigue explorando mientras carga.'),
       hacer: () => { cerrarLista(); empezarDespegue(); } });
+    opcionesPixeles(ops); // píxeles para construir (vecinos.js)
     ops.push({ n: 'Salir', ok: () => true, hacer: () => cerrarLista() });
     // como en Minecraft: solo aparece lo que se puede fabricar con lo que tienes, más lo de la misión en curso (con lo que falta)
     const MISION = /Reparar|alas|GPS|mapa|Mapa|Despegar|Salir|Aprender/;
@@ -743,12 +752,12 @@ function abrirMakeomatic() {
   return op;
 }
 function abrirMesa() {
-  abrirLista('mesa', 'Aquí transformo ramas secas en cosas útiles.', () => [
-    { n: 'Hacer cuerda', coste: '2 ramas', ok: () => inv.ramas >= 2,
-      motivo: () => 'Necesito 2 ramas secas para trenzar una cuerda.',
+  abrirLista('mesa', 'Aquí transformo tablas en cosas útiles.', () => [
+    { n: 'Hacer cuerda', coste: '2 tablas', ok: () => inv.ramas >= 2,
+      motivo: () => 'Necesito 2 tablas para sacar fibras y trenzar una cuerda.',
       hacer: () => { inv.ramas -= 2; inv.cuerda += 1; SFX.comprar(); decirEnPanel('¡Cuerda lista!'); } },
-    { n: 'Hacer 2 andamios de madera', coste: '2 ramas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
-      motivo: () => inv.cuerda < 1 ? 'Primero necesito una cuerda para atar la madera.' : 'Necesito 2 ramas secas más.',
+    { n: 'Hacer 2 andamios de madera', coste: '2 tablas + 1 cuerda', ok: () => inv.ramas >= 2 && inv.cuerda >= 1,
+      motivo: () => inv.cuerda < 1 ? 'Primero necesito una cuerda para atar la madera.' : 'Necesito 2 tablas más.',
       hacer: () => { inv.ramas -= 2; inv.cuerda -= 1; inv.andamios += 2; inv.sel = 'andamio'; SFX.comprar(); decirEnPanel(`¡2 andamios! Ponlos con ${tecla('X')} y apílalos para subir.`); } },
     { n: 'Salir', ok: () => true, hacer: () => cerrarLista() },
   ]);
@@ -774,15 +783,14 @@ function htmlMochila() {
   if (m2) h += ico('carbon', b.carbon || 0, 'carbón') + ico('hojas', b.hojas || 0, 'hojas');
   if (b.cristal || inv.cristal) h += ico('cristal', b.cristal || 0, 'cristal');
   if (b.oro || inv.oro) h += ico('oro', b.oro || 0, 'oro');
-  if (b.madera || inv.madera) h += ico('madera', b.madera || 0, 'madera');
-  h += ico('rama', inv.ramas, 'ramas') + ico('cuerda', inv.cuerda, 'cuerda') + htmlComida(ico) + '</div>';
+  h += ico('rama', inv.ramas, 'tablas') + ico('cuerda', inv.cuerda, 'cuerda') + htmlComida(ico) + '</div>';
   if (nave.descubierta) {
     h += '<div class="seccion">Guardado en el Make-o-matic</div><div class="items">';
     h += ico('hierro', inv.hierro, 'hierro') + ico('polvora', inv.polvora, 'pólvora');
     if (m2) h += ico('carbon', inv.carbon || 0, 'carbón') + ico('hojas', inv.hojas || 0, 'hojas') + ico('fibra', inv.fibra || 0, 'fibra') + ico('papel', inv.papel || 0, 'papel');
     if (inv.cristal) h += ico('cristal', inv.cristal, 'cristal');
     if (inv.oro) h += ico('oro', inv.oro, 'oro');
-    if (inv.madera) h += ico('madera', inv.madera, 'madera');
+    h += htmlConstruccion(ico); // píxeles de madera, metal y vidrio, y pigmentos (vecinos.js)
     h += '</div>';
   }
   return h;
@@ -798,6 +806,7 @@ function abrirPausa() {
 }
 
 function actualizarHud() {
+  $('b-construir').classList.toggle('oculto', !puedeConstruir()); // (editor.js)
   const set = (id, v) => { const el = $(id); if (el.textContent !== String(v)) el.textContent = v; };
   document.body.classList.toggle('mundo2', MUNDO === 2);
   document.body.classList.toggle('varado', MUNDO === 3);
@@ -834,7 +843,7 @@ function medioGato() {
 function tocaAndamio(x, y) {
   const x0 = Math.floor(x - 3), y0 = Math.floor(y - 3);
   for (let yy = y0; yy < y0 + 6; yy++) for (let xx = x0; xx < x0 + 6; xx++) if (tipo(xx, yy) === ANDAMIO) return true;
-  return false;
+  return muebles.length > 0 && MUNDO !== 3 && enEscalera(x, y); // las escaleras construidas también se trepan
 }
 function arribaLocal(x, y) {
   if (MUNDO === 3) return arribaVarado(x, y); // la nave varada atrae hacia su casco (ratas.js)
@@ -865,10 +874,12 @@ function enSuelo(up, bajar) {
   if (chocaGato(gato.x - up[0] * 1.2, gato.y - up[1] * 1.2)) return true;
   // la parte de arriba de un andamio sirve de piso (si no estás bajando)
   if (!bajar && !tocaAndamio(gato.x, gato.y) && tocaAndamio(gato.x - up[0] * 1.5, gato.y - up[1] * 1.5)) return true;
+  if (!bajar && repisaBajo(gato.x, gato.y)) return true; // de pie sobre una mesa o repisa (construccion.js)
   return false;
 }
 
 function actualizarGato(dt) {
+  if (gato.vivo && sigueSentado()) return; // en una silla (construccion.js)
   desatascarGato();
   if (!gato.vivo) return;
   let ix = ent.x, iy = ent.y;
@@ -906,7 +917,8 @@ function actualizarGato(dt) {
   }
   if (pulsado.b && (gato.suelo || gato.enEsc)) { vu = SALTO; SFX.salto(); }
   moverDir(der, vt * dt, gato.suelo || gato.enEsc, up);
-  if (!moverDir(up, vu * dt, false, up)) {
+  const caida = vu < 0 && sube > -0.4 && MUNDO !== 3 ? -frenoRepisa(-vu * dt) : vu * dt;
+  if (!moverDir(up, caida, false, up)) {
     // en los pozos derechos de la grilla la gravedad inclinada hace resbalar por la pared
     const uq = eje4(up);
     if (!(vu < 0 && !gato.enEsc && moverDir(uq, vu * dt, false, up))) vu = 0;
@@ -937,8 +949,8 @@ function actualizarGato(dt) {
   for (const r of ramas) {
     if (r.activa && Math.hypot(r.x - gato.x, r.y - gato.y) < 7) {
       r.activa = false; r.t = 60; inv.ramas++; SFX.rama();
-      aviso('+1 rama seca', 1.2);
-      if (!vistos.rama) { vistos.rama = true; setTimeout(() => aviso('Lleva las ramas a la mesa de trabajo', 3), 1300); }
+      aviso('+1 tabla', 1.2);
+      if (!vistos.rama) { vistos.rama = true; setTimeout(() => aviso('Lleva las tablas a la mesa de trabajo', 3), 1300); }
     }
   }
   revelar(gato.x, gato.y, 18);
@@ -984,7 +996,7 @@ function usarObjeto() {
   // X usa lo que el michi lleva en la mano
   if (MUNDO !== 3 && inv.vigas > 0 && inv.sel !== 'viga' && rocaTemblandoCerca()) { ponerViga(); return; }
   if (!asegurarMano()) {
-    aviso(inv.ramas || inv.cuerda ? 'Fabrica andamios en la mesa de trabajo' : 'No tienes nada en la mano: junta ramas o pídele cosas al Make-o-matic', 2.5);
+    aviso(inv.ramas || inv.cuerda ? 'Fabrica andamios en la mesa de trabajo' : 'No tienes nada en la mano: junta tablas o pídele cosas al Make-o-matic', 2.5);
     SFX.no(); return;
   }
   OBJETOS[inv.sel].usar();
@@ -1286,6 +1298,7 @@ function explotar(bx, by, r) {
   SFX.boom();
   camara.temblor = 0.5;
   const rotas = new Set(), sueltas = [];
+  explosionConstruccion(bx, by, r); // paredes, fachadas y objetos (construccion.js)
   for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
     if (!enMundo(x, y) || Math.hypot(x - bx, y - by) > r) continue;
     const i = idx(x, y), t = T[i];
@@ -1343,7 +1356,10 @@ function cercaNave() {
   return gato.x > nave.x0 - 9 && gato.x < nave.x0 + nave.w + 9 && gato.y > nave.y0 - 9 && gato.y < nave.y0 + nave.h + 9;
 }
 function interactivo() {
+  if (gato.sentado) return 'mueble';
   if (cercaRobot()) return 'robot';
+  if (MUNDO === 2 && cercaVecino()) return cercaVecino(); // Constructo Cat o Picto-Miau (vecinos.js)
+  if (muebleCerca()) return 'mueble'; // (construccion.js)
   if (MUNDO === 1 && cercaMesa()) return 'mesa';
   if (MUNDO === 2 && arbolCerca()) return 'arbol';
   if (MUNDO === 3 && cercaCofre()) return 'cofre';
@@ -1369,7 +1385,7 @@ function cambiarObjeto() {
 function cercaMesa() { return Math.hypot(gato.x - mesa.x, gato.y - (mesa.y - 4)) < 14; }
 function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
 
-const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro', madera: 'madera' };
+const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro' };
 function guardarMochila(donde) {
   const p = inv.bolsa, partes = [];
   for (const k in MATERIALES) if (p[k]) { partes.push(`${p[k]} ${MATERIALES[k]}`); inv[k] = (inv[k] || 0) + p[k]; p[k] = 0; }
@@ -1390,7 +1406,7 @@ function descubrirNave() {
     ['robot', 'Cuidado: las rocas caen hacia el centro del asteroide. Primero tiemblan y luego ¡CRASH! Sostenlas con vigas.'],
     ['robot', 'Si una roca te aplasta pierdes todo lo que llevas en la mochila. Solo está a salvo lo que me entregues a mí.'],
     ['robot', 'Estamos muy al fondo, junto al núcleo. Toma: te fabriqué 50 ANDAMIOS para que puedas subir.'],
-    ['robot', `Ponlos con ${tecla('X')} y apílalos. Cuando se acaben, tráeme materiales y yo los fabrico por ti: con ramas hago andamios y con hierro, vigas.`],
+    ['robot', `Ponlos con ${tecla('X')} y apílalos. Cuando se acaben, tráeme materiales y yo los fabrico por ti: con tablas hago andamios y con hierro, vigas.`],
     ['michi', 'Con esta nave podré buscar comida por todo el universo... ¡manos a la obra!'],
   ], () => aviso('El Make-o-matic te espera en la superficie, junto al panel solar', 3.5));
   inv.andamios += 50; inv.sel = 'andamio';
@@ -1518,7 +1534,7 @@ function empezar() {
     ['michi', 'Este es Michi. Vive solito en un asteroide perdido en el espacio.'],
     ['michi', 'Hoy tiene muchísima hambre... ¡y en la superficie no hay nada que comer!'],
     ['michi', 'Quizás haya algo bajo tierra... pero los michis de asteroide no saben trepar paredes.'],
-    ['michi', 'Primero juntaré ramas secas y en mi mesa de trabajo haré andamios para poder salir de los pozos. ¡A escarbar!'],
+    ['michi', 'Primero juntaré ramitas para sacar tablas y en mi mesa de trabajo haré andamios para poder salir de los pozos. ¡A escarbar!'],
   ], () => { estado = 'introEspera'; });
 }
 
@@ -1659,6 +1675,9 @@ function actualizar(dt) {
       if (pulsado.pausa && mapa.gps) { abrirGps(); return; } // en vuelo, II abre el mapa
       actualizarVuelo(dt);
       return;
+    case 'editor':
+      actualizarEditor(dt); // (editor.js)
+      break;
     case 'gps':
       actualizarGps(dt);
       return;
@@ -1678,7 +1697,7 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'recoger ramas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar madera del naufragio', torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'sacar tablas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', mueble: textoMueble(), torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
       if (cerca && (pulsado.a || pulsado.menu)) {
         if (cerca === 'arbol') recogerArbol();
@@ -1686,6 +1705,8 @@ function actualizar(dt) {
         else if (cerca === 'naufragio') abrirNaufragio();
         else if (cerca === 'madera') recogerMadera();
         else if (cerca === 'torreta') alternarTorreta();
+        else if (cerca === 'mueble') { usarMueble(); if (estado !== 'juego') break; }
+        else if (cerca === 'constructo' || cerca === 'picto') { cartel(''); hablarVecino(cerca); break; }
         else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
         else if (cerca === 'sillon') { cartel(''); dormir(); break; }
         else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
@@ -1702,6 +1723,8 @@ function actualizar(dt) {
       actualizarPepitas(dt);
       if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); actualizarCucas(dt); } // (cucas.js)
       actualizarComidasSueltas(dt); // (mano.js)
+      actualizarConstruccion(dt); // (construccion.js)
+      if (avisoVecinos(dt)) break; // (vecinos.js)
       actualizarClima(dt); // día y noche, tormentas, remolinos (ambiente.js) // la pistola láser también sirve fuera de la nave
       if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); if (estado !== 'juego') break; }
       if (MUNDO === 3) { actualizarVarado(dt); if (estado !== 'juego') break; }
@@ -1721,7 +1744,7 @@ function textoPista(enNave) {
   if (MUNDO === 3) return textoPistaVarado();
   const temblando = rocas.find(b => b.estado === 'tiembla' && Math.hypot(b.ox - gato.x, b.oy - gato.y) < 50);
   if (temblando) return inv.vigas > 0 ? `¡Pon una viga con ${tecla('X')} o aléjate!` : '¡Aléjate de la roca!';
-  if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramas secas por la superficie';
+  if (!inv.andamios && !vistos.andamio && gato.y < CY - R + 14) return inv.ramas >= 4 ? 'Ve a la mesa de trabajo a hacer cuerda y andamios' : 'Junta ramitas por la superficie: dan tablas';
   if (!nave.descubierta && !inv.hierro && !inv.bolsa.hierro) return `Mantén ${tecla('A')} + dirección para cavar · ${tecla('B')} salta`;
   if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;
   if (nave.reparada >= 2 && nave.carga >= 100) return '¡La nave está lista! Ve al Make-o-matic para despegar';
@@ -1745,6 +1768,7 @@ function dibujarGato() {
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
   else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
+  spr = poseConstruccion(spr); // sentado o agachado (construccion.js)
   const ani = animacionGato(spr); // respira, parpadea y rebota al andar (ambiente.js)
   const im = (!ojosRojos() && ani.ciego) || SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;
   ctx.save();
@@ -1796,10 +1820,11 @@ function dibujar() {
     ctx.globalAlpha = 1;
     dibujarGato();
   }
-  if (conCielo) { dibujarClima(); aplicarLuz(); } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
+  if (conCielo) { dibujarClima(); if (estado === 'editor') dibujarEditorMundo(); else aplicarLuz(); } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (conCielo) dibujarVeloClima();
   if (estado === 'durmiendo') dibujarSueno();
+  if (estado === 'editor') dibujarEditorPantalla(); // (editor.js)
 }
 
 // todo lo que está en el mundo (terreno, rocas, michi, partículas)
@@ -1820,7 +1845,7 @@ function dibujarEscena() {
   dibujarGato();
   dibujarComidasSueltas();
   dibujarMano(); // lo que lleva en la mano y los disparos del láser (mano.js)
-  if (MUNDO === 3) dibujarEncimaVarado();
+  if (MUNDO === 3) dibujarEncimaVarado(); else { dibujarFachada(); dibujarFuego(); } // la fachada tapa el interior (construccion.js)
   for (const p of particulas) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
   if (despegue) {
@@ -1840,6 +1865,7 @@ function dibujarTerreno() {
     dibujarNaveSuelo(); // la nave estacionada al volver al asteroide
   } else if (MUNDO === 3) dibujarVarado();
   else dibujarPlaneta2();
+  if (MUNDO !== 3) { dibujarVecinos(); dibujarMuebles(); } // (vecinos.js, construccion.js)
   dibujarNaufragios(); // barcos de ratas estrellados (espacio.js)
   dibujarTorreta(); // la torreta de regeneración del planeta (regen.js)
   dibujarCucas(); // (cucas.js)

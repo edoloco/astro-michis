@@ -48,6 +48,7 @@ function climaDe(id) {
       if (L.tipo === 'helado') quizas('nieve', 0.8);
     }
   }
+  if (L.clima) Object.assign(c, L.clima); // los planetas de los vecinos (universo.js)
   cacheClima[clave] = c;
   return c;
 }
@@ -159,6 +160,7 @@ function dibujarVeloClima() {
 let cieloCv = null, cieloClave = '';
 function coloresCielo(c, sol) {
   if (!c.aire) return CIELO_COLORES.espacio.map(hexARgb);
+  if (c.cielo) return c.cielo.map(hexARgb);
   const n = CIELO_COLORES.noche.map(hexARgb), d = CIELO_COLORES.dia.map(hexARgb), m = (sol.sube ? CIELO_COLORES.alba : CIELO_COLORES.tarde).map(hexARgb);
   let cols;
   if (sol.d >= 0.75) cols = d.map((v, i) => mezclar(m[i], v, (sol.d - 0.75) / 0.25));
@@ -226,6 +228,7 @@ function dibujarCielo() {
   // sol o luna, recorriendo el cielo
   if (c.ciclo !== 'noche') dibujarAstro(sol.fase, horizonte, true);
   if (c.ciclo !== 'dia') dibujarAstro((sol.fase + 0.5) % 1, horizonte, false);
+  if (c.fondo) dibujarFondoVecino(c.fondo, horizonte, camX); // (vecinos.js)
   if (c.montanas) dibujarMontanas(horizonte, cols, sol, camX);
   if (c.aire) dibujarNubes(horizonte, sol, camX);
 }
@@ -345,7 +348,7 @@ function aplicarLuz(fuerza = 1) {
     // ¿hay suelo arriba del borde de la vista?
     for (let y = Math.max(0, (gy0) * CELDA_LUZ - 2); y >= 0 && cielo; y -= 3) if (solidoGato(tipo(wx, y))) cielo = false;
     for (let gy = 0; gy < gh; gy++) {
-      const k = gy * gw + gx, wy = (gy0 + gy) * CELDA_LUZ + 2, t = tipo(wx, wy), op = solidoGato(t) || t === ANDAMIO || t === VIGA;
+      const k = gy * gw + gx, wy = (gy0 + gy) * CELDA_LUZ + 2, t = tipo(wx, wy), op = (solidoGato(t) && t !== T_VIDRIO) || t === ANDAMIO || t === VIGA;
       solido[k] = op ? 1 : 0;
       if (op && t !== ANDAMIO) cielo = false;
       let r = 0, g = 0, b = 0;
@@ -353,6 +356,8 @@ function aplicarLuz(fuerza = 1) {
       if (cielo) { r = amb[0]; g = amb[1]; b = amb[2]; }
       if (t === LAVA) { r = Math.max(r, 1); g = Math.max(g, 0.42); b = Math.max(b, 0.12); }
       else if (t === CRISTAL) { r = Math.max(r, 0.1); g = Math.max(g, 0.4); b = Math.max(b, 0.38); }
+      const lc = capas ? luzConstruccion(envolverX(wx), wy) : 0; // fachada al aire libre, interior en penumbra (construccion.js)
+      if (lc) { r = Math.max(r, amb[0] * lc); g = Math.max(g, amb[1] * lc); b = Math.max(b, amb[2] * lc); if (lc === 1) luzSol[k] = 1; }
       luzR[k] = r; luzG[k] = g; luzB[k] = b;
     }
   }
@@ -367,6 +372,7 @@ function aplicarLuz(fuerza = 1) {
   for (const b of bombas) if (b.t < 0.5) foco(b.x, b.y, 1, 0.72, 0.4);
   if (nave.descubierta && robot.panel && !vuelo) foco(robot.x, robot.y - 6, 0.55, 0.7, 0.9);
   const tor = torretaAqui(); if (tor && tor.activa) foco(tor.x, tor.y - 26, 0.35, 0.85, 0.95); // la esfera de la torreta (regen.js)
+  for (const q of fuegos.keys()) foco((q % N) % W, ((q % N) / W) | 0, 1, 0.6, 0.25);
   // se propaga: pierde un 10 % por celda de aire y un 32 % dentro del terreno (dos pasadas, ida y vuelta)
   const paso = (k, j) => {
     const f = solido[k] ? 0.74 : 0.9;
@@ -377,6 +383,7 @@ function aplicarLuz(fuerza = 1) {
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; if (gx > 0) paso(k, k - 1); if (gy > 0) paso(k, k - gw); }
     for (let gy = gh - 1; gy >= 0; gy--) for (let gx = gw - 1; gx >= 0; gx--) { const k = gy * gw + gx; if (gx < gw - 1) paso(k, k + 1); if (gy < gh - 1) paso(k, k + gw); }
   }
+  oscurecerAfuera(gx0, gy0, gw, gh); // dentro de un refugio, lo de afuera se apaga de a poco (construccion.js)
   // unos 20 niveles, con tramado entre uno y otro
   const p = new Uint32Array(luzIm.data.buffer);
   for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {

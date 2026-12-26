@@ -276,7 +276,7 @@ function dibujarVueloPlano(v) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.translate(VW / 2 + tx, VH / 2 + ty); ctx.scale(z, z); ctx.rotate(-camAng); ctx.translate(-fx, -fy);
   dibujarFondoNucleo(1);
-  dibujarEnvuelto(() => dibujarTerreno());
+  dibujarEnvuelto(() => { dibujarTerreno(); dibujarFachada(); });
   // lo que anda por el espacio, llevado al mundo plano
   const P = (x, y) => aPlanoCerca(x, y, fx);
   for (const a of v.ast) { const [px, py] = P(a.x, a.y); ctx.drawImage(a.cv, Math.round(px - a.cv.width / 2), Math.round(py - a.cv.height / 2)); }

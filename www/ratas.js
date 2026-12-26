@@ -684,6 +684,7 @@ function actualizarLaseres(dt) {
       l.x += l.vx * dt / 4; l.y += l.vy * dt / 4;
       if (solidoGato(tipo(Math.floor(l.x), Math.floor(l.y)))) {
         l.t = 0;
+        impactoConstruccion(l.x, l.y); // (construccion.js)
         danarBarcoAtracado(idx(Math.floor(l.x), Math.floor(l.y)), l.x, l.y); // (espacio.js)
         for (let j = 0; j < 4; j++) particula(l.x, l.y, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, '#ff004d', 0.3);
         break;
