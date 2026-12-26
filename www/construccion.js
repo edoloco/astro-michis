@@ -173,9 +173,8 @@ function luzConstruccion(x, y) {
 // ============================================================
 //  OBJETOS
 //  { n: nombre, w, h, d: dibujo (una letra por píxel), suelto, comp, dim, x, y, flip, ab, cosas }
-//  comp: '' | 'montable' | 'repisa' | 'cerradura'. dim: capa donde queda.
-//  suelto = cae al suelo; si no, está anclado. Un anclado en «dentro» sin
-//  comportamiento se puede trepar (así se hacen las escaleras).
+//  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura'. dim: capa donde queda.
+//  suelto = cae al suelo; si no, está anclado.
 // ============================================================
 // letras: '.' vacío, 'M' metal, 'V' vidrio, 'a' madera natural, 'b' tallada, 'c'... pigmentos
 const letraPx = (m, c) => m === 0 ? '.' : m === 2 ? 'M' : m === 3 ? 'V' : String.fromCharCode(97 + c);
@@ -187,7 +186,14 @@ function cadaPixel(o, f) {
 const letraMundo = (o, x, y) => letraEn(o, Math.round(difX(x, o.x)), y - o.y);
 const tocaMueble = (o, x0, y0, w, h) => { const dx = difX(x0, o.x); return dx < o.w && dx + w > 0 && y0 < o.y + o.h && y0 + h > o.y; };
 const esPuerta = o => o.comp === 'cerradura';
-const esTrepable = o => !o.suelto && o.dim === DENTRO && !o.comp;
+const esTrepable = o => o.comp === 'escalable';
+const esAsiento = o => o.comp === 'montable' || o.comp === 'recostable';
+// antes se trepaba todo lo anclado en «dentro» sin uso: esas escaleras ahora son escalables
+function actualizarEscaleras(m) {
+  if (m.escalables) return;
+  m.escalables = true;
+  for (const o of [...(m.planos || []), ...Object.values(m.construcciones || {}).flatMap(c => c.m || [])]) if (!o.suelto && o.dim === DENTRO && !o.comp) o.comp = 'escalable';
+}
 function imagenMueble(o) {
   const clave = o.d + (o.flip ? '1' : '0'), v = cvMueble.get(o);
   if (v && v.clave === clave) return v.cv;
@@ -264,8 +270,34 @@ function asientoDe(o) { // la superficie pareja más ancha del dibujo (si empata
   }
   return mejor || { x: o.w / 2, y: 0 };
 }
+// para recostarse: el tramo más ancho sin escalones de más de 1 píxel (la almohada cuenta)
+function camaDe(o) {
+  let mejor = null;
+  const tope = [];
+  for (let cx = 0; cx < o.w; cx++) { let cy = 0; while (cy < o.h && letraEn(o, cx, cy) === '.') cy++; tope.push(cy); }
+  for (let a = 0; a < o.w;) {
+    let b = a; while (b + 1 < o.w && Math.abs(tope[b + 1] - tope[b]) <= 1) b++;
+    if (tope[a] < o.h && (!mejor || b - a + 1 > mejor.n)) mejor = { n: b - a + 1, a, b };
+    a = b + 1;
+  }
+  if (!mejor) return { n: 0, x: o.w / 2, y: 0, lado: 1 };
+  const alto = (p, q) => { let m = 99; for (let k = p; k <= q; k++) if (k >= 0 && k < o.w) m = Math.min(m, tope[k]); return m; };
+  const { a, b, n } = mejor, medio = (a + b) >> 1, izq = alto(a - 2, medio), der = alto(medio + 1, b + 2);
+  const cuenta = {}; for (let k = a; k <= b; k++) cuenta[tope[k]] = (cuenta[tope[k]] || 0) + 1;
+  return { n, x: (a + b + 1) / 2, y: +Object.keys(cuenta).sort((p, q) => cuenta[q] - cuenta[p])[0], lado: der < izq ? -1 : 1 }; // la cabeza va hacia la almohada o el respaldo (1: a la izquierda)
+}
+const lugarDe = o => o.comp === 'recostable' ? camaDe(o) : asientoDe(o);
+let tCama = 0; // cuánto lleva acostado
+function descansar(dt) { // en la cama se duerme sin parar el juego y se recupera lo mismo que en el sillón (vida.js)
+  if (!gato.sentado || gato.sentado.comp !== 'recostable') { tCama = 0; return; }
+  const antes = tCama;
+  tCama += dt;
+  if (tCama < 1.5) return;
+  if (Math.floor(tCama / 0.9) !== Math.floor(antes / 0.9)) particula(gato.x, gato.y - 5, 3, -9, '#ffffff', 1.4);
+  if (inv.vitOn && inv.vit < MAX_SIESTA) { inv.vit = Math.min(MAX_SIESTA, inv.vit + 5 * dt); if (inv.vit >= MAX_SIESTA) aviso(`¡Qué buena siesta! Vitalidad: ${MAX_SIESTA}%`, 2.5); }
+}
 function sentarse(o) {
-  const s = asientoDe(o);
+  const s = lugarDe(o);
   gato.sentado = o; gato.vt = gato.vu = gato.vx = gato.vy = 0;
   gato.x = envolverX(o.x + s.x); gato.y = o.y + s.y - 3;
   SFX.bip();
@@ -274,7 +306,7 @@ function sentarse(o) {
 function sigueSentado() {
   const o = gato.sentado;
   if (!o) return false;
-  if (muebles.includes(o) && Math.hypot(ent.x, ent.y) < 0.4 && !pulsado.b) { const s = asientoDe(o); gato.x = envolverX(o.x + s.x); gato.y = o.y + s.y - 3; gato.vt = gato.vu = 0; gato.cavando = 0; return true; }
+  if (muebles.includes(o) && Math.hypot(ent.x, ent.y) < 0.4 && !pulsado.b) { const s = lugarDe(o); gato.x = envolverX(o.x + s.x); gato.y = o.y + s.y - 3; gato.vt = gato.vu = 0; gato.cavando = 0; return true; }
   gato.sentado = null;
   return false;
 }
@@ -303,6 +335,7 @@ function abrirRepisa(o) {
     const ops = [];
     for (const k in o.cosas) { const q = COSAS_REPISA[o.cosas[k]]; if (q) ops.push({ n: 'Sacar ' + q[1].toLowerCase(), ok: () => true, hacer: () => { inv[o.cosas[k]] = (inv[o.cosas[k]] || 0) + 1; delete o.cosas[k]; SFX.bip(); guardarPartida(); } }); }
     for (const k in COSAS_REPISA) if (inv[k] > 0) ops.push({ n: 'Poner ' + COSAS_REPISA[k][1].toLowerCase(), coste: `tienes ${inv[k]}`, ok: () => libre() >= 0, motivo: () => 'Ya no cabe nada más.', hacer: () => { o.cosas[libre()] = k; inv[k]--; SFX.guardar(); guardarPartida(); } });
+    ops.push({ n: `Recoger ${o.n.toLowerCase()}`, coste: 'vuelve entero a tu mochila', ok: () => true, hacer: () => { cerrarLista(); guardarMueble(o); guardarPartida(); } }); // (recoger.js)
     ops.push({ n: 'Cerrar', ok: () => true, hacer: () => cerrarLista() });
     return ops;
   });
@@ -332,7 +365,7 @@ function apoyado(o) {
   cadaPixel(o, (x, y, m, c, cx, cy) => {
     if (si || letraEn(o, cx, cy + 1) !== '.') return;
     if (y + 1 >= H || solidoGato(tipo(x, y + 1))) { si = true; return; }
-    for (const p of muebles) if (p !== o && p.comp === 'repisa' && p.dim !== FRENTE && letraMundo(p, x, y + 1) !== '.' && letraMundo(p, x, y) === '.') { si = true; return; }
+    for (const p of muebles) if (p !== o && (p.comp === 'repisa' || esTrepable(p)) && p.dim !== FRENTE && letraMundo(p, x, y + 1) !== '.' && letraMundo(p, x, y) === '.') { si = true; return; }
   });
   return si;
 }
@@ -557,7 +590,7 @@ function muebleCerca() { // el objeto con el que se puede hacer algo
   if (gato.sentado) return gato.sentado;
   let mejor = null, dm = 1e9;
   for (const o of muebles) {
-    if (o.dim === FRENTE || !o.comp || o.fuera) continue;
+    if (o.dim === FRENTE || !o.comp || esTrepable(o) || o.fuera) continue;
     if (o.comp === 'repisa' && !ranurasDe(o).length) continue;
     const cx = esPuerta(o) ? colPuerta(o) + 0.5 : o.x + o.w / 2, dx = Math.abs(difX(cx, gato.x)), dy = Math.max(0, Math.abs(o.y + o.h / 2 - gato.y) - o.h / 2 - 3);
     if (dx > (esPuerta(o) ? 9 : o.w / 2 + 4) || dy > 3) continue;
@@ -569,29 +602,31 @@ function muebleCerca() { // el objeto con el que se puede hacer algo
 function textoMueble() {
   const o = muebleCerca();
   if (!o) return '';
-  return esPuerta(o) ? (o.ab ? 'cerrar la puerta' : 'abrir la puerta') : o.comp === 'montable' ? (gato.sentado ? 'levantarse' : 'sentarse') : 'usar ' + o.n.toLowerCase();
+  return esPuerta(o) ? (o.ab ? 'cerrar la puerta' : 'abrir la puerta') : esAsiento(o) ? (gato.sentado ? 'levantarse' : o.comp === 'montable' ? 'sentarse' : 'recostarse') : 'usar ' + o.n.toLowerCase();
 }
 function usarMueble() {
   const o = muebleCerca();
   if (!o) return;
   if (esPuerta(o)) alternarPuerta(o);
-  else if (o.comp === 'montable') { if (gato.sentado) gato.sentado = null; else sentarse(o); }
+  else if (esAsiento(o)) { if (gato.sentado) gato.sentado = null; else sentarse(o); }
   else abrirRepisa(o);
 }
 function actualizarConstruccion(dt) {
   if (MUNDO === 3) return;
-  actualizarMuebles(dt); actualizarFuego(dt); actualizarFachada(dt);
+  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarFachada(dt);
 }
 // el michi se agacha si el techo está muy bajo para su cabeza
 Object.assign(SPRITES, {
   agachado: ['...k..k.', '...kkkk.', '...kyky.', '...kkkk.', 'kk.kkk..', '.kkkkk..', '...k.k..'],
   sentado: ['...k..k.', '...kkkk.', '...kyky.', '...kkkk.', '........', '...kkk..', 'kk.kkk..', '.k.kkk..', '..kkkkk.'],
+  acostado: ['.k..k......', '.kkkk......', '.ykyk.kkk..', '.kkkkkkkkk.', '..kkkkkkkkk'],
+  dormido: ['.k..k......', '.kkkk......', '.kkkk.kkk..', '.kkkkkkkkk.', '..kkkkkkkkk'],
   martillo: ['.GGGG.', 'GGGGGG', '.GnnG.', '..nn..', '..nn..', '..nn..', '..NN..'],
 });
-for (const n of ['agachado', 'sentado', 'martillo']) SPR[n] = hacerSprite(SPRITES[n]);
-for (const n of ['agachado', 'sentado']) SPR[n + 'Rojo'] = hacerSprite(SPRITES[n].map(f => f.replace(/y/g, 'R')));
+for (const n of ['agachado', 'sentado', 'acostado', 'dormido', 'martillo']) SPR[n] = hacerSprite(SPRITES[n]);
+for (const n of ['agachado', 'sentado', 'acostado']) SPR[n + 'Rojo'] = hacerSprite(SPRITES[n].map(f => f.replace(/y/g, 'R')));
 function poseConstruccion(spr) {
-  if (gato.sentado) return 'sentado';
+  if (gato.sentado) return gato.sentado.comp !== 'recostable' ? 'sentado' : tCama < 1.5 ? 'acostado' : 'dormido';
   if (spr !== 'quieto' || !capas) return spr;
   const x0 = Math.floor(gato.x - 3), y0 = Math.floor(gato.y - 3);
   for (let y = y0 - 4; y < y0; y++) for (let x = x0 + 1; x < x0 + 5; x++) if (tipo(x, y) >= T_MADERA) return 'agachado';

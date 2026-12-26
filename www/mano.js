@@ -4,9 +4,12 @@
 //  queso, pescado, catnip... (andamios y vigas se ponen, no se ven en la mano)
 // ============================================================
 function dibujarMano() {
-  if (gato.visible && gato.vivo && (estado === 'juego' || estado === 'dialogo' && corteT > 0) && objetoUsable(inv.sel)) {
+  if (gato.visible && gato.vivo && (estado === 'juego' || estado === 'dialogo' && corteT > 0) && objetoUsable(inv.sel) && !(gato.sentado && gato.sentado.comp === 'recostable')) {
     const k = inv.sel;
-    if (k !== 'andamio' && k !== 'viga') {
+    if (k.startsWith('obj:')) { // un objeto de los planos: lo lleva delante, derecho (recoger.js)
+      const im = OBJETOS[k].imagen(), izq = gato.miraLocal[0] < 0;
+      if (!gato.sentado) ctx.drawImage(im, Math.round(gato.x) + (izq ? -3 - im.width : 3), Math.round(gato.y) + 2 - im.height);
+    } else if (k !== 'andamio' && k !== 'viga') {
       const d = (MUNDO === 3 && gato.apunta) || gato.mira, [mx0, my0] = manoGato();
       ctx.save();
       ctx.translate(mx0, my0);
