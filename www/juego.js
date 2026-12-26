@@ -1297,6 +1297,7 @@ function explotar(bx, by, r) {
   }
   pepitasDeExplosion(sueltas, bx, by); // los minerales sobreviven a la explosión como pepitas (ratas.js)
   explosionRatas(bx, by, r);
+  explosionBichos(bx, by, r); // cucatrucas y ratas del naufragio también mueren (cucas.js)
   if (MUNDO === 3) bombaABarco(bx, by, r); // un explosivo le hace mucho más daño al barco que el láser (espacio.js)
   despertarRocas(bx, by, r);
   for (const id of rotas) {

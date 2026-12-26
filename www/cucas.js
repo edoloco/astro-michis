@@ -298,6 +298,13 @@ function dibujarBalasRata() {
   }
 }
 
+// un explosivo mata a las cucatrucas y ratas del naufragio que estén cerca
+function explosionBichos(bx, by, rad) {
+  if (MUNDO !== 2) return;
+  for (const c of cucas) if (!c.muerta && Math.hypot(difX(c.x, bx), c.y - 4 - by) < rad + 6) matarCuca(c);
+  for (const r of ratasP) if (!r.muerta && Math.hypot(difX(r.x, bx), r.y - 4 - by) < rad + 6) { r.hp = 1; golpearRataP(r, r.x - bx); }
+}
+
 // ---------- la vida del michi ----------
 function danarGato(n, causa) {
   if (!gato.vivo) return;
