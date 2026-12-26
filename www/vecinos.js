@@ -72,6 +72,26 @@ function obraConstructo() {
   cono(70); cono(102);
   return c;
 }
+// la pizarra blanca de Constructo Cat: planos, cuentas y posits; el fondo claro hace que él se note
+let cvPizarra = null;
+function pizarraConstructo() {
+  if (cvPizarra) return cvPizarra;
+  const w = 46, h = 30, c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = w; c.height = h; cvPizarra = c;
+  const p = (a, b, ww, hh, col) => { x.fillStyle = col; x.fillRect(a, b, ww, hh); }, tinta = RAMP.azul[2], lapiz = RAMP.hueso[2];
+  p(5, 28, 2, 2, RAMP.gris[2]); p(39, 28, 2, 2, RAMP.gris[2]); // patas
+  p(0, 0, w, 29, CONTORNO); p(1, 1, w - 2, 27, RAMP.piedra[2]); p(2, 2, w - 4, 25, RAMP.hueso[5]); // marco y blanco
+  p(2, 26, w - 4, 1, RAMP.hueso[3]); p(1, 1, w - 2, 1, RAMP.piedra[4]);
+  // a la izquierda, el plano de un refugio con su medida
+  for (let k = 0; k < 6; k++) { p(9 - k, 5 + k, 1, 1, tinta); p(10 + k, 5 + k, 1, 1, tinta); }
+  p(5, 11, 1, 7, tinta); p(14, 11, 1, 7, tinta); p(5, 18, 10, 1, tinta); p(10, 13, 1, 5, tinta); p(12, 13, 1, 5, tinta); p(10, 13, 3, 1, tinta); p(7, 13, 2, 2, RAMP.azul[4]);
+  p(5, 20, 10, 1, RAMP.rojo[3]); p(5, 19, 1, 3, RAMP.rojo[3]); p(14, 19, 1, 3, RAMP.rojo[3]);
+  // a la derecha, posits y anotaciones
+  const nota = (a, b, col, som) => { p(a, b, 6, 6, col); p(a, b + 5, 6, 1, som); p(a + 1, b + 2, 4, 1, CONTORNO); p(a + 1, b + 4, 2, 1, CONTORNO); p(a + 2, b, 2, 1, RAMP.rojo[3]); };
+  nota(31, 4, RAMP.oro[3], RAMP.oro[2]); nota(38, 5, RAMP.rosa[3], RAMP.rosa[2]); nota(37, 13, RAMP.hierba[4], RAMP.hierba[3]);
+  p(31, 13, 5, 1, lapiz); p(31, 15, 4, 1, lapiz); p(31, 17, 5, 1, lapiz); p(31, 20, 1, 1, tinta); p(32, 21, 1, 1, tinta); p(33, 20, 1, 1, tinta); p(34, 19, 1, 1, tinta);
+  return c;
+}
 function dibujarVecinos() {
   const v = vecinoAqui();
   if (!v) return;
@@ -81,6 +101,7 @@ function dibujarVecinos() {
     ctx.drawImage(obraConstructo(), x0, y0);
     ctx.fillStyle = CONTORNO; ctx.fillRect(gx, y0 + 9, 1, baja); // el gancho va y viene con una caja
     ctx.fillStyle = RAMP.oro[2]; ctx.fillRect(gx - 1, y0 + 9 + baja, 3, 2); ctx.fillStyle = RAMP.oro[1]; ctx.fillRect(gx - 3, y0 + 11 + baja, 7, 5); ctx.fillStyle = RAMP.oro[3]; ctx.fillRect(gx - 3, y0 + 11 + baja, 7, 1);
+    ctx.drawImage(pizarraConstructo(), Math.round(x) - 23, y - 30);
     ctx.drawImage(SPR.constructo, Math.round(x) - 4, y - 13 + resp);
   } else {
     ctx.drawImage(SPR.puesto, Math.round(casaVecino()) - 34, y - 23); // el puesto trae a Picto-Miau dibujado aparte
@@ -121,9 +142,9 @@ const PLANOS_REGALO = [
   { n: 'Puerta', w: 5, h: 10, d: 'aaaaa' + 'ababa' + 'ababa' + 'ababa' + 'aaaaa' + 'aaaaa' + 'ababa' + 'ababa' + 'ababa' + 'aaaaa', suelto: false, dim: DENTRO, comp: 'cerradura' },
 ];
 const REGALO_MADERA = 60;
-function hablarVecino(v) { if (v === 'constructo') hablarConstructo(); else hablarPicto(); }
+function hablarVecino(v) { if (v === 'constructo') hablarConstructo(); else hablarPicto(); if (dlg) dlg.foco = posVecino(); }
 function hablarConstructo() {
-  if (mapa.construir) { menuConstructo(); return; }
+  if (mapa.construir) { conversarConstructo(); return; }
   decir([
     ['constructo', '¡Alto ahí! Casco obligatorio en la obra... Ah, tú ya traes uno. ¡Miau! Soy CONSTRUCTO CAT.'],
     ['constructo', 'Durante años los michis fuimos los reyes de la galaxia, por nuestra habilidad para construir herramientas y refugios.'],
@@ -143,18 +164,31 @@ function hablarConstructo() {
     aviso('¡Aprendiste a construir!', 3);
   });
 }
-function menuConstructo() {
-  const dice = t => () => decirEnPanel(t);
-  abrirLista('constructo', '¿Cómo va esa obra, michi?', () => [
-    { n: '¿Cómo hago paredes?', ok: () => true, hacer: dice('Elige la capa Dentro y dibuja las paredes y el techo con el lápiz. En Atrás, rellena el fondo con el cubo. En Frente, dibuja la fachada: desaparece cuando entras.') },
-    { n: '¿Cómo hago objetos?', ok: () => true, hacer: dice('Dibújalo en la mesa y guárdalo como plano. Montable es para sentarse, repisa para guardar cosas y cerradura para hacer puertas.') },
-    { n: '¿Cómo funciona una puerta?', ok: () => true, hacer: dice('Abierta se ve de frente. Cerrada solo se ve su última línea de la derecha, que es la que tapa el paso. Con Voltear, esa línea queda a la izquierda.') },
-    { n: '¿Y una escalera?', ok: () => true, hacer: dice('Dibuja un objeto anclado, en la capa Dentro y sin uso especial. El michi puede treparlo.') },
-    { n: '¿Y los colores?', ok: () => true, hacer: dice('Eso es arte de PICTO-MIAU. Vive en un planetita arcoíris, también cerca del asteroide hogar. Mira tu mapa.') },
-    { n: 'Construir', ok: () => true, hacer: () => { cerrarLista(); abrirConstruir(); } },
-    { n: 'Salir', ok: () => true, hacer: () => cerrarLista() },
-  ]);
-  lista.foco = posVecino();
+// después de la lección ya no hay menú: conversa ahí mismo, y se elige qué preguntarle
+const SALUDOS_CONSTRUCTO = [
+  '¿Cómo va esa obra, michi?',
+  '¡Mira, un colega! Estaba corrigiendo estos planos en la pizarra.',
+  'Mide dos veces, corta una. Y si te equivocas, ¡para eso está la goma de borrar!',
+  'Un refugio sin puerta es una cueva con pretensiones.',
+  'Algún día habrá michis construyendo en toda la galaxia, como antes.',
+];
+const TEMAS_CONSTRUCTO = [
+  ['Paredes', 'Elige la capa DENTRO y dibuja las paredes y el techo con el lápiz. En ATRÁS, rellena el fondo con el cubo. En FRENTE, dibuja la fachada: desaparece cuando entras.'],
+  ['Objetos', 'Dibújalo en la mesa y guárdalo como plano. MONTABLE es para sentarse, REPISA para guardar cosas y CERRADURA para hacer puertas.'],
+  ['Puertas', 'Abierta se ve de frente. Cerrada solo se ve su última línea de la derecha, que es la que tapa el paso. Con Voltear, esa línea queda a la izquierda.'],
+  ['Escaleras', 'Dibuja un objeto anclado, en la capa DENTRO y sin uso especial. El michi puede treparlo.'],
+  ['Colores', 'Eso es arte de PICTO-MIAU. Vive en un planetita arcoíris, también cerca del asteroide hogar. Mira tu mapa.'],
+  ['Recoger', null],
+];
+let nSaludo = -1;
+function conversarConstructo(dice, tema = 0) {
+  nSaludo = (nSaludo + 1) % SALUDOS_CONSTRUCTO.length;
+  const recoger = `Mantén ${tecla('A')} junto a un objeto, un andamio o una viga y vuelve entero a tu mochila. Los objetos se ponen otra vez con ${tecla('X')}. ¡Ojo con las vigas que sujetan rocas!`;
+  decir([['constructo', dice || SALUDOS_CONSTRUCTO[nSaludo]]], null, [
+    ...TEMAS_CONSTRUCTO.map(([n, t], k) => ({ n, hacer: () => conversarConstructo(t || recoger, k) })),
+    { n: 'Adiós', hacer: () => aviso('¡A construir, michi!', 1.5) },
+  ], tema);
+  dlg.foco = posVecino();
 }
 
 // ============================================================

@@ -278,6 +278,9 @@ catnip, 2 quesos o 2 pescados.
   *repisa* (guardar cosas en los huecos y encima) y *cerradura* (puerta: cerrada se ve su última línea de la derecha).
   Una pieza anclada dentro y sin uso sirve de escalera. Se guardan como planos y se arman solos si alcanza el material;
   al desarmarlos se recupera.
+- **Recoger** (`www/recoger.js`): con **A** mantenido y sin mover el joystick, el michi guarda enteros los objetos, andamios,
+  vigas y la torreta que tenga al lado. Los objetos quedan en la mochila y se vuelven a poner con **X** sin gastar material.
+- Constructo Cat conversa en el cuadro de diálogo (`decir` acepta respuestas para elegir) delante de su pizarra.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 
 ## Estructura

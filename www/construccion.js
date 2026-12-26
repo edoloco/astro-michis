@@ -303,6 +303,7 @@ function abrirRepisa(o) {
     const ops = [];
     for (const k in o.cosas) { const q = COSAS_REPISA[o.cosas[k]]; if (q) ops.push({ n: 'Sacar ' + q[1].toLowerCase(), ok: () => true, hacer: () => { inv[o.cosas[k]] = (inv[o.cosas[k]] || 0) + 1; delete o.cosas[k]; SFX.bip(); guardarPartida(); } }); }
     for (const k in COSAS_REPISA) if (inv[k] > 0) ops.push({ n: 'Poner ' + COSAS_REPISA[k][1].toLowerCase(), coste: `tienes ${inv[k]}`, ok: () => libre() >= 0, motivo: () => 'Ya no cabe nada más.', hacer: () => { o.cosas[libre()] = k; inv[k]--; SFX.guardar(); guardarPartida(); } });
+    ops.push({ n: `Recoger ${o.n.toLowerCase()}`, coste: 'vuelve entero a tu mochila', ok: () => true, hacer: () => { cerrarLista(); guardarMueble(o); guardarPartida(); } }); // (recoger.js)
     ops.push({ n: 'Cerrar', ok: () => true, hacer: () => cerrarLista() });
     return ops;
   });
