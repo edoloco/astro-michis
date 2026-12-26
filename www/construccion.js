@@ -657,7 +657,7 @@ function dibujarFuego() {
   }
 }
 // Con el michi dentro, la luz se concentra en el refugio: lo de afuera se ve, pero se apaga
-// en escalones hacia los bordes (se aplica sobre el mismo mapa de luz de 4 px, en ambiente.js)
+// de a poco hacia los bordes (se aplica sobre el mapa de luz antes de suavizarlo, en ambiente.js)
 function oscurecerAfuera(gx0, gy0, gw, gh) {
   const s = fachada && fachada.solo, fuerza = 1 - alfaFachada;
   if (!s || fuerza <= 0) return;
@@ -670,8 +670,9 @@ function oscurecerAfuera(gx0, gy0, gw, gh) {
   for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
     const x = (gx0 + gx) * CELDA_LUZ + 2, y = (gy0 + gy) * CELDA_LUZ + 2, k = gy * gw + gx;
     const d = Math.hypot(Math.max(0, Math.abs(difX(x, c.cx)) - c.mx), Math.max(0, Math.abs(y - c.cy) - c.my));
-    const f = 1 - fuerza * clamp((d - 8) / 64, 0, 1) * 0.9;
-    if (f < 1) { luzR[k] *= f; luzG[k] *= f; luzB[k] *= f; luzSol[k] = 0; }
-    else if (d === 0) { const p = 0.62 * fuerza; luzR[k] = Math.max(luzR[k], p); luzG[k] = Math.max(luzG[k], p * 0.92); luzB[k] = Math.max(luzB[k], p * 0.85); } // adentro nunca queda negro
+    const t = clamp((d - 4) / 72, 0, 1), f = 1 - fuerza * t * t * (3 - 2 * t) * 0.86;
+    if (f < 1) { luzR[k] *= f; luzG[k] *= f; luzB[k] *= f; }
+    const p = 0.55 * fuerza * (1 - d / 10); // adentro nunca queda negro, y se funde con lo de afuera
+    if (p > 0) { luzR[k] = Math.max(luzR[k], p); luzG[k] = Math.max(luzG[k], p * 0.92); luzB[k] = Math.max(luzB[k], p * 0.85); }
   }
 }

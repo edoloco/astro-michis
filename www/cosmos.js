@@ -30,7 +30,7 @@ function hacerNebulosa() {
     const u = xx / w, v = y / h;
     const f = r1(u * 8, v * 8) * 0.55 + r2(u * 16, v * 16) * 0.3 + r3(u * 32, v * 32) * 0.15;
     const g2 = r2(u * 16 + 7, v * 16 + 3); // tinte: azul o rosado
-    const t = (f - 0.42) * 4 + (bayer(xx, y) - 0.5) * 0.9;
+    const t = (f - 0.42) * 4 + (bayer(xx, y) - 0.5) * 0.3; // manchas lisas, con tramado solo en el borde
     let k = t < 0.5 ? 0 : t < 1.1 ? 1 : t < 1.7 ? (g2 > 0.55 ? 2 : 1) : (g2 > 0.55 ? 4 : g2 < 0.3 ? 5 : 3);
     d[y * w + xx] = tonos[k];
   }
@@ -125,7 +125,7 @@ function sombraEsfera(r) {
 }
 
 // ---------- luces en el espacio ----------
-// halos tramados que suman luz ('lighter'): turbina, disparos, chispas y explosiones
+// halos suaves que suman luz ('lighter'): turbina, disparos, chispas y explosiones
 const cacheCalido = new Map();
 function esCalido(c) { // rojo fuerte y poco azul: fuego, chispas, explosiones
   if (typeof c !== 'string' || c[0] !== '#') return false;
