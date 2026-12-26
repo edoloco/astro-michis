@@ -1062,19 +1062,6 @@ function dibujarBarcosVuelo(v) {
 // reparar la nave tras el choque: el Make-o-matic transmuta cualquier mineral
 const MINERALES_REPARAR = ['hierro', 'polvora', 'carbon', 'hojas', 'cristal'];
 function mineralesGuardados() { return MINERALES_REPARAR.reduce((s, k) => s + (inv[k] || 0), 0); }
-function opcionReparacionChoque(ops) {
-  if (!nave.rotaLibre) return;
-  ops.push({ n: 'Reparar la nave', coste: costeFalta(6, mineralesGuardados(), 'minerales'), ok: () => mineralesGuardados() >= 6,
-    motivo: () => `Necesito 6 minerales de cualquier tipo: hierro, carbón, cristal... Tienes ${mineralesGuardados()} guardados.`,
-    hacer: () => {
-      let falta = 6;
-      while (falta > 0) { const k = MINERALES_REPARAR.reduce((a, b) => (inv[b] || 0) > (inv[a] || 0) ? b : a); inv[k]--; falta--; }
-      nave.reparada = 2; nave.rotaLibre = false; SFX.comprar();
-      decirEnPanel('¡Transmuté los minerales y la nave quedó como nueva!');
-      guardarPartida();
-    } });
-}
-
 // para las pruebas automáticas
 if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({
   vararNave, abrirCofre, dispararLaser, soltarPepita,

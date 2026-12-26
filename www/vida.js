@@ -78,15 +78,6 @@ function usarCatnip() {
   SFX.comprar(); setTimeout(() => tono(300, 0.8, 'sine', 0.06, 1200), 150);
   aviso('¡Catnip! Ojos rojos y gravedad lunar por 2 minutos', 3.5);
 }
-function htmlComida(ico) {
-  let h = '';
-  if (inv.pescado) h += ico('pez', inv.pescado, 'pescado');
-  if (inv.queso) h += ico('queso', inv.queso, 'queso');
-  if (inv.pezCocido) h += ico('pez cocido', inv.pezCocido, 'pez cocinado');
-  if (inv.catnip) h += ico('catnip', inv.catnip, 'catnip');
-  return h;
-}
-
 // ---------- siesta en el sillón del asteroide ----------
 let sueno = null;
 function dormir() {
