@@ -426,7 +426,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] });
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
@@ -544,7 +544,7 @@ $('portada').addEventListener('pointerdown', e => {
 });
 $('dialogo').addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (estado === 'dialogo') avanzarDialogo();
+  if (estado === 'dialogo' && !eligeDialogo()) avanzarDialogo();
 });
 $('otra-vez').addEventListener('click', () => { $('final').classList.add('oculto'); empezar(); });
 
@@ -592,8 +592,8 @@ function ponerRetrato(quien) {
   $('dialogo-nombre').textContent = q.nombre;
 }
 let dlg = null;
-function decir(lineas, fin) {
-  dlg = { lineas, i: 0, fin, lista: null };
+function decir(lineas, fin, opciones, sel = 0) { // opciones: respuestas para elegir en la última línea, [{ n, hacer }]
+  dlg = { lineas, i: 0, fin, opciones, sel };
   estado = 'dialogo';
   $('dialogo').classList.remove('oculto');
   $('dialogo-lista').innerHTML = '';
@@ -605,6 +605,23 @@ function mostrarLinea() {
   ponerRetrato(quien);
   $('dialogo-texto').textContent = texto;
   SFX.bip();
+  if (dlg.opciones && dlg.i === dlg.lineas.length - 1) pintarOpcionesDialogo();
+}
+const eligeDialogo = () => !!(dlg && dlg.opciones && dlg.i === dlg.lineas.length - 1);
+function pintarOpcionesDialogo() {
+  const c = $('dialogo-lista');
+  c.innerHTML = ''; $('dialogo-sigue').classList.add('oculto');
+  dlg.opciones.forEach((o, k) => {
+    const b = document.createElement('button');
+    b.className = 'dlg-op' + (k === dlg.sel ? ' sel' : ''); b.textContent = o.n;
+    b.addEventListener('click', e => { e.stopPropagation(); if (eligeDialogo()) elegirDialogo(k); });
+    c.appendChild(b);
+  });
+}
+function elegirDialogo(k) { // la conversación se cierra y la respuesta puede abrir otra
+  const o = dlg.opciones[k];
+  cerrarDialogo(); dlg = null; estado = 'juego'; SFX.bip();
+  if (o.hacer) o.hacer();
 }
 function avanzarDialogo() {
   dlg.i++;
@@ -682,6 +699,14 @@ function cerrarLista() {
   if (estado === 'lista') { estado = 'juego'; $('hud').classList.remove('oculto'); }
 }
 // al hablar, la cámara se acerca y deja al michi y al otro personaje a la izquierda
+function camaraDialogo(dt) { // en una conversación con foco (dlg.foco) la cámara se acerca y los deja sobre el cuadro de texto
+  const f = dlg && dlg.foco;
+  if (!f || !PLANO) return;
+  const k = Math.min(1, dt * 5);
+  camara.z = lerp(camara.z, 4, k);
+  camara.x += difX((f[0] * 2 + gato.x) / 3, camara.x) * k;
+  camara.y = lerp(camara.y, f[1] - 14 + VH * 0.2 / camara.z, k);
+}
 function camaraHablando(dt) {
   const f = lista && lista.foco;
   if (!f) return;
@@ -1550,6 +1575,14 @@ function actualizar(dt) {
       if (pulsado.a || pulsado.b || pulsado.menu) empezar();
       return;
     case 'dialogo':
+      camaraDialogo(dt);
+      if (eligeDialogo()) {
+        const der = ent.x > 0.5, izq = ent.x < -0.5, paso = (der && !dlg.lado) || pulsado.abajo ? 1 : (izq && !dlg.lado) || pulsado.arriba ? -1 : 0;
+        dlg.lado = der || izq;
+        if (paso) { dlg.sel = (dlg.sel + paso + dlg.opciones.length) % dlg.opciones.length; SFX.bip(); pintarOpcionesDialogo(); }
+        if (pulsado.ok) elegirDialogo(dlg.sel); else if (pulsado.b) elegirDialogo(dlg.opciones.length - 1); // la última es despedirse
+        return;
+      }
       if (pulsado.ok || pulsado.b) avanzarDialogo();
       return;
     case 'lista':
@@ -1618,7 +1651,9 @@ function actualizar(dt) {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
       const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'sacar tablas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', mueble: textoMueble(), torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
-      cartel(cerca ? `${tecla('A')}: ${textos[cerca]}` : '');
+      if (porColocar && colocarDeMochila()) return; // (recoger.js)
+      const recoger = actualizarRecoger(dt, cerca);
+      cartel(cerca ? `${tecla('A')}: ${textos[cerca]}${recoger}` : recoger);
       if (cerca && (pulsado.a || pulsado.menu)) {
         if (cerca === 'arbol') recogerArbol();
         else if (cerca === 'cofre') abrirCofre();
@@ -1688,6 +1723,7 @@ function dibujarGato() {
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
   else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
+  if (gato.sentado && gato.sentado.comp === 'recostable') fx = camaDe(gato.sentado).lado;
   spr = poseConstruccion(spr); // sentado o agachado (construccion.js)
   const ani = animacionGato(spr); // respira, parpadea y rebota al andar (ambiente.js)
   const im = (!ojosRojos() && ani.ciego) || SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;
@@ -1764,6 +1800,7 @@ function dibujarEscena() {
   }
   dibujarGato();
   dibujarComidasSueltas();
+  dibujarRecoger(); // (recoger.js)
   dibujarMano(); // lo que lleva en la mano y los disparos del láser (mano.js)
   if (MUNDO === 3) dibujarEncimaVarado(); else { dibujarFachada(); dibujarFuego(); } // la fachada tapa el interior (construccion.js)
   for (const p of particulas) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }

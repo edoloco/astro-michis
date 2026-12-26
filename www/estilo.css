@@ -245,3 +245,10 @@ canvas { image-rendering: pixelated; }
 #ed-nota { font-size: calc(var(--u) * 6); font-weight: 600; line-height: 1.3; min-height: calc(var(--u) * 16); }
 .ed-fin2 { display: flex; justify-content: flex-end; gap: calc(var(--u) * 3); }
 .muestra { display: inline-block; width: calc(var(--u) * 8); height: calc(var(--u) * 8); border: calc(var(--u) * .7) solid #12121a; margin-right: calc(var(--u) * 3); vertical-align: middle; }
+
+/* respuestas para elegir dentro de una conversación */
+#dialogo-lista { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); }
+#dialogo-lista:empty { display: none; }
+.dlg-op { font: inherit; font-size: calc(var(--u) * 6.5); font-weight: 800; color: #fff; text-shadow: inherit; background: #3a3b49; border: calc(var(--u) * 1) solid #12121a; min-height: calc(var(--u) * 16); padding: 0 calc(var(--u) * 4); cursor: pointer; }
+.dlg-op.sel { border-color: #ffc845; }
+.dlg-op:active { background: #784a30; }

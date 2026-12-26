@@ -19,7 +19,7 @@ let reveladoSet = new Set();
 const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) || LUGARES[id].vecino ? LUGARES[id].nombre0 : 'Lugar desconocido');
 
 function reiniciarMapa() {
-  mapa = mapaNuevo(); lugarActual = 'asteroide'; reveladoSet = new Set();
+  mapa = mapaNuevo(); mapa.escalables = true; lugarActual = 'asteroide'; reveladoSet = new Set();
   semillas = { asteroide: azar(), verde: azar(), universo: azar() };
   LUGARES = generarUniverso(semillas.universo);
   revelarMapa(0, 0);
@@ -569,6 +569,7 @@ setInterval(() => { if (estado === 'juego') guardarPartida(); }, 15000);
 
 function continuarPartida(d) {
   mapa = Object.assign(mapaNuevo(), d.mapa || {});
+  actualizarEscaleras(mapa); // (construccion.js)
   semillas = Object.assign({}, semillas, d.semillas || {});
   prepararUniverso(semillas);
   lugarActual = d.lugar || 'verde';
@@ -586,7 +587,7 @@ function continuarPartida(d) {
   }
   nave.descubierta = true;
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
-  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false }, d.inv || {});
+  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false, muebles: [] }, d.inv || {});
   if (!inv.tablasOk) { inv.ramas = (inv.ramas || 0) + (inv.madera || 0); inv.madera = 0; inv.tablasOk = true; } // la madera de los naufragios ahora son tablas
   inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
   varado = null; ratas = []; pepitas = [];
