@@ -293,6 +293,11 @@ catnip, 2 quesos o 2 pescados.
 - **Recoger** (`www/recoger.js`): con **A** mantenido y sin mover el joystick, el michi guarda enteros los objetos, andamios,
   vigas y la torreta que tenga al lado. Los objetos quedan en la mochila y se vuelven a poner con **X** sin gastar material.
 - Constructo Cat conversa en el cuadro de diálogo (`decir` acepta respuestas para elegir) delante de su pizarra.
+- **Materiales y comida** (`www/materiales.js`) también se colocan: se eligen en la mochila y se ponen con **X** (la comida se
+  come con un toque y se coloca manteniendo **X**). Un disparo funde el queso, cocina el pez, enciende el carbón y hace
+  explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. Se apaga
+  manteniendo **A**.
+- Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 
 ## Estructura

@@ -9,6 +9,9 @@ function dibujarMano() {
     if (k.startsWith('obj:')) { // un objeto de los planos: lo lleva delante, derecho (recoger.js)
       const im = OBJETOS[k].imagen(), izq = gato.miraLocal[0] < 0;
       if (!gato.sentado) ctx.drawImage(im, Math.round(gato.x) + (izq ? -3 - im.width : 3), Math.round(gato.y) + 2 - im.height);
+    } else if (OBJETOS[k].material || k === 'quesoFundido') { // (materiales.js)
+      const im = imagenCosa(k), izq = gato.miraLocal[0] < 0;
+      if (!gato.sentado) ctx.drawImage(im, Math.round(gato.x) + (izq ? -2 - im.width : 2), Math.round(gato.y) + 1 - im.height);
     } else if (k !== 'andamio' && k !== 'viga') {
       const d = (MUNDO === 3 && gato.apunta) || gato.mira, [mx0, my0] = manoGato();
       ctx.save();
