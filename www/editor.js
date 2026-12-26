@@ -38,9 +38,10 @@ function abrirConstruir() {
   lista.foco = [gato.x, gato.y];
 }
 function abrirPlano(p) {
-  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp || (esTrepable(p) ? 'se puede trepar' : 'decoración');
+  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp || 'decoración';
   abrirLista('construir', `${p.n}: ${p.w} × ${p.h} píxeles, ${p.suelto ? 'suelto' : 'anclado ' + ['atrás', 'dentro', 'al frente'][p.dim]}, ${que}.`, () => [
     { n: 'Construir', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}. El Make-o-matic los hace con tablas, hierro y cristal.`, hacer: () => { cerrarLista(); abrirColocar(p, null); } },
+    { n: 'Hacer y guardar en la mochila', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}.`, hacer: () => { pagar(q); aMochila({ n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, x: 0, y: 0, cosas: {} }); guardarPartida(); decirEnPanel(`${p.n}: ya está en tu mochila. Llévalo en la mano y ponlo con ${tecla('X')}.`); } }, // (recoger.js)
     { n: 'Editar el dibujo', ok: () => true, hacer: () => { cerrarLista(); abrirDibujo(p); } },
     { n: 'Borrar plano', coste: 'no se puede deshacer', ok: () => true, hacer: () => { mapa.planos = mapa.planos.filter(o => o !== p); guardarPartida(); cerrarLista(); abrirConstruir(); } },
     { n: 'Volver', ok: () => true, hacer: () => { cerrarLista(); abrirConstruir(); } },
@@ -269,7 +270,7 @@ function aceptarEd() {
     o.vy = 0; o.tRev = 0; muebles.push(o);
     if (esPuerta(o)) { if (o.ab === undefined) o.ab = true; if (!o.ab) cerrarHoja(o); }
     refrescarFrente(); SFX.comprar(); cerrarEditor(); guardarPartida();
-    aviso(o.comp === 'cerradura' ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
+    aviso(o.comp === 'cerradura' ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
   }
 }
 function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
@@ -314,8 +315,8 @@ function desarmarElegido() {
 // ---------- guardar un plano: nombre, física, capa y comportamiento ----------
 const OPC = {
   fisica: [['suelto', 'Suelto', 'Cae al suelo, como una silla'], ['anclado', 'Anclado', 'Queda fijo donde lo pongas, como un cuadro']],
-  dim: [[ATRAS, 'Atrás', 'Colgado en la pared del fondo'], [DENTRO, 'Dentro', 'Junto al michi: sin comportamiento, se puede trepar'], [FRENTE, 'Frente', 'En la fachada, como una ventana']],
-  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha']],
+  dim: [[ATRAS, 'Atrás', 'Colgado en la pared del fondo'], [DENTRO, 'Dentro', 'Junto al michi'], [FRENTE, 'Frente', 'En la fachada, como una ventana']],
+  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['recostable', 'Recostable', 'Una cama: el michi se acuesta y duerme'], ['escalable', 'Escalable', 'Se sube y se baja con el joystick, como un andamio'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha']],
 };
 function recorteMesa() {
   let x0 = 99, y0 = 99, x1 = -1, y1 = -1;
@@ -355,6 +356,7 @@ function guardarPlano() {
   if (!n) { SFX.no(); $('ed-nota').textContent = 'Ponle un nombre a tu objeto.'; $('ed-nombre').focus(); return; }
   if (g.comp === 'repisa' && !ranurasDe(g.r).length) { SFX.no(); $('ed-nota').textContent = 'Para ser repisa necesita una tabla de 4 píxeles o más, con 4 libres encima.'; return; }
   if (g.comp === 'cerradura' && g.r.h < ALTO_MICHI) { SFX.no(); $('ed-nota').textContent = `Una puerta debe medir al menos ${ALTO_MICHI} píxeles de alto, como el michi.`; return; }
+  if (g.comp === 'recostable' && camaDe(g.r).n < 8) { SFX.no(); $('ed-nota').textContent = 'Para recostarse necesita una superficie pareja de 8 píxeles o más de ancho.'; return; }
   const p = { n, w: g.r.w, h: g.r.h, d: g.r.d, suelto: g.fisica === 'suelto', dim: g.dim, comp: g.comp };
   const k = ed.plano ? mapa.planos.indexOf(ed.plano) : -1;
   if (k >= 0) mapa.planos[k] = p; else mapa.planos.push(p);

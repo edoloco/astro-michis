@@ -274,9 +274,10 @@ catnip, 2 quesos o 2 pescados.
   fondo). La madera natural es más oscura mientras más atrás. Se pinta después de armarla.
 - Al entrar, la fachada desaparece y lo de afuera se oscurece en degradado; al salir reaparece.
 - No se puede encerrar un espacio: siempre queda un paso para el michi. Solo las puertas cierran.
-- **Objetos**: *sueltos* (caen al suelo) o *anclados* (se fijan atrás, dentro o al frente). Usos: *montable* (sentarse),
+- **Objetos**: *sueltos* (caen al suelo) o *anclados* (se fijan atrás, dentro o al frente). Usos: *montable* (sentarse), *recostable* (cama: duerme
+  y recupera vitalidad hasta 30 %), *escalable* (se trepa como un andamio),
   *repisa* (guardar cosas en los huecos y encima) y *cerradura* (puerta: cerrada se ve su última línea de la derecha).
-  Una pieza anclada dentro y sin uso sirve de escalera. Se guardan como planos y se arman solos si alcanza el material;
+  Se guardan como planos y se arman solos si alcanza el material;
   al desarmarlos se recupera.
 - **Recoger** (`www/recoger.js`): con **A** mantenido y sin mover el joystick, el michi guarda enteros los objetos, andamios,
   vigas y la torreta que tenga al lado. Los objetos quedan en la mochila y se vuelven a poner con **X** sin gastar material.

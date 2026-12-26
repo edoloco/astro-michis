@@ -19,7 +19,7 @@ let reveladoSet = new Set();
 const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) || LUGARES[id].vecino ? LUGARES[id].nombre0 : 'Lugar desconocido');
 
 function reiniciarMapa() {
-  mapa = mapaNuevo(); lugarActual = 'asteroide'; reveladoSet = new Set();
+  mapa = mapaNuevo(); mapa.escalables = true; lugarActual = 'asteroide'; reveladoSet = new Set();
   semillas = { asteroide: azar(), verde: azar(), universo: azar() };
   LUGARES = generarUniverso(semillas.universo);
   revelarMapa(0, 0);
@@ -579,6 +579,7 @@ setInterval(() => { if (estado === 'juego') guardarPartida(); }, 15000);
 
 function continuarPartida(d) {
   mapa = Object.assign(mapaNuevo(), d.mapa || {});
+  actualizarEscaleras(mapa); // (construccion.js)
   semillas = Object.assign({}, semillas, d.semillas || {});
   prepararUniverso(semillas);
   lugarActual = d.lugar || 'verde';

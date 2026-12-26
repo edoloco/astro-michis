@@ -1803,6 +1803,7 @@ function dibujarGato() {
   else if (gato.cavando > 0) { spr = f ? 'cavar' : 'quieto'; if (lmx < -0.3) fx = -1; }
   else if (gato.enEsc && Math.abs(gato.vu) > 5) { spr = f ? 'trepaA' : 'trepaB'; if (gato.vu > 0) fy = -1; }
   else if (Math.abs(gato.vt) > 5) { spr = f ? 'caminaA' : 'caminaB'; if (gato.vt > 0) fx = -1; }
+  if (gato.sentado && gato.sentado.comp === 'recostable') fx = camaDe(gato.sentado).lado;
   spr = poseConstruccion(spr); // sentado o agachado (construccion.js)
   const ani = animacionGato(spr); // respira, parpadea y rebota al andar (ambiente.js)
   const im = (!ojosRojos() && ani.ciego) || SPR[ojosRojos() ? spr + 'Rojo' : spr] || SPR[spr], w = im.width, h = im.height;

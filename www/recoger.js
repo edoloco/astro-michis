@@ -28,11 +28,15 @@ function registrarMuebles() { // OBJETOS refleja lo que hay en inv.muebles
 function guardarMueble(o) {
   quitarMuebles(m => m === o);
   soltarCosas(o);
+  aMochila(o);
+  aviso(`${o.n} a la mochila`, 1.8);
+}
+function aMochila(o) {
   o.ab = true; o.flip = false; o.vy = 0;
   if (!inv.muebles) inv.muebles = [];
   inv.muebles.push(o); registrarMuebles();
   if (!objetoUsable(inv.sel)) inv.sel = claveMueble(o);
-  SFX.guardar(); aviso(`${o.n} a la mochila`, 1.8);
+  SFX.guardar();
 }
 function sacarDeMochila(o) { inv.muebles = inv.muebles.filter(m => m !== o); registrarMuebles(); }
 
@@ -101,7 +105,7 @@ function objetoAlLado(cerca) { // { q, nombre, tomar } de lo que se recogería a
   if (a) return { q: 'andamio', nombre: 'andamio', tomar: () => recogerAndamio(a) };
   const v = vigaCerca();
   if (v) return { q: 'viga', nombre: 'viga', tomar: () => recogerViga(v) };
-  const o = [...muebles].reverse().find(m => !m.fuera && tocaMueble(m, Math.floor(gato.x - 5), Math.floor(gato.y - 7), 10, 10));
+  const o = [...muebles].sort((p, q) => p.y - q.y).find(m => !m.fuera && tocaMueble(m, Math.floor(gato.x - 5), Math.floor(gato.y - 7), 10, 12));
   return o ? mueble(o) : null;
 }
 function actualizarRecoger(dt, cerca) { // devuelve el texto del cartel (o '')
