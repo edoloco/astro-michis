@@ -416,7 +416,7 @@ function actualizarVueloLibre(dt) {
     const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f;
     v.x += v.vx * dt; v.y += v.vy * dt;
     v.tNivel = (v.tNivel || 0) + dt;
-    if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
+    if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5 && (!v.varar.barco || alCostado(v, v.varar.barco))) || v.tNivel > (v.varar.barco ? 3.5 : 2.5)) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
     v.t3 += dt;
     const k = Math.min(1, v.t3 / (v.dest.T || 3)), e = k * k * (3 - 2 * k);
