@@ -300,6 +300,26 @@ catnip, 2 quesos o 2 pescados.
 - Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 
+## Líquidos, baldes y botellas (`www/liquidos.js`)
+
+- El agua corre hasta el lugar más bajo y cada cuerpo de agua se nivela entero (también por túneles, como vasos
+  comunicantes): no quedan cerritos. Una película de 1 píxel sobre el suelo se seca. La lava hace lo mismo, más lento,
+  y al quedar en película se vuelve piedra. Los lagos se nivelan al generar el planeta, siempre igual para la misma semilla.
+- Make-o-matic: 1 cristal → 2 **botellas** · 3 hierro → 1 **balde**.
+- Al elegirlos en la mochila (o con **X**) se abre la vista de colocar. Encima de algo que sirva aparece el botón para
+  guardarlo; llenos, el botón para vaciarlos ahí. El balde lleva agua, lava o tierra (144 píxeles, una palada de 12 × 12);
+  la botella, agua (36 píxeles) o luciérnagas. Cada recipiente recuerda cuánto lleva.
+
+## Planetas vivos (`www/vidaplaneta.js`)
+
+- **Hierba alta** en los planetas con vida: con **A** (quieto) da hojas y vuelve a crecer.
+- **Luciérnagas** de noche cerca de la hierba alta: se cazan con una botella vacía (**X** cerca, o en la vista de colocar).
+  La botella alumbra en la mano, en el suelo o en una repisa.
+- **Terraformar**: el agua a cielo abierto cubre la tierra de pasto a su alrededor (más lejos mientras más agua), después
+  salen hierba alta y peces. Con 60 % de la superficie viva, un lugar sin aire forma su atmósfera de a poco (45 s) y se ve
+  vivo también desde el espacio. Sigue creciendo con el tiempo de juego aunque no estés. Sobre piedra no crece nada: hay
+  que llevar tierra. Los lagos de hielo de los planetas helados no cuentan.
+
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.

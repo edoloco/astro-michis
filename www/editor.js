@@ -408,7 +408,8 @@ function armarBotones() {
   if (ed.modo === 'paredes') for (const k of [FRENTE, DENTRO, ATRAS]) botonEd('ed-capas', { texto: NOMBRE_CAPA[k], sel: ed.capa === k }, () => { ed.capa = k; SFX.bip(); decirEd(['La pared del fondo', 'Paredes de los lados y techo: el michi choca con ellas', 'La fachada: desaparece cuando el michi entra'][k], 2.5); armarBotones(); });
   if (ed.modo === 'mover' && ed.sel) { botonEd('ed-capas', { texto: 'Mover' }, moverElegido); botonEd('ed-capas', { texto: 'Invertir' }, invertirElegido); botonEd('ed-capas', { texto: 'Recoger' }, recogerElegido); botonEd('ed-capas', { texto: 'Desarmar' }, desarmarElegido); }
   botonEd('ed-fin', { texto: ed.modo === 'mover' ? 'Listo' : 'Cancelar', clase: 'rojo' }, () => { SFX.bip(); cancelarEd(); });
-  if (ed.modo === 'colocar') botonEd('ed-fin', { texto: 'Invertir' }, () => { invertirMueble(ed.o); SFX.bip(); pintarTextoEd(); });
+  if (ed.modo === 'colocar' && ed.accion) botonEd('ed-fin', { texto: ed.accion, clase: 'verde' }, hacerAccionEd); // baldes y botellas (liquidos.js)
+  if (ed.modo === 'colocar' && !RECIPIENTES[ed.o.item]) botonEd('ed-fin', { texto: 'Invertir' }, () => { invertirMueble(ed.o); SFX.bip(); pintarTextoEd(); });
   if (ed.modo !== 'mover') botonEd('ed-fin', { texto: ed.modo === 'dibujo' ? 'Guardar' : ed.modo === 'colocar' ? 'Colocar' : 'Construir', clase: 'verde' }, aceptarEd);
   pintarMateriales(); pintarTextoEd();
 }
@@ -434,7 +435,9 @@ function pintarMateriales() {
 function pintarTextoEd() {
   if (!ed) return;
   let t = ed.msgT > 0 ? ed.msg : '';
-  if (ed.modo === 'colocar') { const no = porQueNo(ed.o); t = no || (ed.msgT > 0 && ed.msg) || (ed.o.suelto ? 'Al soltarlo caerá hasta el suelo' : 'Aquí queda bien'); }
+  const ac = ed.modo === 'colocar' ? accionRecipiente(ed.o) : null, ofrece = ac && ac.n || '';
+  if (ofrece !== (ed.accion || '')) { ed.accion = ofrece; armarBotones(); return; } // el botón aparece solo donde hay algo que guardar o vaciar
+  if (ed.modo === 'colocar') { const no = porQueNo(ed.o); t = ac && ac.txt || no || (ed.msgT > 0 && ed.msg) || (ed.o.suelto ? 'Al soltarlo caerá hasta el suelo' : 'Aquí queda bien'); }
   if (!t && ed.modo === 'dibujo') { const r = recorteMesa(); t = r ? `${r.w} × ${r.h} · ${textoCosto(costoDibujo(r.d))}` : 'Mesa de dibujo: el michi está de referencia'; }
   if (!t && ed.modo === 'paredes') { const p = [1, 2, 3].filter(m => ed.neto[m]).map(m => `${ed.neto[m] > 0 ? 'usas' : 'recuperas'} ${Math.abs(ed.neto[m])} ${MAT[m].nombre}`); t = p.join(' · ') || NOMBRE_CAPA[ed.capa]; }
   $('ed-texto').textContent = t;
@@ -445,7 +448,7 @@ function actualizarEditor(dt) {
   if (ed.malT > 0) ed.malT -= dt;
   if (!$('ed-guardar').classList.contains('oculto')) return;
   const paso = 60 * dt; // teclado y mando: mover la vista o el objeto
-  if (ed.modo === 'colocar') { if (pulsado.arriba) ed.o.y--; if (pulsado.abajo) ed.o.y++; const l = Math.abs(ent.x) > 0.5 ? Math.sign(ent.x) : 0; if (l && l !== ed.lx) ed.o.x = envolverX(ed.o.x + l); ed.lx = l; if (l || pulsado.arriba || pulsado.abajo) pintarTextoEd(); }
+  if (ed.modo === 'colocar') { if (pulsado.arriba) ed.o.y--; if (pulsado.abajo) ed.o.y++; const l = Math.abs(ent.x) > 0.5 ? Math.sign(ent.x) : 0; if (l && l !== ed.lx) ed.o.x = envolverX(ed.o.x + l); ed.lx = l; if (l || pulsado.arriba || pulsado.abajo) pintarTextoEd(); if (pulsado.a && ed.accion) { hacerAccionEd(); return; } }
   else if (ent.x || ent.y) moverVista(-ent.x * paso * 2, -ent.y * paso * 2);
   if (pulsado.pausa) { cancelarEd(); return; }
   if (!enMesa()) { camara.x = Math.round(ed.cam.x * ed.cam.z) / ed.cam.z; camara.y = Math.round(ed.cam.y * ed.cam.z) / ed.cam.z; camara.z = ed.cam.z; camara.ang = 0; }
@@ -469,7 +472,7 @@ function dibujarEditorMundo() { // encima de la escena, con la cámara puesta
   if (ed.malT > 0 && Math.floor(tiempo * 6) % 2) { ctx.fillStyle = '#ff004d'; ctx.globalAlpha = 0.4; for (const i of ed.mal) { const x = i % W; for (const o of [-W, 0, W]) if (x + o >= x0 && x + o < x1) ctx.fillRect(x + o, (i / W) | 0, 1, 1); } ctx.globalAlpha = 1; }
   const cerca = x => camara.x + difX(x, camara.x);
   if (ed.modo === 'colocar') {
-    const o = ed.o, x = Math.round(cerca(o.x + o.w / 2) - o.w / 2), mal = porQueNo(o), im = imagenMueble(o);
+    const o = ed.o, x = Math.round(cerca(o.x + o.w / 2) - o.w / 2), mal = !ed.accion && porQueNo(o), im = imagenMueble(o);
     ctx.globalAlpha = 0.9; ctx.drawImage(im, x, o.y); ctx.globalAlpha = 1;
     if (esPuerta(o)) { ctx.fillStyle = '#ffec27'; ctx.globalAlpha = 0.6 + 0.3 * Math.sin(tiempo * 6); ctx.fillRect(o.flip ? x : x + o.w - 1, o.y, 1, o.h); ctx.globalAlpha = 1; } // la línea que queda al cerrar
     ctx.strokeStyle = mal ? '#ff004d' : '#00e436'; ctx.lineWidth = 0.5; ctx.strokeRect(x - 0.5, o.y - 0.5, o.w + 1, o.h + 1);

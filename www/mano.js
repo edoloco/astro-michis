@@ -9,7 +9,7 @@ function dibujarMano() {
     if (k.startsWith('obj:')) { // un objeto de los planos: lo lleva delante, derecho (recoger.js)
       const im = OBJETOS[k].imagen(), izq = gato.miraLocal[0] < 0;
       if (!gato.sentado) ctx.drawImage(im, Math.round(gato.x) + (izq ? -3 - im.width : 3), Math.round(gato.y) + 2 - im.height);
-    } else if (OBJETOS[k].material || k === 'quesoFundido') { // (materiales.js)
+    } else if (OBJETOS[k].material || OBJETOS[k].cosa || k === 'quesoFundido') { // (materiales.js)
       const im = imagenCosa(k), izq = gato.miraLocal[0] < 0;
       if (!gato.sentado) ctx.drawImage(im, Math.round(gato.x) + (izq ? -2 - im.width : 2), Math.round(gato.y) + 1 - im.height);
     } else if (k !== 'andamio' && k !== 'viga') {
@@ -45,7 +45,7 @@ let comidasSueltas = [];
 function laserAEntidades(l) {
   if (laserACucas(l)) return true; // (cucas.js)
   if (disparoAMueble(l)) return true; // (construccion.js)
-  if (MUNDO === 2) for (const p of peces) {
+  if (MUNDO !== 3) for (const p of peces) {
     if (p.comido || Math.hypot(p.x - l.x, p.y - l.y) > 5) continue;
     p.comido = true; p.espera = 90;
     for (let k = 0; k < 12; k++) particula(p.x, p.y, (Math.random() - 0.5) * 40, -Math.random() * 40, k % 2 ? '#ffa300' : '#ff004d', 0.5);

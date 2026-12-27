@@ -42,7 +42,7 @@ function aMochila(o) {
 function sacarDeMochila(o) { if (o.item) { gastarCosa(o.item); return; } inv.muebles = inv.muebles.filter(m => m !== o); registrarMuebles(); }
 
 // ---------- andamios y vigas ----------
-function despejarCelda(i) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); repintarVecinas(i); if (MUNDO === 2) despertarAgua(i); }
+function despejarCelda(i) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); repintarVecinas(i); if (MUNDO !== 3) despertarAgua(i); }
 function celdasAndamio(a) {
   const up = ANCLA4[a.rot], der = [-up[1], up[0]], spr = SPRITES.andamio, r = [];
   for (let sy = 0; sy < spr.length; sy++) for (let sx = 0; sx < spr[sy].length; sx++) {
@@ -137,6 +137,7 @@ function colocarDeMochila() { // X con un objeto en la mano: se abre la vista pa
   if (!o || !PLANO || MUNDO === 3 || estado !== 'juego') return false;
   gato.sentado = null;
   o.x = Math.round(gato.x + (gato.miraLocal[0] < 0 ? -o.w - 6 : 6)); o.y = Math.round(gato.y + 3 - o.h);
+  if (RECIPIENTES[o.item]) ubicarRecipiente(o); // (liquidos.js)
   abrirColocar(null, o, true);
   return true;
 }
