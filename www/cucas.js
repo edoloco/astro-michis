@@ -282,9 +282,9 @@ function actualizarBalasRata(dt) {
   for (const b of balasRata) {
     for (let k = 0; k < 3 && b.t > 0; k++) {
       b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-      if (solidoGato(tipo(Math.floor(b.x), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#ff004d', 0.3); break; }
+      if (solidoGato(tipo(Math.floor(b.x), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, b.cuca ? '#ffec27' : '#ff004d', 0.3); break; }
       const up = arribaLocal(gato.x, gato.y);
-      if (gato.vivo && Math.hypot(b.x - (gato.x + up[0] * 2), b.y - (gato.y + up[1] * 2)) < 4) { b.t = 0; danarGato(1, 'ratas'); break; }
+      if (gato.vivo && Math.hypot(b.x - (gato.x + up[0] * 2), b.y - (gato.y + up[1] * 2)) < 4) { b.t = 0; danarGato(1, b.cuca ? 'cucas' : 'ratas'); break; }
     }
     b.t -= dt;
   }
@@ -293,7 +293,7 @@ function actualizarBalasRata(dt) {
 function dibujarBalasRata() {
   for (const b of balasRata) {
     const s = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / s, uy = b.vy / s;
-    ctx.fillStyle = '#ff004d';
+    ctx.fillStyle = b.cuca ? '#ffec27' : '#ff004d';
     for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(b.x - ux * k), Math.round(b.y - uy * k), 1, 1);
     ctx.fillStyle = '#ffccaa'; ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
   }
@@ -407,7 +407,7 @@ function buscarPeleasCucas(v) {
     if (v.peleasVistas[id] || !cucasVivasEn(id)) continue;
     const d = Math.hypot(v.x - L.x, v.y - L.y);
     // empieza cuando todavía no se alcanza a ver: al acercarte ya están peleando
-    const a = Math.atan2(v.y - L.y, v.x - L.x) + (Math.random() - 0.5) * 0.8, D = fueraDeVista(); // (abordaje.js)
+    const a = Math.atan2(v.y - L.y, v.x - L.x) + (Math.random() - 0.5) * 0.8, D = distanciaDeLlegada(); // (abordaje.js)
     if (d > L.r + D + 500 || Math.hypot(v.x - L.x - Math.cos(a) * (L.r + 110), v.y - L.y - Math.sin(a) * (L.r + 110)) < D) continue;
     v.peleasVistas[id] = true;
     if (Math.random() > 0.5 || v.barcos.some(b => !b.abandonado && !b.huye)) continue;

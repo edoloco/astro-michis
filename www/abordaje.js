@@ -11,10 +11,10 @@ const COFRES_BARCO = 2;
 
 // ---------- llegar desde lejos ----------
 // una distancia que queda fuera de la pantalla aunque la cámara esté en su punto más lejano (0.45, llegada.js)
-function fueraDeVista() { return Math.hypot(VW, VH) / 2 / 0.45 + 130 + 60; }
+function distanciaDeLlegada() { return Math.hypot(VW, VH) / 2 / 0.45 + 130 + 60; }
 // un punto lejano desde donde el barco puede venir derecho sin chocar con ningún planeta; null si no hay
 function puntoDeLlegada(v) {
-  const sp = Math.hypot(v.vx, v.vy), a0 = sp > 10 ? Math.atan2(v.vy, v.vx) : v.ang, D = fueraDeVista();
+  const sp = Math.hypot(v.vx, v.vy), a0 = sp > 10 ? Math.atan2(v.vy, v.vx) : v.ang, D = distanciaDeLlegada();
   if (Object.values(LUGARES).some(L => Math.hypot(v.x - L.x, v.y - L.y) - L.r < 200)) return null;
   for (let k = 0; k < 10; k++) {
     const a = a0 + (Math.random() - 0.5) * (2 + k * 0.45), x = v.x + Math.cos(a) * D, y = v.y + Math.sin(a) * D;
@@ -193,4 +193,4 @@ function cofresAlRomper(V, cx, cy) {
   }
   return n;
 }
-if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ puntoDeLlegada, fueraDeVista, timonel, cofresDe }));
+if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ puntoDeLlegada, distanciaDeLlegada, timonel, cofresDe }));

@@ -8,8 +8,8 @@ const COL_PEPITA = {
   hierro: ['#d98b5a', '#e8e8e8'], polvora: ['#4a4a55', '#9e9e9e'], carbon: ['#2b2b30', '#6a6a78'],
   hojas: ['#4a8a20', '#00e436'], cristal: ['#29adff', '#ff77a8'], oro: ['#ffa300', '#ffec27'], madera: ['#6b3e26', '#ab5236'],
 };
-function soltarPepita(x, y, k, vx = 0, vy = 0) {
-  if (pepitas.length < 150) pepitas.push({ x, y, k, vx, vy, t: 0, quieta: false });
+function soltarPepita(x, y, k, vx = 0, vy = 0, n = 1) { // n: cuántas unidades trae (litium-max)
+  if (pepitas.length < 150) pepitas.push({ x, y, k, vx, vy, n, t: 0, quieta: false });
 }
 // la explosión deja los minerales como pepitas que se pueden recoger
 function pepitasDeExplosion(sueltas, bx, by) {
@@ -17,6 +17,7 @@ function pepitasDeExplosion(sueltas, bx, by) {
   for (const s of sueltas) (porTipo[s[2]] = porTipo[s[2]] || []).push(s);
   for (const k in porTipo) {
     const l = porTipo[k];
+    if (k === 'litio') { for (let q = l.length; q > 0; q -= 9) soltarPepita(l[q - 1][0] + 0.5, l[q - 1][1] + 0.5, k, (Math.random() - 0.5) * 24, -20, Math.min(9, q)); continue; } // cada píxel vale 1 (cucanave.js)
     if (l.length < 3) continue;
     const n = Math.max(1, Math.round(l.length / 9));
     for (let j = 0; j < n; j++) {
@@ -42,6 +43,7 @@ function actualizarPepitas(dt) {
     }
     if (gato.vivo && gato.visible && p.t > 0.4 && Math.hypot(p.x - gato.x, p.y - gato.y) < 7) {
       p.fuera = true;
+      if (recogerEspecial(p.k, p.n)) continue; // (cucanave.js)
       inv.bolsa[p.k] = (inv.bolsa[p.k] || 0) + 1;
       p.k === 'oro' ? SFX.comprar() : SFX.hierro();
       aviso(`+1 ${MATERIALES[p.k]}`, 1.2);
@@ -52,6 +54,8 @@ function actualizarPepitas(dt) {
 }
 function dibujarPepitas() {
   for (const p of pepitas) {
+    if (p.k === 'litio') { ctx.drawImage(cvLitio, Math.round(p.x - 1.5), Math.round(p.y - 3)); continue; }
+    if (p.k === 'huevo') { ctx.drawImage(SPR.huevoCuca, Math.round(p.x - 2), Math.round(p.y - 5)); continue; }
     const c = COL_PEPITA[p.k] || ['#fff', '#fff'], x = Math.round(p.x - 1.5), y = Math.round(p.y - 1.5);
     ctx.fillStyle = c[0]; ctx.fillRect(x, y, 3, 3);
     ctx.fillStyle = Math.floor(tiempo * 4 + p.x) % 4 ? c[1] : '#fff'; ctx.fillRect(x, y, 1, 1);
@@ -171,7 +175,7 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
   }
   sonidoApagado();
   if (frenado) {
-    setTimeout(() => { if (estado === 'juego' && MUNDO === 3) decir([['robot', '¡Nave detenida! Puedes salir a estirar las patas. Cuando quieras seguir, háblame y despegamos.']]); }, 1000);
+    setTimeout(() => { if (estado === 'juego' && MUNDO === 3) decir([['robot', cucanavesAtacando(varado && varado.vuelo) || cucasABordo() ? '¡Nave detenida! Las cucatrucas suben a pelear: ¡usa la pistola láser!' : '¡Nave detenida! Puedes salir a estirar las patas. Cuando quieras seguir, háblame y despegamos.']]); }, 1000);
     return;
   }
   let k = Math.floor(Math.random() * DIALOGOS_SIN_ENERGIA.length);
@@ -263,7 +267,7 @@ function joystickPantalla(ix, iy, up, der) {
 function camaraVarado(dt) {
   const B = varado && varado.barco, k = Math.min(1, dt * 3);
   const C = varado && varado.comerciante;
-  const tx = kioskoCapturado() ? mx(CX - 10) : B && B.fase === 'atracado' ? mx(CX + 34) : C && C.fase === 'abierto' ? mx(CX - 30) : CX;
+  const tx = kioskoCapturado() ? mx(CX - 10) : B && B.fase === 'atracado' ? mx(CX + 34) : C && C.fase === 'abierto' ? mx(CX - 30) : varado && varado.cucas ? mx(CX + 28) : CX;
   camara.x = lerp(camara.x, tx, k); camara.y = lerp(camara.y, kioskoCapturado() ? CY - 26 : CY - 4, k);
   camara.z = lerp(camara.z, kioskoCapturado() ? 1.05 : 1.65, Math.min(1, dt * 3)); // se abre para ver cómo se llevan el kiosko
   girarCamara(dt, varado ? varado.camAng : 0, 4);
@@ -365,7 +369,7 @@ function romperBarcoRatas(bx, by, rad) {
   if (quitar.length) calcularCampo();
 }
 function cargaMinima() { return MUNDO === 3 ? (varado ? varado.minimo : CARGA_VARADO) : 100; }
-function ratasABordo() { return MUNDO === 3 && ratas.some(r => !r.fuera && !r.derrotada); }
+function ratasABordo() { return cucasABordo() || MUNDO === 3 && ratas.some(r => !r.fuera && !r.derrotada); } // o cucatrucas (cucanave.js)
 // despegar desde la nave varada: se sigue volando desde donde quedó
 function despegarVarado() {
   recentrarGiro(); // (giro.js)
@@ -757,6 +761,7 @@ function explotarRata(r) {
 function explosionRatas(bx, by, rad) {
   if (MUNDO !== 3) return;
   romperBarcoRatas(bx, by, rad);
+  explosionCucasNave(bx, by, rad); // (cucanave.js)
   for (const r of ratas) if (!r.fuera && Math.hypot(r.x - bx, r.y - by) < rad + 4) explotarRata(r);
 }
 
@@ -821,6 +826,7 @@ function dibujarEncimaVarado() {
     if (r.armada && r.estado !== 'flota') { ctx.fillStyle = '#5f574f'; ctx.fillRect(-Math.floor(im.width / 2) - 2, 1, 3, 1); ctx.fillStyle = '#ff004d'; ctx.fillRect(-Math.floor(im.width / 2) - 3, 1, 1, 1); } // su pistolita
     ctx.restore();
   }
+  dibujarCucasNave(); // (cucanave.js)
   dibujarBalasRata(); // (cucas.js)
   { const B = varado.barco; // el barco atracado se va agrietando con los disparos
     const roto = B && Math.max(B.danio / DANIO_BARCO_ATRACADO, (B.golpes || 0) / GOLPES_EXPLOTAR); // también lo que ya le pegaste en vuelo
@@ -839,6 +845,7 @@ function textoPistaVarado() {
   if (!V) return '';
   if (timonel()) return '¡Dispárale a la rata del timón antes de que escapen!';
   if (ratas.some(r => r.alas === 'lleva' && !r.fuera)) return '¡Dispárale a la rata que lleva el ala!';
+  if (V.cucas) return `¡Cucatrucas! Dispárales con ${tecla('X')}: también puedes romper su nave`;
   if (ratas.some(r => !r.fuera && !r.derrotada)) return `¡Ratas! Dispárales con ${tecla('X')}: el láser las empuja`;
   if (nave.sinAlas) return V.comerciante && V.comerciante.remolque ? 'Habla con el comerciante: ofrece remolcarte' : 'Sin alas no podemos volar... ¿pasará alguien a ayudarnos?';
   if (V.lluvia) return `¡Asteroides! Dispárales con ${tecla('X')}`;
@@ -878,6 +885,7 @@ function actualizarBarcosVuelo(v, dt) {
     if (estrellarEnPlaneta(v, b)) continue;
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
     if (b.cae) { caerBarco(v, b, dt); continue; } // nos siguió a la atmósfera (llegada.js)
+    if (b.duelo) continue; // la mueve su rival (cucanave.js)
     if (b.pelea && peleaConCucas(v, b, dt)) continue; // está peleando con las cucatrucas de un planeta (cucas.js)
     const acc = b.huye ? -70 : d > 400 ? 110 : 55;
     b.vx += dx / d * acc * dt; b.vy += dy / d * acc * dt;
@@ -1091,6 +1099,7 @@ function marcarFuera(v, x, y, col) {
 }
 function dibujarBarcosVuelo(v) {
   dibujarCuerdaRemolque(v); // (alas.js)
+  dibujarCucanaves(v); // (cucanave.js)
   if (v === vuelo) { dibujarVendedorPerdido(v); dibujarRayosCuca(v); } // (tienda.js, cucas.js)
   for (const k of v.kioscos || []) {
     marcarFuera(v, k.x, k.y, '#5581f5');
