@@ -148,7 +148,7 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
   generarNaveVarada();
   terreno = { x: v.x, y: v.y }; terrenoCargado = true; terrenoDe = 'varado';
   const encuentro = emboscada ? 'ratas' : parada ? 'nada' : sortearEncuentro(); // frenado a voluntad: lo mismo que sin batería (pueden pasar cosas)
-  varado = { tRatas: emboscada ? 0 : parada ? 9999 : 3 + Math.random() * 4, lluvia: null, encuentro, barco: null, ganado: false, cofre: null, origen: v.origen, comerciante: null, rescateEmergencia: !!v.rescate && !v.remolque,
+  varado = { tRatas: emboscada ? 0 : parada ? 9999 : 3 + Math.random() * 4, lluvia: null, encuentro, barco: null, ganado: false, cofres: [], origen: v.origen, comerciante: null, rescateEmergencia: !!v.rescate && !v.remolque,
     minimo: !sinEnergia && v.energia > 15 ? 0 : CARGA_VARADO, emboscada, camAng, vuelo: v }; // el viaje queda en pausa, con todo lo que había alrededor
   nave.carga = sinEnergia ? 0 : Math.max(0, v.energia); nave.descubierta = true; nave.reparada = 2;
   nave.casco = v.casco === undefined ? 100 : v.casco;
@@ -267,9 +267,9 @@ function joystickPantalla(ix, iy, up, der) {
 function camaraVarado(dt) {
   const B = varado && varado.barco, k = Math.min(1, dt * 3);
   const C = varado && varado.comerciante;
-  const tx = B && B.fase === 'atracado' ? mx(CX + 34) : C && C.fase === 'abierto' ? mx(CX - 30) : varado && varado.cucas ? mx(CX + 28) : CX;
-  camara.x = lerp(camara.x, tx, k); camara.y = lerp(camara.y, CY - 4, k);
-  camara.z = lerp(camara.z, 1.65, Math.min(1, dt * 3));
+  const tx = kioskoCapturado() ? mx(CX - 10) : B && B.fase === 'atracado' ? mx(CX + 34) : C && C.fase === 'abierto' ? mx(CX - 30) : varado && varado.cucas ? mx(CX + 28) : CX;
+  camara.x = lerp(camara.x, tx, k); camara.y = lerp(camara.y, kioskoCapturado() ? CY - 26 : CY - 4, k);
+  camara.z = lerp(camara.z, kioskoCapturado() ? 1.05 : 1.65, Math.min(1, dt * 3)); // se abre para ver cómo se llevan el kiosko
   girarCamara(dt, varado ? varado.camAng : 0, 4);
 }
 // en el tutorial (hasta volver a casa por primera vez con el GPS) no hay ratas
@@ -384,9 +384,14 @@ function despegarVarado() {
   }
   if (V && V.barco && V.barco.fase !== 'parte') {
     const B = V.barco, [bx, by] = aEspacio(mx(B.x + B.w / 2), B.y + B.h / 2);
-    if (V.ganado) quedan.barcos.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, golpes: 0, blanco: 0, abandonado: true, cofre: !(V.cofre && V.cofre.abierto) }); // vacío, a la deriva
+    if (V.ganado) { quedan.barcos.push({ x: bx, y: by, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, golpes: 0, blanco: 0, abandonado: true, cofres: 1 + cofresCerrados(V).length }); V.cofres = []; } // vacío, a la deriva, con los cofres que no abrimos
     else quedan.barcos.push({ x: bx, y: by, vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0, cdArpon: 3 });
+  } else if (V && V.barco) { // ya se iba: se sigue alejando
+    const B = V.barco, [bx, by] = aEspacio(mx(B.x + B.w / 2), B.y + B.h / 2), lado = (B.cara < 0 ? -1 : 1) * (espejoVarado ? -1 : 1);
+    quedan.barcos.push({ x: bx, y: by, vx: 60 * lado, vy: -30, golpes: 0, huye: true, blanco: 0 });
   }
+  // los cofres que salieron de un barco roto y nadie abrió quedan flotando
+  const sueltos = V ? cofresCerrados(V).map(c => { const [cx, cy] = aEspacio(c.x, c.y); return { tipo: 'tesoro', x: cx, y: cy, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, giro: 0, vgiro: Math.random() - 0.5, t: 180 }; }) : [];
   liberarTerreno();
   MUNDO = 2;
   varado = null; ratas = []; laseres = []; restos = []; pepitas = []; quesoSuelto = null; balasRata = [];
@@ -402,6 +407,7 @@ function despegarVarado() {
     balas: [], ast: [], part: [], tDisparo: 0, golpes: 0, casco: nave.casco === undefined ? 100 : nave.casco,
     barcos: quedan.barcos, tBarco: 25 + Math.random() * 15, kioscos: quedan.kioscos,
   };
+  vuelo.flotantes = (vuelo.flotantes || []).concat(sueltos);
 
   gato.visible = false;
   $('hud').classList.add('oculto'); $('hud-vuelo').classList.remove('oculto');
@@ -420,6 +426,7 @@ function solidoBarco(x, y) { return y >= 20 || (y >= 15 && x >= 27); } // másti
 function ponerBarcoQueLlega(V, xi, yi, dur) {
   const f = SPRITES.barcoRatas, w = f[0].length * BARCO_ESC, h = f.length * BARCO_ESC;
   const x0 = Math.round(CX + 30), y0 = Math.round(CY + 8 - 26.5 * BARCO_ESC);
+  V.ganado = false; // barco nuevo, pelea nueva
   return V.barco = { fase: 'llega', t: 0, dur, x0, y0, x: xi, y: yi, xi, yi, w, h, celdas: [], voltear: false, cuerda: false };
 }
 // un barco del viaje pasa a ser el que nos aborda, sin moverse de donde se veía ni dejar de dibujarse
@@ -438,7 +445,7 @@ function actualizarVarado(dt) {
   if (V.encuentro === 'comerciante' && !V.comerciante && (V.tRatas -= dt) <= 0) llegarComerciante(); // (vida.js)
   if (V.encuentro === 'ratas' && !V.barco && (V.emboscada || V.llegaYa || nave.carga < CARGA_VARADO - 8) && (V.tRatas -= dt) <= 0) {
     V.llegaYa = false;
-    ponerBarcoQueLlega(V, CX + 260, CY - 220, 4);
+    ponerBarcoQueLlega(V, CX + 520, CY - 300, 6); // desde bien lejos, fuera de la vista
     aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor();
     V.emboscada = false;
   }
@@ -468,15 +475,9 @@ function actualizarVarado(dt) {
     if (k >= 1) atracarBarco(B);
   } else if (B && B.fase === 'atracado') {
     for (const r of ratas) if (r.espera > 0) r.espera -= dt;
-    const activas = ratas.filter(r => !r.fuera && !r.derrotada);
-    if (!activas.length && ratas.length) {
-      if (ratas.some(r => r.escapo)) zarparBarco(B);
-      else if (!V.ganado) ganarBatalla(B);
-    }
+    decidirAbordaje(V, B); // (abordaje.js)
   } else if (B && B.fase === 'parte') {
-    B.t += dt;
-    B.x += 40 * dt * B.t; B.y -= 25 * dt * B.t;
-    if (B.t > 6) { V.barco = null; nuevoEncuentro(V, 12 + Math.random() * 8); } // después pasa otra cosa
+    moverBarcoQueParte(V, B, dt); // (abordaje.js)
   }
   if (gato.vivo && (gato.y > H - 8 || gato.y < 8 || gato.x < 8 || gato.x > W - 8)) { aparecerEnCasa(); aviso('¡El Make-o-matic te atrapó con su brazo extensible!', 3); }
   // con poca vitalidad se apunta más lento
@@ -524,23 +525,28 @@ function zarparBarco(B) {
   B.celdas = [];
   calcularCampo();
   for (const p of pepitas) p.quieta = false;
-  aviso('Las ratas se fueron con lo que robaron...', 3);
+  if (kioskoCapturado()) B.presa = varado.comerciante; // van por el kiosko (abordaje.js)
+  const T0 = timonel();
+  for (const r of ratas) if (r !== T0 && !r.de && !r.fuera && !r.derrotada) { // la que no alcanzó a subir queda flotando
+    r.estado = 'flota'; r.derrotada = true; r.t = 0; r.vgiro = 2; r.vx = (Math.random() - 0.5) * 16; r.vy = -12;
+  }
+  aviso(B.presa ? '¡Las ratas zarparon por el comerciante! ¡Dispárale a la del timón!' : 'Las ratas se van con lo que robaron...', 3);
 }
 function ganarBatalla(B) {
   varado.ganado = true;
   premioTienda(); // si el comerciante peleó con nosotros (tienda.js)
   const p = techo(mx(B.x0 + 29));
-  varado.cofre = { x: p[0], y: p[1], abierto: false };
+  varado.cofres.push({ x: p[0], y: p[1], abierto: false }); // el de bonificación; el otro sigue escondido en el casco
   nuevoEncuentro(varado, 20 + Math.random() * 10);
   SFX.comprar();
   decir([
     ['robot', '¡Bip bup! ¡Derrotaste a las ratas del espacio!'],
-    ['robot', 'Su barco quedó vacío. Explóralo: las ratas siempre esconden un cofre.'],
+    ['robot', 'Su barco quedó vacío. En la cubierta dejaron un cofre: ¡es tuyo!'],
+    ['robot', 'Dicen que las ratas siempre esconden otro dentro del casco... Habría que romper el barco para sacarlo.'],
   ]);
 }
 function cercaCofre() {
-  const c = varado && varado.cofre;
-  return !!c && !c.abierto && !c.flota && Math.hypot(gato.x - c.x, gato.y - c.y) < 12;
+  return (varado && varado.cofres.find(c => !c.abierto && !c.flota && Math.hypot(gato.x - c.x, gato.y - c.y) < 12)) || null;
 }
 // lo que trae un tesoro de las ratas: minerales variados o algo de oro
 function premiosTesoro(lanzar, minerales) {
@@ -556,7 +562,8 @@ function premiosTesoro(lanzar, minerales) {
   return partes;
 }
 function abrirCofre() {
-  const c = varado.cofre;
+  const c = cercaCofre();
+  if (!c) return;
   c.abierto = true;
   const r = Math.random();
   if (r < 0.25) {
@@ -571,10 +578,8 @@ function abrirCofre() {
 }
 
 // un cofre se rompe con el láser o un explosivo: si estaba cerrado suelta lo que tenía; el abierto se deshace solo
-function romperCofre(sinBotin) {
-  const V = varado, c = V && V.cofre;
-  if (!c) return;
-  V.cofre = null;
+function romperCofre(c, sinBotin) {
+  varado.cofres = varado.cofres.filter(o => o !== c);
   ruidoS(0.3, 0.2, 600); SFX.golpe();
   for (let k = 0; k < 18; k++) particula(c.x, c.y - 2, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, ['#6b3e26', '#ab5236', '#ffec27'][k % 3], 0.8);
   if (c.abierto || sinBotin) return;
@@ -583,10 +588,11 @@ function romperCofre(sinBotin) {
   aviso(`¡Rompiste el cofre! Soltó ${partes.join(', ')}`, 3);
 }
 function actualizarCofreAbierto(dt) {
-  const c = varado && varado.cofre;
-  if (!c || !c.abierto) return;
-  c.tAbierto = (c.tAbierto || 0) + dt;
-  if (c.tAbierto > 8) romperCofre(true); // ya vacío: se desarma
+  for (const c of varado ? varado.cofres : []) {
+    if (!c.abierto) continue;
+    c.tAbierto = (c.tAbierto || 0) + dt;
+    if (c.tAbierto > 8) romperCofre(c, true); // ya vacío: se desarma
+  }
 }
 // ---------- las ratas ----------
 function moverCuerpo(o, d, cant, escalon, up) {
@@ -611,6 +617,7 @@ function actualizarRatas(dt) {
     if (r.fuera) continue;
     r.cd -= dt; r.golpeT -= dt;
     if (r.espera > 0) continue;
+    if (r.estado === 'timon') { moverTimonel(r, dt); continue; } // (abordaje.js)
     if (r.estado === 'flota') { // empujada fuera del suelo: flota en el vacío
       const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
       if (Math.abs(r.t) > 1.2 && chocaGato(nx, ny) && !r.fuera) { // tocó una superficie: se agarra y vuelve a la pelea
@@ -623,7 +630,9 @@ function actualizarRatas(dt) {
       continue;
     }
     const up = arribaLocal(r.x, r.y), der = [-up[1], up[0]];
+    if (r.estado !== 'aire') r.tAire = 0;
     if (r.estado === 'aire') {
+      if ((r.tAire = (r.tAire || 0) + dt) > 2.5) { r.estado = 'jet'; r.tj = 1.2; continue; } // dando vueltas en un hueco: sale con el propulsor
       r.vx -= up[0] * 60 * dt; r.vy -= up[1] * 60 * dt;
       const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
       if (chocaGato(nx, ny)) { r.estado = 'camina'; r.vx = r.vy = 0; r.vu = 0; }
@@ -640,18 +649,20 @@ function actualizarRatas(dt) {
       continue;
     }
     // camina: hacia el michi, o de vuelta al barco si ya robó
-    const B = varado && varado.barco;
-    const casa = r.casa || (B && B.puerta); // las que cruzaron volando vuelven a su barco
+    const casa = casaDeRata(r); // (abordaje.js)
+    if (r.huye && !casa) r.huye = false; // no tiene a dónde volver: sigue peleando
     const C = varado && varado.comerciante, vaC = r.vaTienda && enPeleaTienda(C); // algunas van por el comerciante (tienda.js)
     const obj = r.huye && casa ? casa : vaC ? [C.px, C.py] : r.alas === 'va' ? puntaAla() : quesoSuelto ? [quesoSuelto.x, quesoSuelto.y] : [gato.x, gato.y]; // el queso las atrae (vida.js)
     if (r.estado === 'jet') { // atascada: usa el propulsor del traje y vuela derecho
-      const dx = obj[0] - r.x, dy = obj[1] - r.y, d = Math.hypot(dx, dy) || 1;
-      r.x += dx / d * 32 * dt; r.y += dy / d * 32 * dt; r.tj -= dt; r.mira = Math.sign(dx * der[0] + dy * der[1]) || r.mira;
+      const hacia = haciaDondeVuela(r, obj), dx = hacia[0] - r.x, dy = hacia[1] - r.y, d = Math.hypot(dx, dy) || 1, vj = r.huye ? 36 : 32;
+      r.x += dx / d * vj * dt; r.y += dy / d * vj * dt; r.tj -= dt; r.mira = Math.sign(dx * der[0] + dy * der[1]) || r.mira;
       if (Math.random() < 0.5) particula(r.x - up[0] * 2, r.y - up[1] * 2, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, '#ffa300', 0.3);
-      if ((r.tj <= 0 || d < 6) && !chocaGato(r.x, r.y)) { r.estado = 'camina'; r.vu = 0; }
-      if (r.huye && d < 8) { r.fuera = true; r.escapo = true; }
+      if (!r.huye && (r.tj <= 0 || d < 6) && !chocaGato(r.x, r.y)) { r.estado = 'camina'; r.vu = 0; }
+      if (r.huye && Math.hypot(obj[0] - r.x, obj[1] - r.y) < 8) llegarACasa(r);
+      else if (!enMundo(Math.floor(r.x), Math.floor(r.y)) && !r.de) { r.fuera = true; r.escapo = true; } // se fue volando
       continue;
     }
+    if (r.huye) { revisarHuida(r, casa, dt); if (r.estado === 'jet') continue; }
     r.tq = (r.tq || 0) + dt;
     if (r.tq > 1.5) {
       const quieta = Math.hypot(r.x - (r.qx || 0), r.y - (r.qy || 0)) < 3, lejos = Math.hypot(obj[0] - r.x, obj[1] - r.y) > 10;
@@ -669,7 +680,7 @@ function actualizarRatas(dt) {
     if (suelo && !r.huye && Math.random() < dt * 0.3) r.vu = 45; // saltitos
     if (!moverCuerpo(r, der, vt * dt, suelo, up) && suelo && vt) r.vu = 55; // un obstáculo: salta
     if (!moverCuerpo(r, up, r.vu * dt, false, up)) r.vu = 0;
-    if (r.huye && casa && Math.hypot(r.x - casa[0], r.y - casa[1]) < 8) { r.fuera = true; r.escapo = true; }
+    if (r.huye && Math.hypot(r.x - casa[0], r.y - casa[1]) < 8) { llegarACasa(r); continue; }
     if (vaC && !r.huye && r.cd <= 0 && Math.hypot(r.x - C.px, r.y - C.py) < 8) golpearComerciante(r, C);
     else if (!r.huye && !r.alas && gato.vivo && r.cd <= 0 && Math.hypot(r.x - gato.x, r.y - gato.y) < 8) robar(r);
   }
@@ -769,7 +780,7 @@ function dibujarVarado() {
   const B = V.barco;
   if (B) {
     const im = SPR.barcoRatas;
-    if (B.fase === 'parte') ctx.globalAlpha = clamp(1 - (B.t - 4) / 2, 0, 1);
+    if (B.fase === 'parte' && !B.presa) ctx.globalAlpha = clamp(1 - (B.t - 4) / 2, 0, 1);
     const im2 = B.fase === 'atracado' ? BARCO_MASTILES_HD.cv : BARCO_HD.cv; // atracado, el casco son celdas (se pueden romper); detallado (nave.js)
     const llega = B.fase === 'llega', cx = B.x + B.w / 2;
     ctx.save();
@@ -777,9 +788,13 @@ function dibujarVarado() {
       const s = -Math.cos(Math.min(1, B.t / B.dur) * Math.PI);
       ctx.translate(mx(cx), 0); ctx.scale(Math.abs(s) < 0.08 ? 0.08 : s, 1); ctx.translate(-mx(cx), 0);
     }
+    if (B.cara !== undefined) { // se da vuelta para ir por el kiosko (abordaje.js)
+      ctx.translate(mx(cx), 0); ctx.scale(Math.abs(B.cara) < 0.08 ? 0.08 : B.cara, 1); ctx.translate(-mx(cx), 0);
+    }
     dibujarEspejado(im2, B.x, B.y, im.width * BARCO_ESC, im.height * BARCO_ESC);
     if (llega && B.golpes > 0) dibujarGrietas((u, w) => [mx(B.x + u * BARCO_ESC), B.y + w * BARCO_ESC], B.golpes / GOLPES_EXPLOTAR, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
     ctx.restore();
+    dibujarCuerdaPresa(B);
     if (llega && B.cuerda) { // la cuerda del arpón
       ctx.strokeStyle = '#c2c3c7'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(mx(cx), B.y + B.h / 2); ctx.lineTo(CX, CY); ctx.stroke();
@@ -787,18 +802,21 @@ function dibujarVarado() {
     }
     ctx.globalAlpha = 1;
   }
-  if (V.cofre && V.cofre.flota) ctx.drawImage(SPR.cofre, Math.round(V.cofre.x - 5), Math.round(V.cofre.y - 3));
-  else if (V.cofre) dibujarEnSuperficie(V.cofre.abierto ? SPR.cofreAbierto : SPR.cofre, V.cofre.x, V.cofre.y);
+  for (const c of V.cofres) {
+    if (c.flota) ctx.drawImage(c.abierto ? SPR.cofreAbierto : SPR.cofre, Math.round(c.x - 5), Math.round(c.y - 3));
+    else dibujarEnSuperficie(c.abierto ? SPR.cofreAbierto : SPR.cofre, c.x, c.y);
+  }
   dibujarComerciante(); // (vida.js)
 }
 function dibujarEncimaVarado() {
   if (!varado) return;
   dibujarQueso();
   dibujarLluvia();
+  { const B = varado.barco; if (B && timonel()) dibujarTimon(B); } // gira (abordaje.js)
   for (const r of ratas) {
     if (r.fuera || r.espera > 0) continue;
     if (r.golpeT > 0 && Math.floor(tiempo * 30) % 2) continue;
-    const up = arribaLocal(r.x, r.y), im = Math.floor(r.anim * 8) % 2 ? SPR.ratonA : SPR.ratonB;
+    const up = arribaRata(r), im = Math.floor(r.anim * 8) % 2 ? SPR.ratonA : SPR.ratonB;
     ctx.save();
     ctx.translate(Math.round(r.x), Math.round(r.y));
     ctx.rotate(Math.atan2(up[0], -up[1]) + (r.estado === 'flota' ? r.giro : 0));
@@ -825,12 +843,13 @@ function dibujarEncimaVarado() {
 function textoPistaVarado() {
   const V = varado;
   if (!V) return '';
+  if (timonel()) return '¡Dispárale a la rata del timón antes de que escapen!';
   if (ratas.some(r => r.alas === 'lleva' && !r.fuera)) return '¡Dispárale a la rata que lleva el ala!';
   if (V.cucas) return `¡Cucatrucas! Dispárales con ${tecla('X')}: también puedes romper su nave`;
   if (ratas.some(r => !r.fuera && !r.derrotada)) return `¡Ratas! Dispárales con ${tecla('X')}: el láser las empuja`;
   if (nave.sinAlas) return V.comerciante && V.comerciante.remolque ? 'Habla con el comerciante: ofrece remolcarte' : 'Sin alas no podemos volar... ¿pasará alguien a ayudarnos?';
   if (V.lluvia) return `¡Asteroides! Dispárales con ${tecla('X')}`;
-  if (V.cofre && !V.cofre.abierto) return 'Busca el cofre en el barco de las ratas';
+  { const n = cofresCerrados(V).length; if (n) return n > 1 ? `Abre los ${n} cofres de las ratas` : V.barco ? 'Abre el cofre de la cubierta. Dicen que hay otro escondido en el casco...' : 'Abre el cofre de las ratas'; }
   if (pepitas.length) return 'Recoge lo que quedó flotando';
   if (nave.carga < CARGA_VARADO) return `Cargando la batería: ${Math.floor(nave.carga)}% de ${CARGA_VARADO}%`;
   return '¡Ya hay energía! Habla con el Make-o-matic para seguir el viaje';
@@ -847,11 +866,12 @@ function actualizarBarcosVuelo(v, dt) {
     v.tBarco -= dt;
     if (v.tBarco <= 0) {
       v.tBarco = 35 + Math.random() * 25; // las ratas aparecen de vez en cuando, no todo el tiempo
-      // aparece adelante, a la vista, y viene a buscarnos
-      const sp = Math.hypot(v.vx, v.vy), a0 = sp > 10 ? Math.atan2(v.vy, v.vx) : v.ang;
-      const a = a0 + (Math.random() - 0.5) * 2, x = v.x + Math.cos(a) * 230, y = v.y + Math.sin(a) * 230;
-      const lejos = Object.values(LUGARES).every(L => Math.hypot(x - L.x, y - L.y) - L.r > 250 && Math.hypot(v.x - L.x, v.y - L.y) - L.r > 200);
-      if (lejos && ratasPermitidas() && !v.barcos.some(b => !b.abandonado && !b.huye)) { v.barcos.push({ x, y, vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0 }); aviso('¡Un barco de ratas se acerca! No choques con él', 3); }
+      // sale de lejos, fuera de la vista, y viene a buscarnos (abordaje.js)
+      if (ratasPermitidas() && !v.barcos.some(b => !b.abandonado && !b.huye)) {
+        const p = puntoDeLlegada(v);
+        if (p) { v.barcos.push({ x: p[0], y: p[1], vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0 }); aviso('¡Un barco de ratas viene desde lejos! No choques con él', 3); }
+        else v.tBarco = 6; // hay un planeta en medio: lo intenta en un ratito
+      }
     }
   }
   for (const b of v.barcos) {
@@ -867,13 +887,13 @@ function actualizarBarcosVuelo(v, dt) {
     if (b.cae) { caerBarco(v, b, dt); continue; } // nos siguió a la atmósfera (llegada.js)
     if (b.duelo) continue; // la mueve su rival (cucanave.js)
     if (b.pelea && peleaConCucas(v, b, dt)) continue; // está peleando con las cucatrucas de un planeta (cucas.js)
-    const acc = b.huye ? -70 : 55;
+    const acc = b.huye ? -70 : d > 400 ? 110 : 55;
     b.vx += dx / d * acc * dt; b.vy += dy / d * acc * dt;
-    const s = Math.hypot(b.vx, b.vy), max = b.huye ? 120 : 105;
+    const s = Math.hypot(b.vx, b.vy), max = b.huye ? 120 : velocidadBarco(d);
     if (s > max) { b.vx *= max / s; b.vy *= max / s; }
     b.x += b.vx * dt; b.y += b.vy * dt;
     b.blanco -= dt; if (b.tChoque > 0) b.tChoque -= dt;
-    if (d > (b.huye ? 800 : 1500)) b.fuera = true;
+    if (d > (b.huye ? 1100 : 1700)) b.fuera = true;
     if (actualizarArpon(v, b, d, dt)) return; // nos engancharon y abordan
     if (v.fase === 'volar' && !v.rescate && !b.huye && d < 44 && !(b.arpon && b.arpon.estado === 'enganchado')) chocarConBarco(v, b);
   }

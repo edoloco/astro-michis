@@ -56,8 +56,8 @@ function laserAEntidades(l) {
     aviso('¡El láser cocinó el pez! Recógelo', 2);
     return true;
   }
-  const cf = MUNDO === 3 && varado && varado.cofre; // el cofre de las ratas también se rompe a disparos (ratas.js)
-  if (cf && Math.hypot(cf.x - l.x, cf.y - 2 - l.y) < 6) { romperCofre(); return true; }
+  const cf = MUNDO === 3 && varado && varado.cofres.find(c => Math.hypot(c.x - l.x, c.y - 2 - l.y) < 6); // los cofres de las ratas también se rompen a disparos (ratas.js)
+  if (cf) { romperCofre(cf); return true; }
   const v = MUNDO === 3 && varado && varado.vuelo;
   if (v && v.ast) for (const a of v.ast) {
     if (a.muerto) continue;

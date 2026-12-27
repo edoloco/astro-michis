@@ -253,7 +253,7 @@ function dibujarComerciante() {
   const c = varado && varado.comerciante;
   if (!c) return;
   const im = KIOSKO_HD.cv; // detallado (nave.js)
-  if (c.fase === 'parte' || c.fase === 'escapa' || c.fase === 'robada') ctx.globalAlpha = clamp(1 - (c.t - 3) / 2, 0, 1);
+  if (c.fase === 'parte' || (c.fase === 'escapa' && !c.atrapado)) ctx.globalAlpha = clamp(1 - (c.t - 3) / 2, 0, 1);
   ctx.drawImage(im, Math.round(espejoVarado ? 2 * CX - c.x - c.w : c.x), Math.round(c.y), c.w, c.h); // las letras del kiosko no se dan vuelta
   ctx.globalAlpha = 1;
   if (c.fase === 'abierto' && c.muerto) { // tendido en el piso

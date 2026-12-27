@@ -34,9 +34,10 @@ function explotarBarcoVuelo(v, b) {
     const n = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) v.flotantes.push({ tipo: 'rata', x: b.x + al(10), y: b.y + al(8), vx: b.vx * 0.3 + al(40), vy: b.vy * 0.3 + al(40), giro: Math.random() * 6, vgiro: al(6), t: 150 });
   }
-  if (b.cofre !== false) v.flotantes.push({ tipo: 'tesoro', x: b.x, y: b.y, vx: b.vx * 0.3 + al(16), vy: b.vy * 0.3 + al(16), giro: 0, vgiro: al(1.5), t: 180 });
+  const nc = cofresDe(b), ac = Math.random() * Math.PI * 2; // el de bonificación y el escondido salen cada uno por su lado (abordaje.js)
+  for (let i = 0; i < nc; i++) { const a = ac + i * Math.PI * 2 / nc; v.flotantes.push({ tipo: 'tesoro', x: b.x + Math.cos(a) * 8, y: b.y + Math.sin(a) * 8, vx: b.vx * 0.3 + Math.cos(a) * 9, vy: b.vy * 0.3 + Math.sin(a) * 9, giro: 0, vgiro: al(1.5), t: 180 }); }
   for (let i = 0; i < 10; i++) v.flotantes.push({ tipo: 'tabla', x: b.x + al(16), y: b.y + al(10), vx: b.vx * 0.3 + al(50), vy: b.vy * 0.3 + al(50), giro: Math.random() * 6, vgiro: al(8), t: 120 + Math.random() * 40, c: ['#ab5236', '#6b3e26', '#5f574f'][i % 3], l: 2 + (i % 3) });
-  aviso(b.cofre !== false ? '¡Barco de ratas destruido! Recoge el tesoro que quedó flotando' : '¡Barco de ratas destruido!', 3);
+  aviso(nc > 1 ? '¡Barco de ratas destruido! Recoge los dos cofres que quedaron flotando' : nc ? '¡Barco destruido! Salió el cofre escondido: recógelo' : '¡Barco de ratas destruido!', 3);
 }
 
 // ---------- lo que flota en el espacio ----------
@@ -213,20 +214,17 @@ function explotarBarcoAtracado(B) {
     for (const m in r.botin) for (let j = 0; j < r.botin[m]; j++) soltarPepita(r.x, r.y, m, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30);
     r.botin = {};
   }
-  // el cofre sale volando y cae a la nave del michi
-  if (!(V.cofre && V.cofre.abierto)) {
-    const a = Math.atan2(cy - CY, cx - CX);
-    V.cofre = { x: cx, y: cy, abierto: false, flota: true, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12 - 8 };
-  }
+  const nc = cofresAlRomper(V, cx, cy); // salen volando y caen a la nave del michi (abordaje.js)
   V.barco = null; V.ganado = true;
   nuevoEncuentro(V, 15 + Math.random() * 10);
   SFX.boom(); camara.temblor = 0.7;
-  aviso('¡El barco de las ratas explotó! El cofre salió volando', 3.5);
+  aviso(nc > 1 ? '¡El barco de las ratas explotó! Salieron volando sus dos cofres' : '¡El barco explotó y salió volando el cofre escondido!', 3.5);
 }
 function actualizarCofreFlotante(V, dt) {
   actualizarCofreAbierto(dt); // (ratas.js)
-  const c = V.cofre;
-  if (!c || !c.flota) return;
+  for (const c of V.cofres) if (c.flota) moverCofreFlotante(c, dt);
+}
+function moverCofreFlotante(c, dt) {
   const up = arribaCampo(c.x, c.y);
   if (up) { c.vx -= up[0] * 50 * dt; c.vy -= up[1] * 50 * dt; }
   else { // fuera del campo: se acerca de a poco a la nave
@@ -271,7 +269,7 @@ function actualizarVueloPausado(V, dt) {
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
     if (b.duelo) continue; // pelea con una nave de cucatrucas (cucanave.js)
     const dx = v.x - b.x, dy = v.y - b.y, d = Math.hypot(dx, dy) || 1;
-    if (b.huye) { b.x -= dx / d * 60 * dt; b.y -= dy / d * 60 * dt; if (d > 800) b.fuera = true; continue; }
+    if (b.huye) { b.x -= dx / d * 60 * dt; b.y -= dy / d * 60 * dt; if (d > 1100) b.fuera = true; continue; }
     if (d < 150 && !V.barco && !V.comerciante && !V.cucas) {
       b.fuera = true;
       V.encuentro = 'ratas'; V.ganado = false;
@@ -405,7 +403,12 @@ function recogerMadera() {
   SFX.rama();
   const { p, up } = posNaufragio(w);
   for (let k = 0; k < 10; k++) particula(p[0] + up[0] * 6, p[1] + up[1] * 6, (Math.random() - 0.5) * 40, -Math.random() * 30, '#ab5236', 0.6);
-  aviso(w.madera > 0 ? `+${n} tablas del naufragio` : `+${n} tablas. Del barco ya no queda nada útil`, 2);
+  if (w.madera > 0) aviso(`+${n} tablas del naufragio`, 2);
+  else { // al desarmar todo el casco aparece el cofre escondido (cada barco trae dos, abordaje.js)
+    const partes = premiosTesoro(k => soltarPepita(p[0] + up[0] * 5, p[1] + up[1] * 5, k, up[0] * 25 + (Math.random() - 0.5) * 30, up[1] * 25 + (Math.random() - 0.5) * 30), Math.random() < 0.6);
+    SFX.comprar();
+    aviso(`+${n} tablas. ¡Bajo el casco estaba el cofre escondido! Tenía ${partes.join(', ')}`, 3.5);
+  }
   guardarPartida();
 }
 function cercaNaufragio() {
