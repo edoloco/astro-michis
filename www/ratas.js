@@ -688,7 +688,7 @@ function dispararLaser() {
   if (tLaser > 0 || !gato.vivo) return;
   tLaser = vidaLenta() ? 0.65 : 0.25;
   const d = gato.apunta || gato.mira, o = puntaPistola();
-  laseres.push({ x: o[0], y: o[1], vx: d[0] * 230, vy: d[1] * 230, t: 1.1 }); // llega lejos: alcanza a lo que flota alrededor
+  laseres.push({ x: o[0], y: o[1], vx: d[0] * 230, vy: d[1] * 230, t: 1.1, prende: true }); // llega lejos: alcanza a lo que flota alrededor
   tono(1500, 0.09, 'sawtooth', 0.04, 400);
 }
 function actualizarLaseres(dt) {
@@ -697,7 +697,7 @@ function actualizarLaseres(dt) {
       l.x += l.vx * dt / 4; l.y += l.vy * dt / 4;
       if (solidoGato(tipo(Math.floor(l.x), Math.floor(l.y)))) {
         l.t = 0;
-        impactoConstruccion(l.x, l.y); // (construccion.js)
+        impactoConstruccion(l.x, l.y, l.prende); // (construccion.js)
         danarBarcoAtracado(idx(Math.floor(l.x), Math.floor(l.y)), l.x, l.y); // (espacio.js)
         for (let j = 0; j < 4; j++) particula(l.x, l.y, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, '#ff004d', 0.3);
         break;

@@ -127,18 +127,20 @@ function usarEn(i, borrar) { // lápiz o goma en una celda; devuelve false si se
     if (quedaMat(m) <= 0) { faltaMat(m); return false; }
     cambiarEd(i, m, 0); return true;
   }
-  const c = ed.color.c; // pintura: solo tiñe madera ya puesta
-  if (matEd(i) !== 1) { if (!matEd(i)) trazo.vacio = true; return true; }
+  const c = ed.color.c; // pintura: solo tiñe madera o metal ya puestos
+  const m = matEd(i);
+  if (!sePinta(m)) { trazo[m ? 'vidrio' : 'vacio'] = true; return true; }
   if (colEd(i) === c) return true;
   if (quedaPig(c) <= 0) { decirEd('Se acabó ese pigmento. Picto-Miau vende más'); return false; }
-  cambiarEd(i, 1, c); return true;
+  cambiarEd(i, m, c); return true;
 }
+const NO_VIDRIO = 'La pintura no se pega al vidrio: tiñe madera y metal', NO_VACIO = 'Primero arma la pared y después la pintas';
 function faltaMat(m) { decirEd(`Se acabó tu ${MAT[m].nombre}. El Make-o-matic hace más con ${['', 'tablas', 'hierro', 'cristal'][m]}`); if (!trazo || !trazo.aviso) SFX.no(); if (trazo) trazo.aviso = true; }
 function cubo(x, y) {
   const i0 = celdaEd(x, y);
   if (i0 < 0) return;
   const pinta = !ed.color.m, m0 = matEd(i0), c0 = colEd(i0);
-  if (pinta && m0 !== 1) { decirEd(m0 ? 'La pintura solo tiñe madera' : 'Primero arma la madera y después la pintas'); SFX.no(); return; }
+  if (pinta && !sePinta(m0)) { decirEd(m0 ? NO_VIDRIO : NO_VACIO); SFX.no(); return; }
   if (!pinta && m0 === ed.color.m) return;
   if (!libreEd(i0) && !m0) { SFX.no(); return; }
   // se expande desde el toque por las celdas iguales, primero las más cercanas
@@ -150,14 +152,14 @@ function cubo(x, y) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const j = celdaEd(a + dx, b + dy);
       if (j < 0) { if (!m0) { decirEd('El contorno está abierto: ciérralo antes de rellenar'); SFX.no(); return; } continue; }
-      if (vistas.has(j) || matEd(j) !== m0 || (m0 === 1 && colEd(j) !== c0)) continue;
+      if (vistas.has(j) || matEd(j) !== m0 || (sePinta(m0) && colEd(j) !== c0)) continue;
       if (!m0 && !enMesa() && (esMuro(j) || !libreEd(j))) continue; // el relleno se detiene en la tierra y en las paredes
       vistas.add(j); cola.push([a + dx, b + dy]);
     }
   }
   let faltan = 0;
   for (const i of area) {
-    if (pinta) { if (quedaPig(ed.color.c) <= 0) { decirEd('Se acabó ese pigmento. Picto-Miau vende más'); break; } cambiarEd(i, 1, ed.color.c); }
+    if (pinta) { if (quedaPig(ed.color.c) <= 0) { decirEd('Se acabó ese pigmento. Picto-Miau vende más'); break; } cambiarEd(i, m0, ed.color.c); }
     else if (quedaMat(ed.color.m) <= 0) faltan++; else cambiarEd(i, ed.color.m, 0);
   }
   if (faltan) { faltaMat(ed.color.m); decirEd(`Faltaron ${faltan} píxeles de ${MAT[ed.color.m].nombre} para rellenarlo`); }
@@ -206,7 +208,8 @@ function terminarTrazo(cancelar) {
   const t = trazo; trazo = null;
   if (cancelar) { for (let k = t.cambios.length - 1; k >= 0; k--) { const q = t.cambios[k]; escribirEd(q[0], q[1], q[2], q[3]); contarEd(q, -1); } }
   else if (t.cambios.length) { ed.hechos.push(t.cambios); if (ed.hechos.length > 200) ed.hechos.shift(); ed.rehechos = []; if (!t.aviso) ed.msgT = 0; ed.malT = 0; }
-  else if (t.vacio) decirEd('Primero arma la madera y después la pintas');
+  else if (t.vidrio) decirEd(NO_VIDRIO);
+  else if (t.vacio) decirEd(NO_VACIO);
   pintarTextoEd(); pintarMateriales();
 }
 lienzoEd.addEventListener('pointerdown', e => {
@@ -427,7 +430,7 @@ function pintarMateriales() {
   const k = enMesa() ? FRENTE : ed.capa;
   for (let m = 1; m <= 3; m++) chip(hexConstr(m, 0, k), enMesa() ? MAT[m].nombre : `${MAT[m].nombre} ${Math.max(0, quedaMat(m))}`, ed.color.m === m, () => { ed.color = { m }; }, quedaMat(m) <= 0);
   const pig = PIGMENTOS.map((p, q) => q + 2).filter(q => pigmentoQueda(q) > 0);
-  const t = document.createElement('div'); t.className = 'ed-tit'; t.textContent = pig.length ? 'Pintar madera' : 'Pigmentos: en la tienda de Picto-Miau'; c.appendChild(t);
+  const t = document.createElement('div'); t.className = 'ed-tit'; t.textContent = pig.length ? 'Pintar madera o metal' : 'Pigmentos: en la tienda de Picto-Miau'; c.appendChild(t);
   if (pig.length) chip(hexConstr(1, 0, k), 'sin pintar', ed.color.c === 0, () => { ed.color = { c: 0 }; });
   for (const q of pig) chip(hexConstr(1, q, k), enMesa() ? pigmentoDe(q).nombre : `${pigmentoDe(q).nombre} ${quedaPig(q)}`, ed.color.c === q, () => { ed.color = { c: q }; }, quedaPig(q) <= 0);
   c.scrollTop = y;
