@@ -59,7 +59,7 @@ function moverMarco(v, x0, y0, x1, y1, giro) {
   const c = Math.cos(giro), s = Math.sin(giro);
   const mover = o => { const dx = o.x - x0, dy = o.y - y0; o.x = x1 + dx * c - dy * s; o.y = y1 + dx * s + dy * c; };
   const girar = o => { const a = o.vx, b = o.vy; o.vx = a * c - b * s; o.vy = a * s + b * c; };
-  for (const k of ['part', 'balas', 'ast', 'barcos', 'kioscos', 'flotantes']) for (const o of v[k] || []) {
+  for (const k of ['part', 'balas', 'ast', 'barcos', 'kioscos', 'flotantes', 'cucanaves', 'tripCuca', 'tirosCuca']) for (const o of v[k] || []) {
     if (o.pelea || Math.abs(o.x - x0) > 600 || Math.abs(o.y - y0) > 600) continue;
     mover(o); girar(o);
     if (o.arpon) { mover(o.arpon); girar(o.arpon); }

@@ -44,19 +44,20 @@ SPR.pezCocido = hacerSprite(SPRITES.pezCocido);
 let comidasSueltas = [];
 function laserAEntidades(l) {
   if (laserACucas(l)) return true; // (cucas.js)
+  if (laserACucanave(l)) return true; // (cucanave.js)
   if (disparoAMueble(l)) return true; // (construccion.js)
   if (MUNDO !== 3 && laserAArbol(l)) return true; // (arboles.js)
   if (MUNDO !== 3) for (const p of peces) {
     if (p.comido || Math.hypot(p.x - l.x, p.y - l.y) > 5) continue;
-    p.comido = true; p.espera = 90;
+    pezSeFue(p);
     for (let k = 0; k < 12; k++) particula(p.x, p.y, (Math.random() - 0.5) * 40, -Math.random() * 40, k % 2 ? '#ffa300' : '#ff004d', 0.5);
     comidasSueltas.push({ x: p.x, y: p.y, vy: -20, t: 0, quieta: false });
     tono(300, 0.2, 'sawtooth', 0.04, 120);
     aviso('¡El láser cocinó el pez! Recógelo', 2);
     return true;
   }
-  const cf = MUNDO === 3 && varado && varado.cofre; // el cofre de las ratas también se rompe a disparos (ratas.js)
-  if (cf && Math.hypot(cf.x - l.x, cf.y - 2 - l.y) < 6) { romperCofre(); return true; }
+  const cf = MUNDO === 3 && varado && varado.cofres.find(c => Math.hypot(c.x - l.x, c.y - 2 - l.y) < 6); // los cofres de las ratas también se rompen a disparos (ratas.js)
+  if (cf) { romperCofre(cf); return true; }
   const v = MUNDO === 3 && varado && varado.vuelo;
   if (v && v.ast) for (const a of v.ast) {
     if (a.muerto) continue;

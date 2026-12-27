@@ -325,6 +325,14 @@ catnip, 2 quesos o 2 pescados.
   guardarlo; llenos, el botón para vaciarlos ahí. El balde lleva agua, lava o tierra (144 píxeles, una palada de 12 × 12);
   la botella, agua (36 píxeles) o luciérnagas. Cada recipiente recuerda cuánto lleva.
 
+## Lluvia y napas (`www/lluvia.js`)
+
+- La lluvia llena lo construido (madera, metal o vidrio) que sea hueco, no tenga techo y tenga piso, justo hasta el borde.
+  Si el piso es de tierra, la tierra se bebe el agua. Los lagos no suben.
+- La tierra absorbe la lluvia y la junta en **napas**: pozos de agua escondidos en el interior, solo donde llueve. Crecen con
+  cada lluvia hasta que alguien los abre. Se guardan en `mapa.napas`.
+- Peces: 4 como máximo por planeta y uno por charca nueva. Al sacar uno, tarda 5 minutos de juego en volver.
+
 ## Planetas vivos (`www/vidaplaneta.js`)
 
 - **Hierba alta** en los planetas con vida: con **A** (quieto) da hojas y vuelve a crecer.
@@ -346,6 +354,16 @@ catnip, 2 quesos o 2 pescados.
   adulto con fruta (también crece mientras el michi viaja).
 - Los árboles cortados y plantados se recuerdan por planeta (`mapa.arboles`). Con la torreta de regeneración vuelven los del
   planeta y los plantados se conservan.
+
+## Naves de cucatrucas y litium-max (`www/cucanave.js`)
+
+- Cruzan el espacio sin acercarse a ti (siempre llegan desde más allá de lo que muestra la cámara). A veces vienen peleando con
+  un barco de ratas: si lo revientan, se comen a las ratas que quedan flotando.
+- Si les das con el láser se detienen y sale la tripulación (3 o 4). Se pelea volando, o frenando para enfrentarlas sobre la
+  nave con la pistola. Si te alejas o entras a un planeta, vuelven a su nave.
+- Al vencerlas dejan un **huevo de cucatruca** y entre 60 y 90 de **litium-max**. Su nave aguanta 14 disparos.
+- El litium-max también está en vetas escasas de asteroides de roca y algunas lunas (cada píxel vale 1).
+- Con **1000 de litium-max** el Make-o-matic mejora la batería: volar y disparar gastan 1,5 veces menos (la barra se ve verde).
 
 ## Estructura
 

@@ -40,6 +40,7 @@ body.mundo2 .m2 { display: inline-block; }
 #hud-vuelo { position: absolute; right: calc(var(--u) * 3); top: calc(var(--u) * 2); pointer-events: none; font-size: calc(var(--u) * 9.5); font-weight: bold; text-shadow: 0 0 2px #000, 1px 1px 0 #000; }
 #hud-vuelo .fila { display: flex; align-items: center; gap: calc(var(--u) * 2); }
 #h-energia { height: 100%; width: 100%; background: #29adff; }
+#h-energia.litio { background: #62a644; }
 
 #aviso { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); pointer-events: none;
   font-size: calc(var(--u) * 8.5); font-weight: 800; padding: calc(var(--u) * 2) calc(var(--u) * 5);

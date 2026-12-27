@@ -99,10 +99,12 @@ function actualizarClima(dt) {
   for (const p of clima.part) {
     p.t += dt; p.x += p.vx * dt + (tipoEv === 'nieve' ? Math.sin(p.t * 3 + p.y) * 6 * dt : 0); p.y += p.vy * dt;
     const t = tipo(Math.floor(p.x), Math.floor(p.y));
+    if (tipoEv === 'lluvia' && ES_TIERRA(t)) filtrarGota(p.x, p.y); // la tierra absorbe (lluvia.js)
     if ((t !== VACIO && t !== undefined) || p.y > arriba + VH / camara.z + 30 || p.x < vx0 - 40 || p.x > vx0 + ancho + 40) p.fuera = true;
   }
   clima.part = clima.part.filter(p => !p.fuera);
   if (clima.part.length > 400) clima.part.length = 400;
+  mojarConLluvia(dt); // (lluvia.js)
   // remolinos que recorren la superficie: levantan y tiran al michi
   for (const r of clima.remolinos) {
     r.t += dt; r.x += (r.vx + Math.sin(r.t * 0.7) * 20) * dt;
@@ -414,6 +416,7 @@ function calcularLuz() {
       luzSol[k] = cielo ? 1 : 0;
       luzR[k] = luzG[k] = luzB[k] = 0;
       if (t === LAVA) { luzR[k] = 1; luzG[k] = 0.5; luzB[k] = 0.2; }
+      else if (t === CRISTAL && esLitio(idx(wx, wy))) { luzR[k] = 0.25; luzG[k] = 0.5; luzB[k] = 0.15; } // (cucanave.js)
       else if (t === CRISTAL) { luzR[k] = 0.2; luzG[k] = 0.44; luzB[k] = 0.42; }
       const lc = capas ? luzConstruccion(envolverX(wx), wy) : 0; // fachada al aire libre, interior en penumbra (construccion.js)
       if (lc === 1) luzSol[k] = 1;

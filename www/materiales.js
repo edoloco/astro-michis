@@ -14,6 +14,7 @@ const DIBUJO_COSA = {
   hojas: [['hierba'], ['..kkk.', '.k454k', 'k4543k', 'k543k.', 'kkkk..']],
   cristal: [['azul'], ['..kk..', '.k54k.', '.k54kk', 'k5k43k', 'k43k2k', 'kkkkkk']],
   oro: [['oro'], ['.kkkk.', 'k4543k', 'k5332k', 'k3221k', '.kkkk.']],
+  litio: [['hierba', 'oro', 'hueso'], ['.kkk.', 'kkckk', 'k244k', 'k2D4k', 'k2D2k', 'k222k', 'kkkkk']],
   ramas: [['madera'], ['kkkkkkkk', 'k454443k', 'k343332k', 'kkkkkkkk']],
   cuerda: [['arena'], ['.kkkk.', 'k4242k', 'k2kk4k', 'k4242k', '.kkkk.']],
   fibra: [['hierba'], ['k4k4k', 'k343k', '.k3k.', 'k434k', 'k3k3k']],

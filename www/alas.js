@@ -83,7 +83,7 @@ function actualizarAlas(dt) {
   if (!V) return;
   for (const r of ratas) {
     if (r.alas === 'va') {
-      if (r.fuera || r.derrotada || nave.sinAlas) { r.alas = null; continue; }
+      if (r.fuera || r.derrotada || r.huye || nave.sinAlas) { r.alas = null; continue; }
       if (r.espera > 0) continue;
       const [px, py] = puntaAla();
       if (Math.hypot(r.x - px, r.y - py) > 10) continue;
@@ -93,6 +93,7 @@ function actualizarAlas(dt) {
       if (r.tAla >= TIEMPO_DESATORNILLAR) {
         r.alas = 'lleva'; r.huye = true;
         arrancarAlas();
+        volarACasa(r); // sale volando del hueco del ala hacia su barco (abordaje.js)
         for (const o of ratas) if (!o.fuera && !o.derrotada) o.huye = true; // con el ala ya tienen su botín: se van todas
         SFX.golpe(); camara.temblor = 0.4;
         aviso('¡Las ratas arrancaron el ala! ¡Dispárale a la que la lleva antes de que escape!', 3.5);
@@ -134,11 +135,11 @@ function reanudarEmergencia(dt) {
   if (!V.rescateEmergencia || nave.sinAlas || ratasABordo() || estado !== 'juego') return;
   if (V.barco && !V.ganado && V.barco.fase !== 'parte') return;
   if (V.tReanudar === undefined) {
-    V.tReanudar = V.ganado && V.cofre && !V.cofre.abierto ? 15 : 6;
-    decir([['robot', V.tReanudar > 10 ? '¡Bien hecho! Abre el cofre rápido: en 15 segundos retomo el aterrizaje de emergencia.' : 'Las ratas se fueron. Retomo el aterrizaje de emergencia...']]);
+    V.tReanudar = V.ganado && cofresCerrados(V).length ? 15 : 6;
+    decir([['robot', V.tReanudar > 10 ? '¡Bien hecho! Abre los cofres rápido: en 15 segundos retomo el aterrizaje de emergencia.' : 'Las ratas se fueron. Retomo el aterrizaje de emergencia...']]);
     return;
   }
-  if (V.cofre && V.cofre.abierto && V.tReanudar > 3) V.tReanudar = 3;
+  if (V.cofres.length && !cofresCerrados(V).length && V.tReanudar > 3) V.tReanudar = 3;
   V.tReanudar -= dt;
   if (V.tReanudar <= 0) {
     despegarVarado();
@@ -148,15 +149,18 @@ function reanudarEmergencia(dt) {
 function dibujarAlasRobadas() {
   for (const r of ratas) {
     if (r.alas !== 'lleva' || r.fuera) continue;
-    const up = arribaLocal(r.x, r.y);
+    const up = arribaRata(r);
     ctx.save();
     ctx.translate(Math.round(r.x + up[0] * 9), Math.round(r.y + up[1] * 9));
     ctx.rotate(Math.atan2(up[0], -up[1]) + Math.sin(tiempo * 6) * 0.2);
-    ctx.fillStyle = '#000'; ctx.fillRect(-8, -3, 16, 6);
-    ctx.fillStyle = '#be1649'; ctx.fillRect(-7, -2, 14, 4);
-    ctx.fillStyle = '#ff004d'; ctx.fillRect(-2, -2, 9, 2);
+    dibujarAlaSuelta();
     ctx.restore();
   }
+}
+function dibujarAlaSuelta() {
+  ctx.fillStyle = '#000'; ctx.fillRect(-8, -3, 16, 6);
+  ctx.fillStyle = '#be1649'; ctx.fillRect(-7, -2, 14, 4);
+  ctx.fillStyle = '#ff004d'; ctx.fillRect(-2, -2, 9, 2);
 }
 
 // ---------- el remolque del comerciante ----------
