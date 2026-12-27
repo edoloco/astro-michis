@@ -406,12 +406,12 @@ function buscarPeleasCucas(v) {
     const L = LUGARES[id];
     if (v.peleasVistas[id] || !cucasVivasEn(id)) continue;
     const d = Math.hypot(v.x - L.x, v.y - L.y);
-    if (d > L.r + 650 || d < L.r + 250) continue;
+    // empieza cuando todavía no se alcanza a ver: al acercarte ya están peleando
+    const a = Math.atan2(v.y - L.y, v.x - L.x) + (Math.random() - 0.5) * 0.8, D = fueraDeVista(); // (abordaje.js)
+    if (d > L.r + D + 500 || Math.hypot(v.x - L.x - Math.cos(a) * (L.r + 110), v.y - L.y - Math.sin(a) * (L.r + 110)) < D) continue;
     v.peleasVistas[id] = true;
     if (Math.random() > 0.5 || v.barcos.some(b => !b.abandonado && !b.huye)) continue;
-    const a = Math.atan2(v.y - L.y, v.x - L.x) + (Math.random() - 0.5) * 0.8;
     v.barcos.push({ x: L.x + Math.cos(a) * (L.r + 110), y: L.y + Math.sin(a) * (L.r + 110), vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0, cdArpon: 6, pelea: id, aPelea: a });
-    aviso(`¡Un barco de ratas está peleando con las cucatrucas de ${nombreDe(id)}!`, 3.5);
   }
 }
 // el barco da vueltas sobre el planeta y les dispara; si nos acercamos mucho, viene por nosotros
@@ -421,6 +421,7 @@ function peleaConCucas(v, b, dt) {
     if (b.pelea && !b.huye && L && cucasVivasEn(b.pelea)) aviso('¡El barco de ratas dejó a las cucatrucas y viene por ti!', 2.5);
     b.pelea = null; return false;
   }
+  if (!b.avisoPelea && Math.hypot(v.x - b.x, v.y - b.y) < 600) { b.avisoPelea = true; aviso(`¡Un barco de ratas está peleando con las cucatrucas de ${nombreDe(b.pelea)}!`, 3.5); }
   b.aPelea += dt * 0.12;
   const tx = L.x + Math.cos(b.aPelea) * (L.r + 110), ty = L.y + Math.sin(b.aPelea) * (L.r + 110);
   b.vx = (tx - b.x) * 2; b.vy = (ty - b.y) * 2; // la mira del dibujo va hacia donde avanza
@@ -442,6 +443,7 @@ function cucasContraRatas(v, dt) {
   if (!v.barcos || !v.barcos.length || typeof LUGARES === 'undefined') return;
   for (const b of v.barcos) {
     if (b.fuera || b.abandonado) continue;
+    if (b.pelea && Math.hypot(b.x - v.x, b.y - v.y) > 600) continue; // la pelea se decide cuando la estás viendo
     let pl = null;
     for (const id in LUGARES) { const L = LUGARES[id]; if (Math.hypot(b.x - L.x, b.y - L.y) < L.r + 220 && cucasVivasEn(id)) { pl = L; break; } }
     if (!pl) continue;

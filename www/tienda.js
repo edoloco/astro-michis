@@ -18,14 +18,14 @@ function actualizarPeleaTienda(c, dt) {
   c.tPelea += dt;
   const B = varado.barco;
   // a veces el barco manda una segunda tanda de ratas
-  if (c.refuerzo && c.tPelea > 18 && B && B.fase === 'atracado' && B.puerta) {
+  if (c.refuerzo && !varado.ganado && c.tPelea > 18 && B && B.fase === 'atracado' && B.puerta) {
     c.refuerzo = false;
     const n = 2 + Math.floor(Math.random() * 2), up = arribaLocal(B.puerta[0], B.puerta[1]);
     for (let i = 0; i < n; i++) ratas.push({ x: B.puerta[0] + up[0] * 3, y: B.puerta[1] + up[1] * 3, vt: 0, vu: 0, vx: 0, vy: 0, hp: 3, estado: 'camina', botin: {}, cd: 0, anim: Math.random(), mira: -1, golpeT: 0, espera: i * 1.2, giro: 0, vaTienda: i < 2 });
     aviso('¡Salen más ratas del barco!', 2.5); SFX.temblor();
   }
   // si el comerciante cayó y las ratas se llevaron el ala, también se llevan su nave
-  if (c.muerto && nave.sinAlas) llevarseKiosko(c);
+  if (c.muerto && nave.sinAlas && B && B.fase === 'atracado' && !varado.ganado && ratas.some(r => !r.de && !r.derrotada)) llevarseKiosko(c);
 }
 // una rata le pega al comerciante
 function golpearComerciante(r, c) {
@@ -56,33 +56,21 @@ function huyeVendedor(c) {
   soltarKiosko(c, 'escapa');
   c.atrapado = Math.random() < 0.5;
   for (const r of ratas) { if (r.vaTienda) r.huye = true; r.vaTienda = false; }
-  aviso('¡El comerciante huye en su kiosko! Las ratas salen tras él...', 3.5);
+  aviso(c.atrapado ? '¡El comerciante huye, pero se le ahogó el motor! Las ratas corren a su barco para atraparlo' : '¡El comerciante huye en su kiosko! Las ratas salen tras él...', 3.5);
   tono(180, 0.8, 'sawtooth', 0.04, 420);
 }
 function llevarseKiosko(c) {
   if (c.fase !== 'abierto') return;
   soltarKiosko(c, 'robada');
   for (const r of ratas) if (!r.fuera && !r.derrotada) r.huye = true;
-  aviso('Las ratas se llevan la nave del comerciante...', 3.5);
+  aviso('¡Las ratas quieren llevarse la nave del comerciante! Corren a su barco...', 3.5);
 }
-// el kiosko se aleja (y el barco de las ratas detrás, si lo persiguen)
+// el kiosko se aleja (si lo atrapan, se lo llevan remolcado: abordaje.js)
 function moverKioskoHuyendo(c, dt) {
-  const dir = c.fase === 'escapa' ? 1 : -1;
-  c.x -= (50 + 30 * c.t) * dt; c.y -= dir * 18 * dt * c.t;
-  const B = varado.barco;
-  if (c.t > 2.5 && B && B.fase === 'atracado' && (c.fase === 'robada' || c.atrapado)) { // van tras él, y suben las que quedaban
-    zarparBarco(B);
-    for (const r of ratas) if (!r.fuera && !r.derrotada && !r.de) { r.fuera = true; r.escapo = true; }
-  }
+  if (kioskoCapturado()) { moverKioskoCapturado(c, dt); return; } // las ratas se lo llevan en su barco (abordaje.js)
+  c.x -= (50 + 30 * c.t) * dt; c.y -= 18 * dt * c.t;
   if (c.t > 5) {
     varado.comerciante = null;
-    if (c.fase === 'robada') { nuevoEncuentro(varado, 25 + Math.random() * 10); return; }
-    if (c.atrapado) {
-      if (!nave.sinAlas) { arrancarAlas(); varado.tRemolque = 20 + Math.random() * 8; }
-      for (const r of ratas) if (!r.fuera && !r.derrotada) r.huye = true;
-      decir([['robot', '¡Las ratas atraparon al comerciante! Se llevaron su nave... y de pasada arrancaron nuestra ala.'], ['robot', 'Sin alas no podemos volar. Habrá que esperar a que pase alguien, o fabricar alas nuevas con hierro.']]);
-      return;
-    }
     // escapó: nos deja batería y una misión
     if (!nave.sinAlas) {
       nave.carga = 100;
