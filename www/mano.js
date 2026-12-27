@@ -49,7 +49,7 @@ function laserAEntidades(l) {
   if (MUNDO !== 3 && laserAArbol(l)) return true; // (arboles.js)
   if (MUNDO !== 3) for (const p of peces) {
     if (p.comido || Math.hypot(p.x - l.x, p.y - l.y) > 5) continue;
-    p.comido = true; p.espera = 90;
+    pezSeFue(p);
     for (let k = 0; k < 12; k++) particula(p.x, p.y, (Math.random() - 0.5) * 40, -Math.random() * 40, k % 2 ? '#ffa300' : '#ff004d', 0.5);
     comidasSueltas.push({ x: p.x, y: p.y, vy: -20, t: 0, quieta: false });
     tono(300, 0.2, 'sawtooth', 0.04, 120);

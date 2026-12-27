@@ -161,9 +161,11 @@ function esPelicula(i) {
 function secarCharquitos() {
   let n = 0;
   for (const i of charquitos) {
+    const suelo = T[i + W];
+    if (T[i] === AGUA && llueveAgua() && esConstruido(suelo)) continue; // mientras llueve no se seca lo que cae sobre lo construido (lluvia.js)
     if (++n > 300) break;
     if (!esPelicula(i)) { charquitos.delete(i); continue; }
-    if (Math.random() > 0.14) continue;
+    if (Math.random() > (T[i] === AGUA && ES_TIERRA(suelo) ? 0.4 : 0.14)) continue; // la tierra la absorbe más rápido
     charquitos.delete(i);
     if (T[i] === LAVA) { T[i] = PIEDRA; colExtra[i] = COL_PIEDRA[ruido[i] % 3]; pintar(i); repintarVecinas(i); } else vaciarCelda(i);
   }
@@ -225,6 +227,7 @@ function dibujarAgua() { // olas en la superficie, hilos de agua que caen y el m
     for (let y = gy - 8; y < gy + 4; y++) for (let x = gx - 6; x < gx + 6; x++) if (tipo(x, y) === AGUA) ctx.fillRect(x, y, 1, 1);
   }
   ctx.globalAlpha = 1;
+  dibujarFiltradas(); // (lluvia.js)
   for (const c of chorros) if (c.im) { // el recipiente inclinado mientras se vacía
     ctx.save(); ctx.translate(Math.round(c.x), Math.round(c.y) - 3); ctx.rotate(c.lado * 1.9); ctx.drawImage(c.im, -Math.floor(c.im.width / 2), -Math.floor(c.im.height / 2)); ctx.restore();
   }
