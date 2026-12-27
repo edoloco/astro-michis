@@ -288,9 +288,10 @@ catnip, 2 quesos o 2 pescados.
   construir (sin hablar con él no aparece el botón **Construir**) y regala los planos de la ventana, la silla y la puerta,
   y el **planeta arcoíris**, donde **Picto-Miau** hace pigmentos con oro y el material que da el color (un bote tiñe
   8000 píxeles de madera o metal; el vidrio no se pinta).
-- Al lado de Picto-Miau está la tienda de **Estilicat** (`www/estilicat.js`): pinta por separado el **cuerpo** y los
-  **ojos** del michi con los pigmentos que tengas. Se prueba gratis frente al espejo; al pintar se gastan tantos píxeles de
-  pigmento como mide cada parte. El color original siempre se puede recuperar.
+- Al lado de Picto-Miau está la tienda de **Estilicat** (`www/estilicat.js`): el michi se pinta **píxel a
+  píxel** (cuerpo y ojos) con los pigmentos que tengas, tocando o arrastrando sobre su reflejo. Probar es gratis; al pintar se
+  gasta 1 píxel de pigmento por cada píxel que cambia, y volver al color original no cuesta. Cada píxel sigue en su lugar en
+  todas las poses (`PIEL_MICHI`).
 - Los píxeles de construcción miden lo mismo que los del michi. Materiales en el Make-o-matic: 1 tabla = 9 de madera,
   1 hierro = 9 de metal, 1 cristal = 9 de vidrio.
 - Herramientas: lápiz, cubo, goma, mover, deshacer, rehacer, malla y zoom (también con dos dedos).
