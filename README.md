@@ -361,9 +361,22 @@ catnip, 2 quesos o 2 pescados.
   un barco de ratas: si lo revientan, se comen a las ratas que quedan flotando.
 - Si les das con el láser se detienen y sale la tripulación (3 o 4). Se pelea volando, o frenando para enfrentarlas sobre la
   nave con la pistola. Si te alejas o entras a un planeta, vuelven a su nave.
-- Al vencerlas dejan un **huevo de cucatruca** y entre 60 y 90 de **litium-max**. Su nave aguanta 14 disparos.
+- Al vencerlas dejan un **huevo de cucatruca** y su nave queda vacía, a la deriva: no se destruye sola. Aguanta 14 disparos (un
+  explosivo vale por 10) y al destruirla suelta entre 60 y 90 de **litium-max**.
 - El litium-max también está en vetas escasas de asteroides de roca y algunas lunas (cada píxel vale 1).
 - Con **1000 de litium-max** el Make-o-matic mejora la batería: volar y disparar gastan 1,5 veces menos (la barra se ve verde).
+
+## Todo pasa a la vez (`www/convivencia.js` y `www/gravedad.js`)
+
+- Ningún encuentro espera a otro: con la nave detenida pueden estar enganchados el kiosko (a un lado) y el barco de las ratas
+  (al otro), con una nave de cucatrucas al costado, arriba o abajo. La cámara se abre para mostrarlos a todos.
+- **Las cucatrucas comen ratas**: atacan a los barcos de ratas que ven, aunque te estén persiguiendo. Si uno te está abordando,
+  suben a tu nave a comerse a las ratas y se van; a ti no te hacen nada, salvo que les dispares.
+- **Los comerciantes quieren los huevos de cucatruca**: les disparan con láser verde y ellas escapan. En plena pelea aguantan
+  varios disparos antes de irse. Los kioskos también les disparan a los barcos de ratas.
+- **Todas las naves tienen gravedad**: mientras llegan, se van o flotan al lado atraen al michi, que puede saltar a ellas,
+  caminarlas y viajar encima. Si se va demasiado lejos, el Make-o-matic lo trae de vuelta con su brazo.
+- Las naves que se mueven pasan siempre por encima de la tuya y del michi (no lo aplastan).
 
 ## Estructura
 
