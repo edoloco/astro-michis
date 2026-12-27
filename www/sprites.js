@@ -58,14 +58,14 @@ const SPRITES = {
   bomba: ['..y.', '.k..', 'kkk.', 'kGkk', 'kkkk', '.kk.'],
 };
 
-function hacerSprite(filas, escala = 1) {
+function hacerSprite(filas, escala = 1, pal = PALETA) {
   const h = filas.length, w = Math.max(...filas.map(f => f.length));
   const cv = document.createElement('canvas');
   cv.width = w * escala; cv.height = h * escala;
   const cx = cv.getContext('2d');
   filas.forEach((f, y) => {
     for (let x = 0; x < f.length; x++) {
-      const col = PALETA[f[x]];
+      const col = pal[f[x]];
       if (!col) continue;
       cx.fillStyle = col; cx.fillRect(x * escala, y * escala, escala, escala);
     }

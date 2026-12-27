@@ -61,3 +61,20 @@
 .r-txt small { font-size: calc(var(--u) * 6); font-weight: 700; color: #f5745a; }
 .v-nada { font-size: calc(var(--u) * 7); font-weight: 600; line-height: 1.3; }
 #panel-vista button:active { filter: brightness(1.25); }
+
+/* el vestidor de Estilicat */
+.espejo { flex: none; width: calc(var(--u) * 56); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; background: #cdf1fb; border: calc(var(--u) * 2) solid #c99b58; box-shadow: inset calc(var(--u) * 2) calc(var(--u) * 2) 0 #f3fcff; }
+.v-colores { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
+.partes { flex: none; display: flex; gap: calc(var(--u) * 3); }
+#panel-vista .partes button { flex: 1; min-height: calc(var(--u) * 17); font-size: calc(var(--u) * 7.5); font-weight: 900; background: #24242f; border: calc(var(--u) * 1) solid #12121a; }
+#panel-vista .partes button.sel { background: #543127; border-color: #ffc845; }
+.tintes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 2); align-content: start; }
+#panel-vista .tinte { touch-action: pan-y; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.5) 0; background: #3a3b49; border: calc(var(--u) * 1) solid #12121a; }
+.tinte i { width: calc(var(--u) * 13); height: calc(var(--u) * 9); border: calc(var(--u) * .7) solid #12121a; }
+.tinte small { font-size: calc(var(--u) * 5.5); font-weight: 800; }
+.tinte.no i { opacity: .5; }
+#panel-vista .tinte.sel { border-color: #ffc845; background: #543127; }
+#panel-vista .v-pintar { flex: none; min-height: calc(var(--u) * 19); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 5); background: #3a7a3e; border: calc(var(--u) * 1) solid #12121a; box-shadow: inset 0 calc(var(--u) * 1) 0 #9bcc50, inset 0 calc(var(--u) * -2) 0 #16302e; }
+#panel-vista .v-pintar.no { background: #3a3b49; box-shadow: none; opacity: .75; }
+.v-pintar b { font-size: calc(var(--u) * 8); font-weight: 900; }
+.v-pintar small { font-size: calc(var(--u) * 6); font-weight: 700; }

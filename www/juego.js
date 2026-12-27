@@ -427,7 +427,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES()); // (arboles.js)
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tinte: null, tablasOk: true, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES()); // (arboles.js)
   arboles = [];
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
@@ -582,6 +582,7 @@ const QUIEN = {
   comerciante: { nombre: 'Comerciante', spr: 'comerciante' },
   constructo: { nombre: 'Constructo Cat', spr: 'constructo' },
   picto: { nombre: 'Picto-Miau', spr: 'picto' },
+  estilicat: { nombre: 'Estilicat', spr: 'estilicat' },
   construir: { nombre: 'Construir', spr: 'martillo' },
 };
 function ponerRetrato(quien) {
@@ -1290,7 +1291,7 @@ function morir(causa) {
   if (!gato.vivo) return;
   gato.vivo = false; gato.visible = false;
   SFX.muerte();
-  for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 5 ? '#000' : '#ffec27', 1);
+  for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, hexParte(k % 5 ? 'cuerpo' : 'ojos', tinteMichi()[k % 5 ? 'cuerpo' : 'ojos']), 1);
   const habia = perderMochila();
   estado = 'muerto'; muerteT = 2.4;
   inv.salud = 0;
@@ -1663,7 +1664,7 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: textoArbol(), cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', mueble: textoMueble(), hierba: 'cortar la hierba alta', torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: textoArbol(), cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', estilicat: 'hablar con Estilicat', mueble: textoMueble(), hierba: 'cortar la hierba alta', torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
       if (porColocar && colocarDeMochila()) return; // (recoger.js)
       const recoger = actualizarRecoger(dt, cerca);
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}${recoger}` : recoger);
@@ -1675,7 +1676,7 @@ function actualizar(dt) {
         else if (cerca === 'torreta') alternarTorreta();
         else if (cerca === 'hierba') cortarHierba();
         else if (cerca === 'mueble') { usarMueble(); if (estado !== 'juego') break; }
-        else if (cerca === 'constructo' || cerca === 'picto') { cartel(''); hablarVecino(cerca); break; }
+        else if (cerca === 'constructo' || cerca === 'picto' || cerca === 'estilicat') { cartel(''); hablarVecino(cerca); break; }
         else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
         else if (cerca === 'sillon') { cartel(''); dormir(); break; }
         else { cartel(''); cerca === 'robot' ? abrirMakeomatic() : abrirMesa(); break; }
@@ -1760,6 +1761,7 @@ function dibujarEnSuperficie(im, x, y) {
   ctx.restore();
 }
 function dibujar() {
+  vestirMichi(); // el color que le puso Estilicat (estilicat.js)
   const z = camara.z;
   if (vueloActivo()) { dibujarVuelo(); return; }
   // en los planetas y el asteroide: cielo con día y noche, montañas y nubes (ambiente.js)
