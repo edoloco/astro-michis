@@ -76,7 +76,7 @@ function ponerCelda(k, i, m, c) {
   asegurarCapas();
   capas.m[k][i] = m; capas.c[k][i] = m === 1 ? c : 0;
   if (k === FRENTE) { pintarFrente(i); return; }
-  if (k === DENTRO) { T[i] = m ? 17 + m : dentro[i] ? TUNEL : VACIO; if (!m && MUNDO === 2) despertarAgua(i); }
+  if (k === DENTRO) { T[i] = m ? 17 + m : dentro[i] ? TUNEL : VACIO; if (!m && MUNDO !== 3) despertarAgua(i); }
   vis[i] = 1;
   pintar(i);
 }
@@ -247,7 +247,7 @@ function cerrarHoja(o) {
 }
 function abrirHoja(o) {
   o.ab = true;
-  for (const [i] of celdasPuerta(o)) if (T[i] >= T_MADERA && !hayConstr(DENTRO, i)) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); if (MUNDO === 2) despertarAgua(i); }
+  for (const [i] of celdasPuerta(o)) if (T[i] >= T_MADERA && !hayConstr(DENTRO, i)) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); if (MUNDO !== 3) despertarAgua(i); }
 }
 function puertaEn(i) { const x = i % W, y = (i / W) | 0; return muebles.find(o => esPuerta(o) && !o.ab && colPuerta(o) === x && y >= o.y && y < o.y + o.h && letraMundo(o, x, y) !== '.'); }
 function alternarPuerta(o) {

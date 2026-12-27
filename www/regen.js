@@ -8,10 +8,10 @@
 //  Se guarda solo la diferencia con el terreno recién generado.
 // ============================================================
 let T0base = null, baseDe = null, baseMapa = null, rocas0 = [];
-const CON_COLOR = t => t !== VACIO && t !== TUNEL && t !== TIERRA; // celdas puestas que guardan su color
+const CON_COLOR = t => t !== VACIO && t !== TUNEL && t !== TIERRA && t !== AGUA; // celdas puestas que guardan su color
 
 // justo después de generar un lugar: se recuerda cómo era y se le aplica lo que le hiciste
-function restaurarCambios(id) { restaurarTerreno(id); restaurarConstrucciones(id); restaurarArboles(id); } // (construccion.js, arboles.js)
+function restaurarCambios(id) { asentarFluidos(); restaurarTerreno(id); restaurarConstrucciones(id); restaurarArboles(id); prepararVida(id); } // (construccion.js)
 function restaurarTerreno(id) {
   T0base = T.slice(); baseDe = id; baseMapa = mapa;
   rocas0 = rocas.map(b => [b.ox, b.oy]);
@@ -28,7 +28,7 @@ function restaurarTerreno(id) {
     if (i < 0 || i >= N) break;
     T[i] = parseInt(t, 36); bid[i] = 0;
     if (col !== undefined) colExtra[i] = parseInt(col, 36) >>> 0;
-    if (T[i] === AGUA && typeof aguaAct !== 'undefined') aguaAct.add(i);
+    if (T[i] === AGUA) { aguaAct.add(i); aguaSucia.add(i); }
     if (T[i] === LAVA && typeof lavaAct !== 'undefined') lavaAct.add(i);
     tocadas.push(i);
   }
@@ -54,6 +54,7 @@ function restaurarTerreno(id) {
 function anotarCambios() {
   const id = baseDe;
   if (!id || id !== terrenoDe || baseMapa !== mapa || !T0base || T0base.length !== T.length || MUNDO === 3) return;
+  anotarVida(id); // (vidaplaneta.js)
   guardarArboles(); // (arboles.js)
   anotarConstrucciones(id); // lo construido se guarda aparte: la torreta no lo borra
   if (!mapa.cambios) mapa.cambios = {};
