@@ -179,8 +179,16 @@ function dibujarFuegoCosas() { // llamas sobre lo encendido, y su luz
 }
 
 // ---------- la pared de atrás se quema en la misma proporción que lo de dentro ----------
-const P_VIVO = 0.58; // un fuego alimentado por carbón se extiende más que la chispa de un disparo
+const P_VIVO = 0.58; // el fuego del carbón y del láser se extiende más que el de una explosión
 let fuegoVivo = new Set();
+function prenderDisparo(x, y) { // el borde del hoyo que dejó el láser queda en llamas
+  for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+    if (!enMundo(x + a, y + b)) continue;
+    const i = idx(x + a, y + b);
+    if (hayConstr(DENTRO, i) === 1) { encender(DENTRO, i); fuegoVivo.add(DENTRO * N + i); }
+    else { const p = T[i] === T_MADERA && puertaEn(i); if (p && !(p.arde > 0)) p.arde = 2; }
+  }
+}
 function extenderVivo(i) {
   const x = i % W, y = (i / W) | 0;
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (enMundo(x + a, y + b) && Math.random() < P_VIVO) { const j = idx(x + a, y + b); if (capas.m[DENTRO][j] === 1) { encender(DENTRO, j); fuegoVivo.add(DENTRO * N + j); } }

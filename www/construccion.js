@@ -12,7 +12,7 @@ const T_MADERA = 18, T_METAL = 19, T_VIDRIO = 20; // celdas sólidas de la capa 
 const MAT = [null, { id: 'madera', nombre: 'madera' }, { id: 'metal', nombre: 'metal' }, { id: 'vidrio', nombre: 'vidrio' }];
 const ATRAS = 0, DENTRO = 1, FRENTE = 2;
 const NOMBRE_CAPA = ['Atrás', 'Dentro', 'Frente'];
-// los colores de la madera: 0 = natural, 1 = tallada (viene en el plano de la puerta), 2 en adelante = pigmentos de Picto-Miau
+// los colores: 0 = natural, 1 = madera tallada (viene en el plano de la puerta), 2 en adelante = pigmentos de Picto-Miau (madera y metal)
 const PX_PIGMENTO = 8000;
 const PIGMENTOS = [
   { id: 'pescado', nombre: 'Naranja pez', hex: '#e8932a', cuesta: { pescado: 1 } },
@@ -28,16 +28,18 @@ const PIGMENTOS = [
   { id: 'huevo', nombre: 'Morado cucatruca', hex: '#7f43ae', cuesta: { huevo: 1 } },
 ];
 const pigmentoDe = c => PIGMENTOS[c - 2];
+const sePinta = m => m === 1 || m === 2; // el vidrio no toma pintura
 
 // ---------- colores: la misma madera se ve más oscura mientras más atrás está ----------
 const SOMBRA_CAPA = [0.5, 0.78, 1];
 function hexConstr(m, c, k) { // color de un píxel según material, tinte y capa
-  if (m === 2) return RAMP.piedra[[2, 3, 4][k]];
+  if (m === 2 && c < 2) return RAMP.piedra[[2, 3, 4][k]];
   if (m === 3) return RAMP.azul[[2, 3, 4][k]];
   if (c === 0) return RAMP.madera[[1, 3, 4][k]];
   if (c === 1) return RAMP.madera[[0, 1, 2][k]];
   const p = pigmentoDe(c);
-  return rgbAHex(hexARgb(p ? p.hex : '#ff00ff').map(v => v * SOMBRA_CAPA[k]));
+  const rgb = hexARgb(p ? p.hex : '#ff00ff'), gris = m === 2 ? hexARgb(RAMP.piedra[4]) : null; // en el metal la pintura queda un poco más fría
+  return rgbAHex(rgb.map((v, q) => (gris ? v * 0.8 + gris[q] * 0.2 : v) * SOMBRA_CAPA[k]));
 }
 const cacheConstr = new Map();
 function pxConstr(m, c, k) {
@@ -74,7 +76,7 @@ function pxConstruido(i, t) {
 }
 function ponerCelda(k, i, m, c) {
   asegurarCapas();
-  capas.m[k][i] = m; capas.c[k][i] = m === 1 ? c : 0;
+  capas.m[k][i] = m; capas.c[k][i] = sePinta(m) ? c : 0;
   if (k === FRENTE) { pintarFrente(i); return; }
   if (k === DENTRO) { T[i] = m ? 17 + m : dentro[i] ? TUNEL : VACIO; if (!m && MUNDO !== 3) despertarAgua(i); }
   vis[i] = 1;
@@ -176,9 +178,9 @@ function luzConstruccion(x, y) {
 //  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura'. dim: capa donde queda.
 //  suelto = cae al suelo; si no, está anclado.
 // ============================================================
-// letras: '.' vacío, 'M' metal, 'V' vidrio, 'a' madera natural, 'b' tallada, 'c'... pigmentos
-const letraPx = (m, c) => m === 0 ? '.' : m === 2 ? 'M' : m === 3 ? 'V' : String.fromCharCode(97 + c);
-const leerPx = ch => !ch || ch === '.' ? [0, 0] : ch === 'M' ? [2, 0] : ch === 'V' ? [3, 0] : [1, ch.charCodeAt(0) - 97];
+// letras: '.' vacío, 'M' metal, 'V' vidrio, 'a' madera natural, 'b' tallada, 'c'... pigmentos; metal pintado: 'Â'... (192 + color)
+const letraPx = (m, c) => m === 0 ? '.' : m === 2 ? (c < 2 ? 'M' : String.fromCharCode(192 + c)) : m === 3 ? 'V' : String.fromCharCode(97 + c);
+const leerPx = ch => !ch || ch === '.' ? [0, 0] : ch === 'M' ? [2, 0] : ch === 'V' ? [3, 0] : ch >= '\u00c0' ? [2, ch.charCodeAt(0) - 192] : [1, ch.charCodeAt(0) - 97];
 const letraEn = (o, cx, cy) => cx < 0 || cy < 0 || cx >= o.w || cy >= o.h ? '.' : o.d[cy * o.w + (o.flip ? o.w - 1 - cx : cx)];
 function cadaPixel(o, f) {
   for (let cy = 0; cy < o.h; cy++) for (let cx = 0; cx < o.w; cx++) { const ch = letraEn(o, cx, cy); if (ch !== '.') { const [m, c] = leerPx(ch); f(envolverX(o.x + cx), o.y + cy, m, c, cx, cy); } }
@@ -416,12 +418,12 @@ function romperPixel(o, x, y) {
 
 // ============================================================
 //  ROTURAS Y FUEGO
-//  madera: se quema y se rompe con disparos y explosiones
+//  madera: se quema y se rompe con disparos y explosiones (el láser del michi siempre la prende)
 //  metal: solo se rompe con explosiones · vidrio: disparos y explosiones
 // ============================================================
 function esquirla(x, y, m, c) { particula(x, y, (Math.random() - 0.5) * 50, (Math.random() - 0.7) * 45, m === 3 ? '#cdf1fb' : hexConstr(m, c, FRENTE), 0.6); }
 function encender(k, i, t = 0.9 + Math.random()) { if (capas && capas.m[k][i] === 1 && !fuegos.has(k * N + i)) fuegos.set(k * N + i, t); }
-function impactoConstruccion(x, y) { // un disparo dio en algo sólido
+function impactoConstruccion(x, y, prende) { // un disparo dio en algo sólido; prende: es el láser del michi
   if (MUNDO === 3 || !PLANO) return;
   x = Math.floor(envolverX(x)); y = Math.floor(y);
   if (!enMundo(x, y)) return;
@@ -436,7 +438,8 @@ function impactoConstruccion(x, y) { // un disparo dio en algo sólido
     esquirla(xx, yy, tt - 17, hayConstr(DENTRO, i) ? capas.c[DENTRO][i] : 0);
     quitarCelda(i);
   }
-  if (t === T_MADERA && Math.random() < 0.2) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (enMundo(x + dx, y + dy) && Math.random() < 0.5) encender(DENTRO, idx(x + dx, y + dy));
+  if (t === T_MADERA && prende) prenderDisparo(x, y); // (materiales.js)
+  else if (t === T_MADERA && Math.random() < 0.2) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (enMundo(x + dx, y + dy) && Math.random() < 0.5) encender(DENTRO, idx(x + dx, y + dy));
 }
 function disparoAMueble(l) { // los objetos de adentro también reciben los disparos (las puertas cerradas son sólidas y van aparte)
   if (!muebles.length || MUNDO === 3) return false;
@@ -449,6 +452,7 @@ function disparoAMueble(l) { // los objetos de adentro también reciben los disp
     if (m === 2) { tono(1800, 0.05, 'square', 0.03, 900); return true; }
     for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (leerPx(letraMundo(o, xx, yy))[0] !== 2) romperPixel(o, envolverX(xx), yy);
     esquirla(x, y, m, c); ruidoS(0.08, 0.08, 900);
+    if (m === 1 && l.prende && !(o.arde > 0)) o.arde = 2;
     return true;
   }
   return false;
@@ -487,11 +491,11 @@ function actualizarFuego(dt) {
   for (const [q, t] of [...fuegos]) {
     const k = Math.floor(q / N), i = q % N, x = i % W, y = (i / W) | 0;
     if (!capas || capas.m[k][i] !== 1) { fuegos.delete(q); continue; }
-    if ((llueve && Math.random() < dt * 2) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tipo(x + a, y + b) === AGUA)) { fuegos.delete(q); particula(x, y, 0, -12, '#c2c3c7', 0.6); continue; }
+    if ((llueve && Math.random() < dt * 2 && !bajoTecho(x, y)) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => tipo(x + a, y + b) === AGUA)) { fuegos.delete(q); particula(x, y, 0, -12, '#c2c3c7', 0.6); continue; }
     if (t > dt) { fuegos.set(q, t - dt); if (Math.random() < dt * 1.5) particula(x, y - 1, (Math.random() - 0.5) * 8, -14, Math.random() < 0.6 ? '#ffa300' : '#5f574f', 0.5); continue; }
     fuegos.delete(q);
     ponerCelda(k, i, 0, 0);
-    if (k === DENTRO) quemarFondo(x, y); // (materiales.js)
+    if (k === DENTRO) { encender(FRENTE, i, 0.2 + Math.random() * 0.5); quemarFondo(x, y); } // la fachada se quema donde tapa la pared; el fondo, en proporción (materiales.js)
     if (deFondo.delete(q)) continue;
     if (fuegoVivo.delete(q)) extenderVivo(i);
     prenderVecinas(i, 0.21, 0.03, k); // casi siempre se apaga solo: deja un hoyo, no se lleva la casa entera

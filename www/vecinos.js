@@ -3,7 +3,7 @@
 //  LOS VECINOS DEL ASTEROIDE HOGAR (dibujos del usuario)
 //  Constructo Cat vive en un planeta en construcción: enseña a construir y
 //  regala tres planos. Picto-Miau vive en un planetita arcoíris: vende
-//  pigmentos para teñir la madera.
+//  pigmentos para teñir la madera y el metal.
 // ============================================================
 const DIBUJOS_VECINOS = {
   constructo: [{ a: '#d0c12a', b: '#1d2b53', c: '#008751', d: '#93825e', e: '#7f7663', f: '#3b3b3b', g: '#c2c3c7', h: '#7e2553' }, ['..aa.....', '.aaaa....', '.bcbb....', 'aaaaaa...', '.dedd....', '.fdfe....', '.dddd....', 'g........', 'g.dee....', 'hdddd....', 'h.deed...', '..ddd.e..', '..d.d..de']],
@@ -200,13 +200,13 @@ function hablarPicto() {
   if (mapa.picto) { tiendaPicto(); return; }
   decir([
     ['picto', '¡Miau-ravilloso! ¡Una visita! Soy PICTO-MIAU, y aquí todo tiene color.'],
-    ['picto', `Preparo pigmentos para teñir madera. Tú traes el material que da el color y ${ORO_PIGMENTO} de oro por mi arte.`],
+    ['picto', `Preparo pigmentos para teñir madera y metal. Tú traes el material que da el color y ${ORO_PIGMENTO} de oro por mi arte.`],
     ['picto', `Cada bote alcanza para teñir ${PX_PIGMENTO} píxeles. El pescado crudo da un naranja intenso, y el cocinado uno parecido, pero más suave.`],
     ...(mapa.construir ? [] : [['picto', 'Primero necesitas algo que pintar: CONSTRUCTO CAT enseña a construir en su planeta, cerca del asteroide hogar.']]),
   ], () => { mapa.picto = true; guardarPartida(); tiendaPicto(); });
 }
 function tiendaPicto() {
-  abrirLista('picto', `¿Qué color preparo hoy? Cada bote tiñe ${PX_PIGMENTO} píxeles de madera.`, () => [
+  abrirLista('picto', `¿Qué color preparo hoy? Cada bote tiñe ${PX_PIGMENTO} píxeles de madera o metal.`, () => [
     ...PIGMENTOS.map(p => {
       const [k, n] = Object.entries(p.cuesta)[0], tiene = (inv.pigmentos && inv.pigmentos[p.id]) || 0;
       return { n: p.nombre, color: p.hex, coste: `${n} ${NOMBRE_INSUMO[k]} + ${ORO_PIGMENTO} oro${tiene ? ` · te quedan ${tiene} px` : ''}`, ok: () => tengo(k) >= n && tengo('oro') >= ORO_PIGMENTO,

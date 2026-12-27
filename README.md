@@ -287,7 +287,7 @@ catnip, 2 quesos o 2 pescados.
 - Cerca del asteroide inicial hay dos planetas pequeños: el **planeta en construcción**, donde **Constructo Cat** enseña a
   construir (sin hablar con él no aparece el botón **Construir**) y regala los planos de la ventana, la silla y la puerta,
   y el **planeta arcoíris**, donde **Picto-Miau** hace pigmentos con oro y el material que da el color (un bote tiñe
-  8000 píxeles de madera).
+  8000 píxeles de madera o metal; el vidrio no se pinta).
 - Los píxeles de construcción miden lo mismo que los del michi. Materiales en el Make-o-matic: 1 tabla = 9 de madera,
   1 hierro = 9 de metal, 1 cristal = 9 de vidrio.
 - Herramientas: lápiz, cubo, goma, mover, deshacer, rehacer, malla y zoom (también con dos dedos).
@@ -306,7 +306,8 @@ catnip, 2 quesos o 2 pescados.
 - Constructo Cat conversa en el cuadro de diálogo (`decir` acepta respuestas para elegir) delante de su pizarra.
 - **Materiales y comida** (`www/materiales.js`) también se colocan: se eligen en la mochila y se ponen con **X** (la comida se
   come con un toque y se coloca manteniendo **X**). Un disparo funde el queso, cocina el pez, enciende el carbón y hace
-  explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. Se apaga
+  explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. El láser del michi también
+  prende la madera de las paredes y de los objetos. Se apaga
   manteniendo **A**.
 - Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
