@@ -143,7 +143,7 @@ function atracarKiosko(c) {
   c.fase = 'abierto'; c.x = c.x0; c.y = c.y0;
   // también los kioskos que llegan desde el viaje pueden traer ratas detrás (evento doble)
   const V = varado;
-  if (!c.remolque && !V.doble && !V.ayuda && !V.barco && ratasPermitidas() && Math.random() < 0.35) V.doble = 'ratas';
+  if (!c.remolque && !V.doble && !V.barco && ratasPermitidas() && Math.random() < 0.35) V.doble = 'ratas';
   c.celdas = estamparDibujo(SPRITES.naveComerciante, c.x0, c.y0, KIOSKO_ESC, () => true, true);
   pintarKioskoHD(c); // el kiosko detallado (nave.js)
   // una pasarela hasta el ala de la nave del michi
@@ -163,16 +163,17 @@ function actualizarComerciante(dt) {
   if (!c) return;
   c.t += dt;
   if (c.fase === 'llega') {
-    const k = Math.min(1, c.t / 4), e = k * k * (3 - 2 * k);
+    const k = Math.min(1, c.t / 6), e = acercarse(k); // (ratas.js)
     c.x = lerp(c.xi, c.x0, e); c.y = lerp(c.yi, c.y0, e);
     if (k >= 1) atracarKiosko(c);
   } else if (c.fase === 'abierto') {
-    if (varado.doble === 'ratas' || (varado.ayuda && !(varado.barco && varado.barco.fase === 'atracado') && !varado.ganado)) c.quedan = Math.max(c.quedan, 18); // vienen ratas: no se va
+    if (varado.doble === 'ratas' || (varado.barco && varado.barco.fase === 'llega') || (varado.encuentro === 'ratas' && varado.llegaYa)) c.quedan = Math.max(c.quedan, 18); // vienen ratas: no se va
     else if (c.atendido && !c.remolque && estado === 'juego' && c.quedan > 2.5) { c.quedan = 2.5; aviso('Comerciante: "¡Gracias, michi! ¡Hasta la próxima!"', 2.5); }
     const peleando = varado.barco && varado.barco.fase !== 'parte' && ratas.some(r => !r.fuera);
     if (peleando || c.hp !== undefined) actualizarPeleaTienda(c, dt); // (tienda.js)
     if (c.fase !== 'abierto') return;
-    if (peleando) { c.quedan = Math.max(c.quedan, 12); if (!c.muerto) ayudarConLaser(c, dt); } // no se va en plena pelea: ayuda con su láser verde
+    const cucas1 = varado.cucas && varado.cucas.lista.length > 0;
+    if (peleando || cucas1) { c.quedan = Math.max(c.quedan, 12); if (!c.muerto) ayudarConLaser(c, dt); } // no se va en plena pelea: ayuda con su láser verde
     const antes = c.quedan;
     c.quedan -= dt;
     if (antes > 15 && c.quedan <= 15) aviso('El comerciante dice: "¡Me voy en un ratito!"', 3);
@@ -199,6 +200,7 @@ function ayudarConLaser(c, dt) {
   let mejor = null, dm = 115;
   const up0 = arribaLocal(c.px, c.py), ox0 = c.px + up0[0] * 4, oy0 = c.py + up0[1] * 4;
   for (const r of ratas) { if (r.fuera || r.espera > 0) continue; const d = Math.hypot(r.x - c.px, r.y - c.py); if (d < dm && aTiro(ox0, oy0, r.x, r.y - 1)) { dm = d; mejor = r; } }
+  if (varado.cucas) for (const q of varado.cucas.lista) { const d = Math.hypot(q.x - c.px, q.y - c.py); if (!q.muerta && d < dm && aTiro(ox0, oy0, q.x, q.y - 1)) { dm = d; mejor = q; } } // las cucatrucas le interesan por sus huevos (convivencia.js)
   if (!mejor) { c.tLaser = 0.3; return; }
   c.tLaser = 1.6 + Math.random() * 0.9; // apunta con calma: las ratas alcanzan a llegar
   const up = arribaLocal(c.px, c.py), ox = c.px + up[0] * 4, oy = c.py + up[1] * 4;
@@ -283,7 +285,7 @@ let quesoSuelto = null;
 function lanzarQueso() {
   if (!(inv.queso > 0)) return;
   inv.queso--;
-  const d = gato.apunta || gato.mira, up = arribaLocal(gato.x, gato.y);
+  const d = gato.apunta || gato.mira, up = arribaGato();
   quesoSuelto = { x: gato.x + d[0] * 5, y: gato.y + d[1] * 5, vx: d[0] * 80 + up[0] * 40, vy: d[1] * 80 + up[1] * 40, t: 18, quieto: false };
   tono(500, 0.15, 'triangle', 0.06, 300);
   aviso('¡Queso lanzado! Las ratas irán por él', 2.5);

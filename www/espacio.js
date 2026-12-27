@@ -13,12 +13,17 @@ function chispaEn(v, x, y, vx, vy, c, t) { if (v.part.length < 500) v.part.push(
 function balasABarco(v, b) {
   for (const l of v.balas || []) {
     if (l.t <= 0 || Math.hypot(l.x - b.x, l.y - b.y) > 30) continue;
-    l.t = 0; b.golpes = (b.golpes || 0) + 1; b.blanco = 0.15;
-    for (let k = 0; k < 6; k++) chispaEn(v, l.x, l.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 2 ? '#ab5236' : '#ffa300', 0.5);
-    tono(260, 0.08, 'square', 0.05, 120);
-    if (b.golpes >= GOLPES_EXPLOTAR) { explotarBarcoVuelo(v, b); return true; }
-    if (b.golpes >= GOLPES_HUIR && !b.abandonado && !b.huye) { b.huye = true; b.arpon = null; aviso('¡El barco de las ratas está muy dañado! Un poco más y explota', 2.5); }
+    l.t = 0;
+    if (golpearBarcoVuelo(v, b, l.x, l.y)) return true;
   }
+  return false;
+}
+function golpearBarcoVuelo(v, b, x, y) { // devuelve si explotó
+  b.golpes = (b.golpes || 0) + 1; b.blanco = 0.15;
+  for (let k = 0; k < 6; k++) chispaEn(v, x, y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, k % 2 ? '#ab5236' : '#ffa300', 0.5);
+  tono(260, 0.08, 'square', 0.05, 120);
+  if (b.golpes >= GOLPES_EXPLOTAR) { explotarBarcoVuelo(v, b); return true; }
+  if (b.golpes >= GOLPES_HUIR && !b.abandonado && !b.huye) { b.huye = true; b.arpon = null; aviso('¡El barco de las ratas está muy dañado! Un poco más y explota', 2.5); }
   return false;
 }
 function explotarBarcoVuelo(v, b) {
@@ -264,21 +269,21 @@ function actualizarVueloPausado(V, dt) {
   v.ast = v.ast.filter(a => !a.muerto && Math.hypot(a.x - v.x, a.y - v.y) < 2600);
   // los barcos: los vacíos siguen a la deriva; los de ratas vienen a abordarnos
   for (const b of v.barcos || []) {
-    b.arpon = null;
+    b.arpon = null; b.blanco -= dt;
     if (estrellarEnPlaneta(v, b)) continue;
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
     if (b.duelo) continue; // pelea con una nave de cucatrucas (cucanave.js)
     const dx = v.x - b.x, dy = v.y - b.y, d = Math.hypot(dx, dy) || 1;
     if (b.huye) { b.x -= dx / d * 60 * dt; b.y -= dy / d * 60 * dt; if (d > 1100) b.fuera = true; continue; }
-    if (d < 150 && !V.barco && !V.comerciante && !V.cucas) {
+    if (d < 150 && !V.barco) { // haya o no un comerciante o cucatrucas: su costado está libre
+      V.ganado = false;
+      traerBarcoDeVuelo(V, b, 6); // en el mismo cuadro, para que no parpadee (ratas.js)
       b.fuera = true;
-      V.encuentro = 'ratas'; V.ganado = false;
-      traerBarcoDeVuelo(V, b, 4); // en el mismo cuadro, para que no parpadee (ratas.js)
       aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor();
       continue;
     }
-    const ocupada = V.barco || V.comerciante || V.cucas, obj = ocupada && d < 170 ? 0 : 50; // espera a la vista si la nave está ocupada
-    if (ocupada && d < 175 && !b.mando && !V.cucas) { const [lx, ly] = aLocal(b.x, b.y); mandarRatasJet(b, lx, ly); } // el otro barco también embosca: sus ratas cruzan volando (alas.js)
+    const ocupada = V.barco, obj = ocupada && d < 170 ? 0 : 50; // espera a la vista si ya hay otro barco pegado
+    if (ocupada && d < 175 && !b.mando) { const [lx, ly] = aLocal(b.x, b.y); mandarRatasJet(b, lx, ly); } // el otro barco también embosca: sus ratas cruzan volando (alas.js)
     b.vx = dx / d * obj; b.vy = dy / d * obj;
     b.x += b.vx * dt; b.y += b.vy * dt;
   }
@@ -286,11 +291,13 @@ function actualizarVueloPausado(V, dt) {
   // los kioskos también nos encuentran
   for (const k of v.kioscos || []) {
     if (k.espera > 0) { k.espera -= dt; k.x += k.vx * dt; k.y += k.vy * dt; continue; }
+    if (k.persigue) continue; // anda tras unas cucatrucas (convivencia.js)
     const dx = v.x - k.x, dy = v.y - k.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 130 && !V.comerciante && !V.barco && !V.cucas) {
+    if (d < 130 && !V.comerciante) {
       const [lx, ly] = aLocal(k.x, k.y), im = SPRITES.naveComerciante;
       llegarComerciante([mx(lx) - im[0].length * KIOSKO_ESC / 2, ly - im.length * KIOSKO_ESC / 2]);
-      if (V.encuentro === 'comerciante') V.encuentro = 'nada';
+      mismaNave(k, V.comerciante); // (gravedad.js)
+      if (V.encuentro === 'comerciante') programarOtro(V); // (ratas.js)
       k.fuera = true;
       continue;
     }
@@ -304,8 +311,7 @@ function actualizarVueloPausado(V, dt) {
 // se dibuja en coordenadas del espacio (quien llama ya trasladó el lienzo)
 function dibujarAlrededor(v) {
   for (const a of v.ast || []) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
-  dibujarBarcosVuelo(v);
-  dibujarFlotantes(v);
+  dibujarFlotantes(v); // las naves van aparte, por encima de la nuestra (ratas.js)
   for (const p of v.part || []) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
   halosEspacio(v, true); // (cosmos.js)

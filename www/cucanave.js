@@ -5,7 +5,8 @@
 //  ratas y, si lo revientan, se comen a las ratas que quedan flotando.
 //  Si les das con el láser se detienen y sale la tripulación a atacarte: se
 //  puede pelear volando o frenar y enfrentarlas sobre la nave. Al vencerlas
-//  dejan un huevo de cucatruca y litium-max.
+//  dejan un huevo de cucatruca y su nave queda vacía: al destruirla suelta el
+//  litium-max. Con quién se pelean y de quién escapan está en convivencia.js.
 //  Con 1000 de litium-max el Make-o-matic hace una batería que rinde un 50 % más.
 //
 //  v.cucanaves: las naves · v.tripCuca: las que salieron · v.tirosCuca: disparos.
@@ -35,7 +36,11 @@ function buscarCucanaves(v, dt) {
   if (v.tCucanave === undefined) v.tCucanave = alAzar(25, 45);
   if (v.fase !== 'volar' || v.rescate || !ratasPermitidas() || (v.tCucanave -= dt) > 0) return;
   v.tCucanave = alAzar(50, 85);
-  if (v.cucanaves.length || lugarCercano(v.x, v.y).s < 700) return;
+  pasarCucanave(v);
+}
+// aparece una desde fuera de la vista, sola o peleando con un barco de ratas
+function pasarCucanave(v) {
+  if (!v.cucanaves || v.cucanaves.some(cucanaveViva) || lugarCercano(v.x, v.y).s < 700) return;
   const sp = Math.hypot(v.vx, v.vy), a = (sp > 10 ? Math.atan2(v.vy, v.vx) : v.ang) + alAzar(-0.5, 0.5), d = fueraDeVista();
   const x = v.x + Math.cos(a) * d, y = v.y + Math.sin(a) * d;
   if (lugarCercano(x, y).s < 450) return;
@@ -48,13 +53,13 @@ function buscarCucanaves(v, dt) {
 function ponerDuelo(v, x, y, a) {
   const px = -Math.sin(a) * 60, py = Math.cos(a) * 60, c = nuevaCucanave(x + px, y + py, a + Math.PI / 2);
   const b = { x: x - px, y: y - py, vx: 0, vy: 0, golpes: 0, huye: false, blanco: 0, cdArpon: 4, duelo: true };
-  c.fase = 'duelo'; c.rival = b; c.gana = Math.random() < 0.7; c.cdA = 1; c.cdB = 1.6;
+  empezarDuelo(c, b); // (convivencia.js)
   v.barcos.push(b); v.cucanaves.push(c);
   return c;
 }
 function tiroCuca(v, o, a, vel, extra) {
   v.tirosCuca.push(Object.assign({ x: o.x, y: o.y, vx: Math.cos(a) * vel, vy: Math.sin(a) * vel, t: 1.6 }, extra));
-  if (Math.hypot(o.x - v.x, o.y - v.y) < 350) tono(extra.rata ? 1100 : 1400, 0.07, 'square', 0.025, extra.rata ? 500 : 700);
+  if (Math.hypot(o.x - v.x, o.y - v.y) < 350) tono(extra.verde ? 1000 : extra.rata ? 1100 : 1400, 0.07, 'square', 0.025, extra.rata ? 500 : 700);
 }
 const cucanavesAtacando = v => !!v && (v.cucanaves || []).some(c => c.fase === 'para' || c.fase === 'ataca');
 
@@ -62,8 +67,9 @@ function actualizarCucanaves(v, dt, detenida = false) {
   if (!v.cucanaves) { v.cucanaves = []; v.tripCuca = []; v.tirosCuca = []; }
   $('h-energia').classList.toggle('litio', !!mapa.bateriaLitio);
   if (!detenida) buscarCucanaves(v, dt);
+  convivir(v, dt, detenida); // (convivencia.js)
   for (const c of v.cucanaves) moverCucanave(v, c, dt, detenida);
-  if (!detenida) moverTripulacion(v, dt);
+  moverTripulacion(v, dt);
   moverTirosCuca(v, dt);
   v.cucanaves = v.cucanaves.filter(c => !c.fuera);
   v.tripCuca = v.tripCuca.filter(q => !q.fuera);
@@ -77,7 +83,7 @@ function mirarHacia(c, a, dt) { c.ang += Math.atan2(Math.sin(a - c.ang), Math.co
 function moverCucanave(v, c, dt, detenida) {
   c.t += dt; c.blanco -= dt;
   const dx = v.x - c.x, dy = v.y - c.y, d = Math.hypot(dx, dy) || 1;
-  if (!c.vista && d < 330) {
+  if (!c.vista && d < 330 && c.fase !== 'vacia') {
     c.vista = true;
     aviso(c.fase === 'duelo' ? '¡Una nave de cucatrucas pelea contra un barco de ratas!' : 'Una nave de cucatrucas. No te busca... pero si le disparas se detendrá a pelear', 3.5);
   }
@@ -87,13 +93,17 @@ function moverCucanave(v, c, dt, detenida) {
     l.t = 0; golpearCucanave(v, c, l.x, l.y);
     if (c.fuera) return;
   }
-  if (c.enNave) return; // está al lado de la nave detenida: la mueve pelearEnNave
+  if (c.enNave) return; // está al lado de la nave detenida: la mueve acomodarCucanaves (convivencia.js)
+  if (c.fase === 'vacia') { moverCucanaveVacia(v, c, dt); return; }
   const { id, s } = lugarCercano(c.x, c.y), L = LUGARES[id];
   if (c.fase === 'pasa') {
     if (s < 260) { const a = Math.atan2(c.y - L.y, c.x - L.x); c.rumbo += clamp(Math.atan2(Math.sin(a - c.rumbo), Math.cos(a - c.rumbo)), -1.2 * dt, 1.2 * dt); } // rodea los planetas
     seguirA(c, Math.cos(c.rumbo) * 50, Math.sin(c.rumbo) * 50, dt);
     if (d > 1500) c.fuera = true;
-  } else if (c.fase === 'duelo') moverDuelo(v, c, dt, d);
+    else buscarRatas(v, c, dt, detenida); // (convivencia.js)
+    if (c.enNave) return;
+  } else if (c.fase === 'huye') huirDelVendedor(c, dt);
+  else if (c.fase === 'duelo') moverDuelo(v, c, dt, d);
   else if (c.fase === 'come') comerRatas(v, c, dt);
   else if (c.fase === 'para') {
     seguirA(c, 0, 0, dt, 2.5);
@@ -109,7 +119,7 @@ function moverCucanave(v, c, dt, detenida) {
     }
   } else if (c.fase === 'recoge') {
     seguirA(c, 0, 0, dt, 2);
-    if (!v.tripCuca.some(q => q.de === c) || c.t > 12) { c.fase = 'pasa'; c.rumbo = Math.atan2(-dy, -dx); }
+    if (!v.tripCuca.some(q => q.de === c) || c.t > 12) { c.fase = c.miedo > 0 ? 'huye' : 'pasa'; c.enojada = false; c.rumbo = Math.atan2(-dy, -dx); }
   }
   const sp = Math.hypot(c.vx, c.vy);
   if (sp > 8) {
@@ -163,10 +173,20 @@ function golpearCucanave(v, c, x, y) {
   for (let k = 0; k < 6; k++) chispaEn(v, x, y, alAzar(-30, 30), alAzar(-30, 30), k % 2 ? '#c65f83' : '#ffa300', 0.5);
   tono(260, 0.08, 'square', 0.05, 120);
   if (c.golpes >= AGUANTE_CUCANAVE) { reventarCucanave(v, c); return; }
+  if (c.fase === 'vacia' || c.miedo > 0) return; // no queda nadie, o están escapando de un comerciante
+  if (c.enNave) { enojarCucas(c); return; }
   if (c.fase === 'para' || c.fase === 'ataca') return;
+  c.enojada = true;
   if (c.rival) { c.rival.duelo = false; c.rival = null; }
   c.fase = 'para'; c.t = 0; c.vista = true;
   aviso('¡La nave de las cucatrucas se detuvo y salen a atacarte! Pelea volando o frena para enfrentarlas', 4);
+  tono(900, 0.15, 'square', 0.05, 1400);
+}
+// habían venido por las ratas, pero las atacaste
+function enojarCucas(c) {
+  if (c.enojada || c.fuera) return;
+  c.enojada = true; c.fase = 'ataca'; c.t = 0;
+  aviso('¡Hiciste enojar a las cucatrucas! Ahora también van por ti', 3);
   tono(900, 0.15, 'square', 0.05, 1400);
 }
 function moverTripulacion(v, dt) {
@@ -201,8 +221,11 @@ function moverTirosCuca(v, dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.t -= dt;
     if (b.a && !b.a.fuera && Math.hypot(b.x - b.a.x, b.y - b.a.y) < 24) { // del duelo
       b.t = 0; b.a.golpes += b.danio; b.a.blanco = 0.15;
-      for (let k = 0; k < 5; k++) chispaEn(v, b.x, b.y, alAzar(-25, 25), alAzar(-25, 25), b.rata ? '#ff004d' : '#ffec27', 0.5);
-      if (b.rata) { if (b.a.golpes >= AGUANTE_CUCANAVE) reventarCucanave(v, b.a); }
+      for (let k = 0; k < 5; k++) chispaEn(v, b.x, b.y, alAzar(-25, 25), alAzar(-25, 25), b.verde ? '#00e436' : b.rata ? '#ff004d' : '#ffec27', 0.5);
+      if (b.a.porSalir !== undefined) { // le dieron a una nave de cucatrucas
+        if (b.a.golpes >= AGUANTE_CUCANAVE) reventarCucanave(v, b.a, b.verde ? 'comerciante' : 'ratas');
+        else if (b.verde) sustoVerde(b.a); // (convivencia.js)
+      }
       else if (b.a.golpes >= GOLPES_EXPLOTAR) explotarBarcoVuelo(v, b.a); // (espacio.js)
     } else if (b.nave && v === vuelo && v.fase === 'volar' && !v.rescate && Math.hypot(b.x - v.x, b.y - v.y) < 18) {
       b.t = 0; SFX.golpe(); camara.temblor = Math.max(camara.temblor || 0, 0.15);
@@ -213,8 +236,8 @@ function moverTirosCuca(v, dt) {
   }
   v.tirosCuca = v.tirosCuca.filter(b => b.t > 0);
 }
-function chispasCucanave(v, c) {
-  if (v === vuelo || c.enNave) { SFX.boom(); camara.temblor = 0.5; }
+function chispasCucanave(v, c, cerca = v === vuelo || c.enNave) {
+  if (cerca) { SFX.boom(); camara.temblor = 0.5; }
   for (let k = 0; k < 70; k++) {
     const a = Math.random() * Math.PI * 2, s = 15 + Math.random() * 80;
     chispaEn(v, c.x, c.y, Math.cos(a) * s, Math.sin(a) * s, ['#ffec27', '#ffa300', '#c65f83', '#87345c', '#5a94de'][k % 5], 0.6 + Math.random() * 0.6);
@@ -228,50 +251,56 @@ function soltarBotinCuca(v, c, litio, huevo) {
   if (huevo) poner({ tipo: 'huevo', vgiro: 0.5 });
 }
 // la nave explota con el litium-max que traía; si aún quedan cucatrucas, siguen peleando
-function reventarCucanave(v, c) {
+function reventarCucanave(v, c, quien) { // quien: 'ratas', 'comerciante' o nadie (fuiste tú)
   if (c.fuera) return;
+  const vacia = c.fase === 'vacia', pelea = c.fase === 'para' || c.fase === 'ataca', cerca = Math.hypot(c.x - v.x, c.y - v.y) < 450;
+  chispasCucanave(v, c);
   c.fuera = true;
   if (c.rival) { c.rival.duelo = false; c.rival = null; }
-  chispasCucanave(v, c);
-  const pelea = c.fase === 'para' || c.fase === 'ataca';
-  if (c.enNave) { botinEnNave(c, c.litio, false); return; } // sobre la nave detenida
-  soltarBotinCuca(v, c, pelea ? c.litio : Math.ceil(c.litio / 2), false);
+  if (c.enNave) { // junto a la nave detenida
+    botinEnNave(c, c.litio, false);
+    aviso(vacia ? '¡Destruiste la nave de las cucatrucas! Soltó su litium-max' : '¡Su nave explotó! Faltan las cucatrucas', 3);
+    return;
+  }
+  soltarBotinCuca(v, c, pelea || vacia ? c.litio : Math.ceil(c.litio / 2), quien === 'comerciante' && !pelea && !vacia);
   c.litio = 0;
-  if (!pelea) { if (Math.hypot(c.x - v.x, c.y - v.y) < 450) aviso('¡Las ratas destruyeron la nave de las cucatrucas! Quedó litium-max flotando', 3.5); return; }
+  if (vacia) { if (cerca) aviso('¡Destruiste la nave de las cucatrucas! Recoge el litium-max que soltó', 3.5); return; }
+  if (!pelea) { if (cerca) aviso(quien === 'comerciante' ? '¡El comerciante destruyó la nave de las cucatrucas! Quedó un huevo flotando: llévaselo a cambio de leche' : quien === 'ratas' ? '¡Las ratas destruyeron la nave de las cucatrucas! Quedó litium-max flotando' : '¡Nave de cucatrucas destruida! Quedó litium-max flotando', 3.5); return; }
   while (c.porSalir > 0) { c.porSalir--; v.tripCuca.push({ de: c, x: c.x + alAzar(-12, 12), y: c.y + alAzar(-12, 12), vx: alAzar(-40, 40), vy: alAzar(-40, 40), hp: 2, cd: alAzar(1.5, 3), golpeT: 0, lado: Math.random() * 6 }); }
   aviso('¡Su nave explotó! Faltan las cucatrucas que salieron', 3);
   c.fase = 'ataca';
   if (!v.tripCuca.some(q => q.de === c && !q.fuera)) vencerCucanave(v, c);
 }
+// cayó la última: dejan el huevo; la nave no se destruye sola, queda vacía a la deriva
 function vencerCucanave(v, c) {
-  const entera = !c.fuera;
-  c.fuera = true;
-  if (entera) chispasCucanave(v, c);
-  soltarBotinCuca(v, c, c.litio, true); c.litio = 0;
-  aviso('¡Venciste a las cucatrucas! Quedó un huevo y litium-max flotando: pasa a recogerlos', 4);
+  soltarBotinCuca(v, c, 0, true);
+  if (c.fuera) { aviso('¡Venciste a las cucatrucas! Quedó un huevo flotando: pasa a recogerlo', 4); return; }
+  vaciarCucanave(c);
+  aviso('¡Venciste a las cucatrucas! Dejaron un huevo. Su nave quedó vacía: destrúyela para sacarle el litium-max', 4.5);
 }
+function vaciarCucanave(c) { c.fase = 'vacia'; c.t = 0; c.porSalir = 0; c.enojada = false; c.miedo = 0; }
 
 // ============================================================
 //  CON LA NAVE DETENIDA: suben al casco a pelear con el michi
 // ============================================================
-function cucasABordo() { return MUNDO === 3 && !!varado && !!varado.cucas; }
+// las que están (o vienen) contra ti; si solo suben a comer ratas cuentan mientras estén sobre la nave
+function cucasABordo() { return MUNDO === 3 && !!varado && !!varado.cucas && (varado.cucas.c.enojada || varado.cucas.lista.length > 0); }
 function cucanavesDetenida(V, dt) {
   const v = V.vuelo;
   actualizarCucanaves(v, dt, true);
-  if (!V.cucas && !V.barco && !V.comerciante) {
-    const c = v.cucanaves.find(o => o.fase === 'ataca'), de = c || (v.tripCuca[0] && v.tripCuca[0].de);
-    if (de) empezarPeleaCucas(V, v, de);
+  if (!V.cucas) { // da lo mismo quién más esté enganchado: pelean igual
+    const c = v.cucanaves.find(o => o.fase === 'ataca' && !o.enNave && !(o.miedo > 0)), q = !c && v.tripCuca.find(o => o.de.fuera);
+    if (c || q) empezarPeleaCucas(V, v, c || q.de);
   }
+  acomodarCucanaves(V, v, dt); // (convivencia.js)
   if (V.cucas) pelearEnNave(V, v, dt);
-  else for (const q of v.tripCuca) { q.fuera = true; q.de.porSalir++; } // con otra visita en la nave esperan dentro de la suya
 }
 function empezarPeleaCucas(V, v, c) {
   V.cucas = { c, lista: [], tSale: 1.2 };
-  V.encuentro = 'nada'; V.doble = null; V.lluvia = null;
   if (!c.fuera) c.enNave = true;
   for (const q of v.tripCuca) { if (q.de !== c) continue; const [x, y] = aLocal(q.x, q.y); q.fuera = true; subirCuca(V, x, y); }
   v.tripCuca = v.tripCuca.filter(q => !q.fuera);
-  inv.sel = 'laser';
+  if (c.enojada) inv.sel = 'laser';
 }
 // cada una vuela con su propulsor hasta un punto del casco
 function subirCuca(V, x, y) {
@@ -280,29 +309,41 @@ function subirCuca(V, x, y) {
 }
 function pelearEnNave(V, v, dt) {
   const P = V.cucas, c = P.c;
-  if (!c.fuera) { // su nave se queda flotando de pie, delante de la nuestra
-    const [hx, hy] = aEspacio(mx(CX + 86), CY - 2 + Math.sin(tiempo * 1.5) * 2), d = Math.hypot(hx - c.x, hy - c.y), vel = Math.min(80, d * 1.6);
-    seguirA(c, (hx - c.x) / (d || 1) * vel, (hy - c.y) / (d || 1) * vel, dt, 4);
-    mirarHacia(c, -Math.PI / 2, dt);
-    if (Math.random() < 0.3) { const k = Math.floor(Math.random() * 3) - 1; chispaEn(v, c.x + k * 15 * -Math.sin(c.ang), c.y + 32, alAzar(-4, 4), 25, '#ffec27', 0.35); }
-    if (c.porSalir > 0 && d < 60 && (P.tSale -= dt) <= 0) { P.tSale = 1.3; c.porSalir--; const [x, y] = aLocal(c.x, c.y - LARGO_CUCANAVE); subirCuca(V, x, y); }
-  } else while (c.porSalir > 0) { c.porSalir--; const [x, y] = aLocal(c.x, c.y); subirCuca(V, x + alAzar(-10, 10), y + alAzar(-10, 10)); }
-  for (const q of P.lista) if (!q.muerta) moverCucaNave(q, dt);
-  P.lista = P.lista.filter(q => !q.muerta);
-  if (P.lista.length || c.porSalir > 0) return;
-  // ¡vencidas!
-  if (!c.fuera) { c.fuera = true; chispasCucanave(v, c); }
-  botinEnNave(c, c.litio, true);
+  // se van si las espanta el comerciante, o si vinieron por las ratas y ya no quedan
+  const seVan = !c.fuera && (c.miedo > 0 || (!c.enojada && !ratasParaComer()));
+  if (c.fuera) while (c.porSalir > 0) { c.porSalir--; const [x, y] = aLocal(c.x, c.y); subirCuca(V, x + alAzar(-10, 10), y + alAzar(-10, 10)); }
+  else if (!seVan && c.porSalir > 0 && c.dSitio < 60 && (P.tSale -= dt) <= 0) { P.tSale = 1.3; c.porSalir--; const [x, y] = aLocal(c.x, c.y - LARGO_CUCANAVE); subirCuca(V, x, y); }
+  for (const q of P.lista) if (!q.muerta) { if (seVan) volverCuca(q, c, dt); else moverCucaNave(q, dt); }
+  P.lista = P.lista.filter(q => !q.muerta && !q.dentro);
+  if (P.lista.length) return;
+  if (seVan && c.porSalir > 0) { // todas adentro: siguen su camino
+    V.cucas = null; c.enNave = c.quieta = false; c.t = 0;
+    c.rumbo = Math.atan2(c.y - v.y, c.x - v.x); c.fase = c.miedo > 0 ? 'huye' : 'pasa'; c.enojada = false; c.tBusca = 6;
+    if (c.fase === 'pasa') aviso('Ya no quedan ratas: las cucatrucas siguen su camino', 2.5);
+    return;
+  }
+  if (c.porSalir > 0) return;
+  // ¡vencidas! dejan el huevo; su nave queda vacía junto a la nuestra
   V.cucas = null;
+  const queda = !c.fuera;
+  botinEnNave(c, 0, true);
+  if (queda) vaciarCucanave(c);
   nuevoEncuentro(V, 20 + Math.random() * 10); // (ratas.js)
   SFX.comprar();
-  aviso('¡Venciste a las cucatrucas! Recoge el huevo y el litium-max que cayeron en la nave', 4);
+  aviso(queda ? '¡Las cucatrucas cayeron! Recoge el huevo. Su nave quedó vacía: dispárale para destruirla y sacar el litium-max' : '¡Venciste a las cucatrucas! Recoge el huevo y el litium-max', 4.5);
+}
+function volverCuca(q, c, dt) { // de vuelta a su nave con el propulsor
+  const [x, y] = aLocal(c.x, c.y), dx = x - q.x, dy = y - q.y, d = Math.hypot(dx, dy) || 1, up = arribaLocal(q.x, q.y);
+  q.estado = 'jet'; q.pose = 'parada'; q.golpeT -= dt; q.mira = Math.sign(dx * -up[1] + dy * up[0]) || q.mira;
+  q.x += dx / d * 60 * dt; q.y += dy / d * 60 * dt;
+  if (Math.random() < 0.5) particula(q.x - up[0] * 2, q.y - up[1] * 2, alAzar(-10, 10), alAzar(-10, 10), '#ffa300', 0.3);
+  if (d < 14) { q.dentro = true; c.porSalir++; }
 }
 function botinEnNave(c, litio, huevo) { // el campo del casco los atrae
   const [x, y] = aLocal(c.x, c.y), a = Math.atan2(CY - y, CX - x), tirar = (k, n) => soltarPepita(x + alAzar(-8, 8), y + alAzar(-8, 8), k, Math.cos(a) * 25 + alAzar(-14, 14), Math.sin(a) * 25 - 12 + alAzar(-14, 14), n);
   for (let q = litio; q > 0; q -= 15) tirar('litio', Math.min(15, q));
   if (huevo) tirar('huevo', 1);
-  c.litio = 0;
+  if (litio) c.litio = 0;
 }
 function moverCucaNave(q, dt) {
   q.cd -= dt; q.golpeT -= dt; q.tDisparo = (q.tDisparo || 0) - dt;
@@ -315,22 +356,24 @@ function moverCucaNave(q, dt) {
     else if (d < 2) q.obj = [q.obj[0] + up[0] * 3, q.obj[1] + up[1] * 3]; // el sitio estaba ocupado: un poco más arriba
     return;
   }
-  const gx = gato.x - q.x, gy = gato.y - q.y, dist = Math.hypot(gx, gy), da = gx * der[0] + gy * der[1];
-  const tiro = gato.vivo && dist < 60 && aTiro(q.x + up[0] * 4, q.y + up[1] * 4, gato.x + up[0] * 2, gato.y + up[1] * 2);
+  const bl = blancoCuca(q), gx = bl ? bl.x - q.x : 0, gy = bl ? bl.y - q.y : 0, dist = bl ? Math.hypot(gx, gy) : 1e9, da = gx * der[0] + gy * der[1]; // (convivencia.js)
+  q.tCome = (q.tCome || 0) - dt;
+  if (bl && bl !== gato && dist < 9 && q.tCome <= 0) { comerRataABordo(q, bl); return; }
+  const tiro = bl && (bl === gato || dist > 24) && dist < 60 && aTiro(q.x + up[0] * 4, q.y + up[1] * 4, bl.x + up[0] * 2, bl.y + up[1] * 2); // a las ratas les dispara de lejos y las muerde de cerca
   let vt = 0;
   if (tiro) {
     q.mira = Math.sign(da) || q.mira; q.pose = q.tDisparo > 0 ? 'dispara' : 'parada'; q.tq = 0;
     if (q.cd <= 0) {
       q.cd = alAzar(3.2, 5.2); q.tDisparo = 0.35;
-      const ox = q.x + up[0] * 4 + der[0] * q.mira * 7, oy = q.y + up[1] * 4 + der[1] * q.mira * 7, a = Math.atan2(gato.y + up[1] * 2 - oy, gato.x + up[0] * 2 - ox) + alAzar(-0.18, 0.18);
-      balasRata.push({ x: ox, y: oy, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, t: 1.6, cuca: true }); // (cucas.js)
+      const ox = q.x + up[0] * 4 + der[0] * q.mira * 7, oy = q.y + up[1] * 4 + der[1] * q.mira * 7, a = Math.atan2(bl.y + up[1] * 2 - oy, bl.x + up[0] * 2 - ox) + alAzar(-0.18, 0.18);
+      balasRata.push({ x: ox, y: oy, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, t: 1.6, cuca: true, mansa: !varado.cucas.c.enojada }); // (cucas.js)
       tono(1400, 0.07, 'square', 0.03, 700);
     }
-  } else if (gato.vivo) {
+  } else if (bl) {
     const corre = dist > 50;
     if (Math.abs(da) > 2) q.mira = Math.sign(da);
     vt = q.mira * (corre ? 38 : 22); q.pose = corre ? 'corre' : 'camina'; q.anim += dt * (corre ? 5 : 2.5);
-    if ((q.tq += dt) > 3.5) { q.estado = 'jet'; q.tj = 3; const u = arribaLocal(gato.x, gato.y); q.obj = [gato.x + u[0] * 12 - u[1] * 14 * q.mira, gato.y + u[1] * 12 + u[0] * 14 * q.mira]; } // no la alcanza a pie: vuela
+    if ((q.tq += dt) > 3.5) { q.estado = 'jet'; q.tj = 3; const u = arribaLocal(bl.x, bl.y); q.obj = [bl.x + u[0] * 12 - u[1] * 14 * q.mira, bl.y + u[1] * 12 + u[0] * 14 * q.mira]; } // no la alcanza a pie: vuela
   } else q.pose = 'parada';
   // no se amontonan: se apartan del michi y entre ellas
   const junta = tiro && dist < 22 ? [gx, gy] : tiro && varado.cucas.lista.filter(o => o !== q && !o.muerta).map(o => [o.x - q.x, o.y - q.y]).find(o => Math.hypot(o[0], o[1]) < 9);
@@ -340,8 +383,9 @@ function moverCucaNave(q, dt) {
   if (vt && !moverCuerpo(q, der, vt * dt, suelo, up) && suelo) q.vu = 55;
   if (!moverCuerpo(q, up, q.vu * dt, false, up)) q.vu = 0;
 }
-function golpearCucaNave(q, vx, vy, danio = 1) {
+function golpearCucaNave(q, vx, vy, danio = 1, quien) { // quien: 'ratas', 'comerciante' o nadie (fuiste tú)
   if (q.muerta) return;
+  if (!quien) enojarCucas(varado.cucas.c); else if (quien === 'comerciante') sustoVerde(varado.cucas.c); // (convivencia.js)
   q.hp -= danio; q.golpeT = 0.25;
   if (q.hp > 0) {
     tono(500, 0.08, 'square', 0.05, 250);
@@ -357,37 +401,53 @@ function golpearCucaNave(q, vx, vy, danio = 1) {
 // el láser del michi: a las que subieron y a cualquier nave de cucatrucas que tenga a tiro
 function laserACucanave(l) {
   const V = varado, v = V && V.vuelo;
-  if (MUNDO !== 3 || !v || l.verde) return false;
+  if (MUNDO !== 3 || !v) return false;
   if (V.cucas) for (const q of V.cucas.lista) {
     if (q.muerta || Math.hypot(q.x - l.x, q.y - 3 - l.y) > 6.5) continue;
-    golpearCucaNave(q, l.vx, l.vy); return true;
+    golpearCucaNave(q, l.vx, l.vy, 1, l.verde ? 'comerciante' : undefined); return true;
+  }
+  if (l.verde) return false;
+  for (const b of v.barcos || []) { // los barcos que esperan o pelean cerca también reciben
+    const p = b.fuera || b === gato.nave ? null : posNave(b); // (gravedad.js)
+    if (!p || !tocaNave(p, l.x, l.y)) continue;
+    const [x, y] = aEspacio(l.x, l.y);
+    golpearBarcoVuelo(v, b, x, y); // (espacio.js)
+    return true;
   }
   for (const c of v.cucanaves || []) {
     if (c.fuera) continue;
-    const [x, y] = aLocal(c.x, c.y);
-    if (Math.hypot(x - l.x, y - l.y) > 25) continue;
-    golpearCucanave(v, c, c.x + l.x - x, c.y + l.y - y);
+    const p = posNave(c);
+    if (!p || !tocaNave(p, l.x, l.y)) continue;
+    golpearCucanave(v, c, ...aEspacio(l.x, l.y));
     return true;
   }
   return false;
 }
 function explosionCucasNave(bx, by, rad) {
-  if (!cucasABordo()) return;
-  for (const q of varado.cucas.lista) if (Math.hypot(q.x - bx, q.y - by) < rad + 6) golpearCucaNave(q, q.x - bx, q.y - by, 9);
+  const V = varado, v = V && V.vuelo;
+  if (V && V.cucas) for (const q of V.cucas.lista) if (Math.hypot(q.x - bx, q.y - by) < rad + 6) golpearCucaNave(q, q.x - bx, q.y - by, 9);
+  for (const c of (v && v.cucanaves) || []) { // un explosivo vale por 10 disparos
+    const p = posNave(c);
+    if (!p || distanciaANave(p, bx, by) > rad + 4) continue;
+    c.golpes += DANIO_BOMBA - 1; golpearCucanave(v, c, ...aEspacio(bx, by));
+  }
 }
 
 // ============================================================
 //  DIBUJO
 // ============================================================
 function poseCuca(q) { return q.pose === 'dispara' ? SPR.cucaDispara : q.pose === 'corre' ? (Math.floor(q.anim) % 2 ? SPR.cucaCorreA : SPR.cucaCorreB) : q.pose === 'camina' ? (Math.floor(q.anim) % 2 ? SPR.cucaA : SPR.cucaB) : SPR.cucaA; }
-function dibujarCucanaves(v) { // en coordenadas del espacio
+function dibujarCucanaves(v, cuales, conTodo) { // en coordenadas del espacio
   for (const c of v.cucanaves || []) {
+    if (!cuales(c)) continue;
     if (c.blanco > 0 && Math.floor(tiempo * 30) % 2) continue;
     ctx.save(); ctx.translate(Math.round(c.x), Math.round(c.y)); ctx.rotate(c.ang + Math.PI / 2);
     ctx.drawImage(CUCANAVE_HD.cv, -CUCANAVE_HD.w / 2, -CUCANAVE_HD.h / 2);
+    if (c.golpes > 0) grietasCucanave(c);
     ctx.restore();
     if (v === vuelo && Math.hypot(c.x - v.x, c.y - v.y) < 480) marcarFuera(v, c.x, c.y, RAMP.rosa[2]); // (ratas.js)
   }
+  if (!conTodo) return;
   for (const q of v.tripCuca || []) {
     if (q.golpeT > 0 && Math.floor(tiempo * 20) % 2) continue;
     const im = q.cd < 0.3 ? SPR.cucaDispara : SPR.cucaA;
@@ -397,12 +457,20 @@ function dibujarCucanaves(v) { // en coordenadas del espacio
   }
   for (const b of v.tirosCuca || []) {
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
-    ctx.fillStyle = b.rata ? RAMP.rojo[3] : RAMP.oro[3]; ctx.fillRect(-5, -1, 7, 2); ctx.fillStyle = RAMP.hueso[5]; ctx.fillRect(0, -1, 2, 1);
+    ctx.fillStyle = b.verde ? RAMP.hierba[4] : b.rata ? RAMP.rojo[3] : RAMP.oro[3]; ctx.fillRect(-5, -1, 7, 2); ctx.fillStyle = RAMP.hueso[5]; ctx.fillRect(0, -1, 2, 1);
     ctx.restore();
   }
 }
+// se va rajando y tiznando con los golpes, para saber cuánto le falta
+function grietasCucanave(c) {
+  const rng = mulberry32(c.sem || (c.sem = 1 + Math.floor(Math.random() * 1e6))), n = Math.ceil(clamp(c.golpes / AGUANTE_CUCANAVE, 0, 1) * 9);
+  for (let i = 0; i < n; i++) {
+    let x = Math.round((rng() - 0.5) * 20), y = Math.round(-14 + rng() * 34);
+    for (let k = 0; k < 4 + i / 2; k++) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, 2, 1); ctx.fillStyle = RAMP.rosa[0]; ctx.fillRect(x + 1, y + 1, 1, 1); x += rng() < 0.5 ? -1 : 1; y += rng() < 0.7 ? 1 : 0; }
+  }
+}
 function dibujarCucasNave() { // sobre la nave detenida
-  if (!cucasABordo()) return;
+  if (!varado || !varado.cucas) return;
   for (const q of varado.cucas.lista) {
     if (q.golpeT > 0 && Math.floor(tiempo * 20) % 2) continue;
     const up = arribaLocal(q.x, q.y), im = poseCuca(q);

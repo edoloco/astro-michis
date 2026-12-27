@@ -219,7 +219,7 @@ function dibujarMinimapa(v) {
     if (dentro(px, py, 1)) { if (Math.floor(tiempo * 5) % 2 || b.abandonado) punto(px, py, 3, b.abandonado ? RAMP.madera[3] : RAMP.rojo[3]); }
     else if (!b.abandonado && Math.hypot(b.x - v.x, b.y - v.y) < MINI_ESC * MINI_R * 2.2) { const a = Math.atan2(py - cy, px - cx); if (Math.floor(tiempo * 5) % 2) punto(cx + Math.cos(a) * (rIn - 1), cy + Math.sin(a) * (rIn - 1), 2, RAMP.rojo[3]); }
   }
-  for (const c of (v.cucanaves || []).concat(v.tripCuca || [])) { const [px, py] = pos(c.x, c.y); if (dentro(px, py, 1)) punto(px, py, c.de ? 1 : 3, c.de ? RAMP.oro[3] : RAMP.rosa[2]); } // naves de cucatrucas
+  for (const c of (v.cucanaves || []).concat(v.tripCuca || [])) { const [px, py] = pos(c.x, c.y); if (dentro(px, py, 1)) punto(px, py, c.de ? 1 : 3, c.de ? RAMP.oro[3] : c.fase === 'vacia' ? RAMP.gris[3] : RAMP.rosa[2]); } // naves de cucatrucas
   for (const k of v.kioscos || []) { const [px, py] = pos(k.x, k.y); if (dentro(px, py)) punto(px, py, 3, RAMP.cian[3]); }
   const vp = mapa.vendedorPerdido; // el comerciante perdido (tienda.js): cian que parpadea, o flecha en el borde
   if (vp && Math.floor(tiempo * 3) % 2) { const [px, py] = pos(vp.x, vp.y); if (dentro(px, py, 2)) punto(px, py, 3, RAMP.cian[4]); else { const a = Math.atan2(py - cy, px - cx); punto(cx + Math.cos(a) * (rIn - 2), cy + Math.sin(a) * (rIn - 2), 2, RAMP.cian[4]); } }

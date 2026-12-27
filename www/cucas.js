@@ -271,9 +271,9 @@ function dibujarRatasP() {
 
 // ---------- ratas con láser (en la nave varada) ----------
 let balasRata = [];
-function dispararRata(r, up) {
+function dispararRata(r, up, bl = gato) {
   r.cd = 2.2 + Math.random() * 1.2;
-  const ox = r.x + up[0] * 3, oy = r.y + up[1] * 3, a = Math.atan2(gato.y + up[1] * 2 - oy, gato.x + up[0] * 2 - ox) + (Math.random() - 0.5) * 0.3;
+  const ox = r.x + up[0] * 3, oy = r.y + up[1] * 3, a = Math.atan2(bl.y + up[1] * 2 - oy, bl.x + up[0] * 2 - ox) + (Math.random() - 0.5) * 0.3;
   balasRata.push({ x: ox, y: oy, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, t: 1.6 });
   tono(1250, 0.07, 'square', 0.03, 600);
   if (!balasRata.avisada) { balasRata.avisada = true; aviso('¡Cuidado! Esa rata tiene un láser', 2.5); }
@@ -283,8 +283,11 @@ function actualizarBalasRata(dt) {
     for (let k = 0; k < 3 && b.t > 0; k++) {
       b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
       if (solidoGato(tipo(Math.floor(b.x), Math.floor(b.y)))) { b.t = 0; for (let j = 0; j < 3; j++) particula(b.x, b.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, b.cuca ? '#ffec27' : '#ff004d', 0.3); break; }
-      const up = arribaLocal(gato.x, gato.y);
-      if (gato.vivo && Math.hypot(b.x - (gato.x + up[0] * 2), b.y - (gato.y + up[1] * 2)) < 4) { b.t = 0; danarGato(1, b.cuca ? 'cucas' : 'ratas'); break; }
+      // entre ratas y cucatrucas también se dan (convivencia.js)
+      const otra = b.cuca ? ratas.find(r => !r.fuera && !(r.espera > 0) && r.estado !== 'timon' && Math.hypot(r.x - b.x, r.y - 1 - b.y) < 5) : varado && varado.cucas && varado.cucas.lista.find(q => !q.muerta && Math.hypot(q.x - b.x, q.y - 3 - b.y) < 6);
+      if (otra) { b.t = 0; if (b.cuca) golpearRata(otra, b); else golpearCucaNave(otra, b.vx, b.vy, 1, 'ratas'); break; }
+      const up = arribaGato();
+      if (gato.vivo && !b.mansa && Math.hypot(b.x - (gato.x + up[0] * 2), b.y - (gato.y + up[1] * 2)) < 4) { b.t = 0; danarGato(1, b.cuca ? 'cucas' : 'ratas'); break; }
     }
     b.t -= dt;
   }

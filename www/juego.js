@@ -804,18 +804,18 @@ function moverDir(d, cant, escalon, up) {
     const p = Math.min(1, rest) * signo;
     const nx = gato.x + d[0] * p, ny = gato.y + d[1] * p;
     rest -= 1;
-    if (!chocaGato(nx, ny)) { gato.x = nx; gato.y = ny; continue; }
+    if (!chocaMichi(nx, ny)) { gato.x = nx; gato.y = ny; continue; }
     let ok = false;
     if (escalon) for (let k = 1; k <= 4 && !ok; k++) {
       const sx = nx + up[0] * k, sy = ny + up[1] * k;
-      if (!chocaGato(sx, sy) && !chocaGato(gato.x + up[0] * k, gato.y + up[1] * k)) { gato.x = sx; gato.y = sy; ok = true; }
+      if (!chocaMichi(sx, sy) && !chocaMichi(gato.x + up[0] * k, gato.y + up[1] * k)) { gato.x = sx; gato.y = sy; ok = true; }
     }
     if (!ok) return false;
   }
   return true;
 }
 function enSuelo(up, bajar) {
-  if (chocaGato(gato.x - up[0] * 1.2, gato.y - up[1] * 1.2)) return true;
+  if (chocaMichi(gato.x - up[0] * 1.2, gato.y - up[1] * 1.2)) return true;
   // la parte de arriba de un andamio sirve de piso (si no estás bajando)
   if (!bajar && !tocaAndamio(gato.x, gato.y) && tocaAndamio(gato.x - up[0] * 1.5, gato.y - up[1] * 1.5)) return true;
   if (!bajar && repisaBajo(gato.x, gato.y)) return true; // de pie sobre una mesa o repisa (construccion.js)
@@ -830,7 +830,7 @@ function actualizarGato(dt) {
   const hayEnt = Math.hypot(ix, iy) > 0.3;
   const cavando = ent.a && !gato.noCavar && hayEnt; // solo se cava con una dirección: A sola no cava hacia abajo
   const vel = (cavando ? RAPIDEZ * 0.7 : RAPIDEZ) * (vidaLenta() ? 0.55 : 1); // sin vitalidad el michi va lento (vida.js)
-  const up = arribaLocal(gato.x, gato.y), der = [-up[1], up[0]];
+  const up = arribaGato(), der = [-up[1], up[0]]; // (gravedad.js)
   if (MUNDO === 3) [ix, iy] = joystickPantalla(ix, iy, up, der); // en la nave varada la cámara no gira (ratas.js)
   // La cámara gira con el michi: "abajo" en la pantalla es siempre el centro del asteroide.
   // Por eso el joystick se lee en el marco local: derecha es derecha y arriba es arriba.
@@ -1421,7 +1421,7 @@ function aplastaGato(b) {
 // si algo sólido quedó encima del michi (una roca, el andamio, etc.), se le busca el hueco libre más cercano
 function desatascarGato() {
   if (!chocaGato(gato.x, gato.y)) return;
-  for (let rr = 1; rr <= 8; rr++) {
+  for (let rr = 1; rr <= (MUNDO === 3 ? 60 : 8); rr++) { // una nave que se engancha no lo aplasta: queda parado encima
     for (let k = 0; k < 16; k++) {
       const a = k / 16 * Math.PI * 2, x = gato.x + Math.cos(a) * rr, y = gato.y + Math.sin(a) * rr;
       if (!chocaGato(x, y)) { gato.x = x; gato.y = y; gato.vt = gato.vu = 0; return; }

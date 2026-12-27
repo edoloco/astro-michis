@@ -439,9 +439,9 @@ function dibujarViaje(v) {
   }
   for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
-  dibujarBarcosVuelo(v);
   dibujarFlotantes(v); // (espacio.js)
   dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
+  dibujarBarcosVuelo(v); // las demás naves pasan siempre por encima de la nuestra (ratas.js)
   // la misma luz que abajo en el planeta (día, noche, cuevas), que aumenta a medida que bajas (ambiente.js)
   if (plano) { const alta = f.p.aire ? 220 : f.p.plano; enPlano(() => aplicarLuz(clamp((alta - f.h) / (alta * 0.75), 0, 1))); espacio(); }
   halosEspacio(v); // luces de la turbina, disparos y explosiones (cosmos.js)
