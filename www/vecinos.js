@@ -10,22 +10,25 @@ const DIBUJOS_VECINOS = {
   picto: [{ a: '#008751', b: '#ffec27', c: '#ff77a8', d: '#7e2553', e: '#ff004d', f: '#ffa300', g: '#c2c3c7', h: '#5b6ee1', i: '#d9a066' }, ['...a..a...', '...aaaa...', '...abab...', '...caac.d.', '........d.', '...eee..d.', '...aafa.g.', 'a.ahhh.igi', 'aa.fff.iii', '...a.a..i.']],
   puesto: [{ a: '#8f563b', b: '#5f574f', c: '#6b3e26', d: '#ffffff', e: '#c2c3c7', f: '#008751', g: '#004027', h: '#ff004d', i: '#ffec27', j: '#29adff', k: '#000000', l: '#d9a066' }, ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaabaaaaabaaaaabaaaaaaaaaaaaaaaaaaa', '....cc....b.....b.....b...........cc......', '....cc..ddddd.ddddd.ddddd.........cc......', '....aa...ded...d.d...d.d..........ca......', '....aa...ded...d.d...d.d..........aa......', '....aa..ddedd.dd.dd.dd.dd.........aa......', '....aa..d.e.d.d...d.d...d.........aa......', '....aa..dfgfd.dhhhd.diiid.........aa......', '....aa..dfgfd.dhhhd.diiid.........aa......', '....aa..dfgfd.dhhhd.diiid.........aa......', '....aa..dfgfd.dhhhd.diiid.........aa......', '....aa..dfgfd.dhhhd.diiid..d.d.d.daa......', '....aa..dfgfd.dhhhd.diiid..j.h.i.kaa......', '....aa..dfffd.dhhhd.diiid..j.h.i.kaa......', '....aa..dfffd.dhhhd.diiid..j.h.i.kaa......', '....aa..dfffd.dhhhd.diiidlllllllllll......', '....aa...ddd...ddd...ddd.lllllllllll......', '....aa...................lllllllllll.....f', '.........................lllllllllll....ff', '.........................lllllllllll....f.']],
 };
-for (const k in DIBUJOS_VECINOS) {
+function lienzoVecino(k) {
   const [pal, filas] = DIBUJOS_VECINOS[k], cvs = document.createElement('canvas'), x = cvs.getContext('2d');
   cvs.width = filas[0].length; cvs.height = filas.length;
   filas.forEach((f, y) => [...f].forEach((ch, xx) => { if (ch === '.') return; x.fillStyle = pal[ch] === '#000000' ? CONTORNO : tonoMasParecido(...hexARgb(pal[ch])).hex; x.fillRect(xx, y, 1, 1); }));
-  SPR[k] = cvs;
+  return cvs;
 }
+for (const k in DIBUJOS_VECINOS) SPR[k] = lienzoVecino(k);
 const QUIEN_VIVE = { construccion: 'constructo', arcoiris: 'picto' };
 const vecinoAqui = () => MUNDO === 2 && terrenoDe ? QUIEN_VIVE[terrenoDe] : null;
 const casaVecino = () => W / 2; // los dos viven en la parte de arriba de su planeta
-function zonaVecino() { return vecinoAqui() ? [W / 2 - 60, W / 2 + 60] : null; } // ahí no aterriza la nave
-function posVecino() { return [casaVecino() + (vecinoAqui() === 'picto' ? 30 : 0), superficie(-Math.PI / 2)[1]]; }
+function zonaVecino() { const v = vecinoAqui(); return v ? [W / 2 - 60, W / 2 + (v === 'picto' ? 118 : 60)] : null; } // ahí no aterriza la nave
+function posVecino(quien = vecinoAqui()) { // Estilicat vive al lado de Picto-Miau (estilicat.js)
+  if (quien === 'estilicat') { const x = casaVecino() + ESTILICAT_DX; return [x, superficie(anguloDeX(x))[1]]; }
+  return [casaVecino() + (quien === 'picto' ? 30 : 0), superficie(-Math.PI / 2)[1]];
+}
 function cercaVecino() {
   const v = vecinoAqui();
   if (!v) return null;
-  const [x, y] = posVecino();
-  return Math.abs(difX(x, gato.x)) < 14 && Math.abs(y - gato.y) < 16 ? v : null;
+  return (v === 'picto' ? ['picto', 'estilicat'] : [v]).find(q => { const [x, y] = posVecino(q); return Math.abs(difX(x, gato.x)) < 14 && Math.abs(y - gato.y) < 16; }) || null;
 }
 
 // ---------- sus planetas ----------
@@ -39,7 +42,7 @@ function decorarVecino(L) {
     } else if (t === PASTO) colExtra[i] = arco[Math.floor(x / W * 48) % 6]; // franjas de colores
     else if (t === TIERRA) colExtra[i] = arco[Math.floor(prof / 9) % 6];
   }
-  if (typeof arboles !== 'undefined') arboles = arboles.filter(a => Math.abs(a.x - W / 2) > 62);
+  if (typeof arboles !== 'undefined') arboles = arboles.filter(a => Math.abs(a.x - W / 2) > 62 && !(L.id === 'arcoiris' && a.x > W / 2 && a.x < W / 2 + 122));
 }
 function pintarVecinoLejos(L, x, m, r) {
   if (L.id === 'arcoiris') { ['#dd3f40', '#e8932a', '#ffc845', '#62a644', '#5a94de', '#7f43ae'].forEach((c, k) => { x.fillStyle = c; x.beginPath(); x.arc(m, m, r - k * 9, 0, Math.PI * 2); x.fill(); }); return; }
@@ -104,6 +107,7 @@ function dibujarVecinos() {
     ctx.drawImage(pizarraConstructo(), Math.round(x) - 23, y - 30);
     ctx.drawImage(SPR.constructo, Math.round(x) - 4, y - 13 + resp);
   } else {
+    dibujarEstilicat(); // (estilicat.js)
     ctx.drawImage(SPR.puesto, Math.round(casaVecino()) - 34, y - 23); // el puesto trae a Picto-Miau dibujado aparte
     ctx.drawImage(SPR.picto, Math.round(x) - 5, y - 10 + resp);
   }
@@ -142,7 +146,7 @@ const PLANOS_REGALO = [
   { n: 'Puerta', w: 5, h: 10, d: 'aaaaa' + 'ababa' + 'ababa' + 'ababa' + 'aaaaa' + 'aaaaa' + 'ababa' + 'ababa' + 'ababa' + 'aaaaa', suelto: false, dim: DENTRO, comp: 'cerradura' },
 ];
 const REGALO_MADERA = 60;
-function hablarVecino(v) { if (v === 'constructo') hablarConstructo(); else hablarPicto(); if (dlg) dlg.foco = posVecino(); }
+function hablarVecino(v) { if (v === 'constructo') hablarConstructo(); else if (v === 'estilicat') hablarEstilicat(); else hablarPicto(); if (dlg) dlg.foco = posVecino(v); }
 function hablarConstructo() {
   if (mapa.construir) { conversarConstructo(); return; }
   decir([
@@ -202,6 +206,7 @@ function hablarPicto() {
     ['picto', '¡Miau-ravilloso! ¡Una visita! Soy PICTO-MIAU, y aquí todo tiene color.'],
     ['picto', `Preparo pigmentos para teñir madera y metal. Tú traes el material que da el color y ${ORO_PIGMENTO} de oro por mi arte.`],
     ['picto', `Cada bote alcanza para teñir ${PX_PIGMENTO} píxeles. El pescado crudo da un naranja intenso, y el cocinado uno parecido, pero más suave.`],
+    ['picto', 'Y mi vecino ESTILICAT, el de la tienda verde, usa mis pigmentos para pintar michis. ¡Cuerpo y ojos!'],
     ...(mapa.construir ? [] : [['picto', 'Primero necesitas algo que pintar: CONSTRUCTO CAT enseña a construir en su planeta, cerca del asteroide hogar.']]),
   ], () => { mapa.picto = true; guardarPartida(); tiendaPicto(); });
 }
@@ -211,7 +216,7 @@ function tiendaPicto() {
       const [k, n] = Object.entries(p.cuesta)[0], tiene = (inv.pigmentos && inv.pigmentos[p.id]) || 0;
       return { n: p.nombre, color: p.hex, coste: `${n} ${NOMBRE_INSUMO[k]} + ${ORO_PIGMENTO} oro${tiene ? ` · te quedan ${tiene} px` : ''}`, ok: () => tengo(k) >= n && tengo('oro') >= ORO_PIGMENTO,
         motivo: () => tengo(k) < n ? `Para el ${p.nombre.toLowerCase()} tráeme ${n} de ${NOMBRE_INSUMO[k]}. Tienes ${tengo(k)}.` : `Me faltan ${ORO_PIGMENTO - tengo('oro')} de oro. ¡El arte también come!`,
-        hacer: () => { gastar(k, n); gastar('oro', ORO_PIGMENTO); inv.pigmentos = inv.pigmentos || {}; inv.pigmentos[p.id] = ((inv.pigmentos[p.id]) || 0) + PX_PIGMENTO; SFX.comprar(); decirEnPanel(`¡Listo! Un bote de ${p.nombre.toLowerCase()}. Úsalo en Construir sobre la madera que ya armaste.`); guardarPartida(); } };
+        hacer: () => { gastar(k, n); gastar('oro', ORO_PIGMENTO); inv.pigmentos = inv.pigmentos || {}; inv.pigmentos[p.id] = ((inv.pigmentos[p.id]) || 0) + PX_PIGMENTO; SFX.comprar(); decirEnPanel(`¡Listo! Un bote de ${p.nombre.toLowerCase()}. Úsalo en Construir sobre lo que ya armaste, o pídele a Estilicat que te pinte.`); guardarPartida(); } };
     }),
     { n: 'Salir', ok: () => true, hacer: () => cerrarLista() },
   ]);

@@ -529,7 +529,7 @@ function continuarPartida(d) {
   }
   nave.descubierta = true;
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
-  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES(), d.inv || {});
+  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tinte: null, tablasOk: false, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES(), d.inv || {});
   if (!inv.tablasOk) { inv.ramas = (inv.ramas || 0) + (inv.madera || 0); inv.madera = 0; inv.tablasOk = true; } // la madera de los naufragios ahora son tablas
   inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
   varado = null; ratas = []; pepitas = [];
