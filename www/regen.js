@@ -11,7 +11,7 @@ let T0base = null, baseDe = null, baseMapa = null, rocas0 = [];
 const CON_COLOR = t => t !== VACIO && t !== TUNEL && t !== TIERRA; // celdas puestas que guardan su color
 
 // justo después de generar un lugar: se recuerda cómo era y se le aplica lo que le hiciste
-function restaurarCambios(id) { restaurarTerreno(id); restaurarConstrucciones(id); } // (construccion.js)
+function restaurarCambios(id) { restaurarTerreno(id); restaurarConstrucciones(id); restaurarArboles(id); } // (construccion.js, arboles.js)
 function restaurarTerreno(id) {
   T0base = T.slice(); baseDe = id; baseMapa = mapa;
   rocas0 = rocas.map(b => [b.ox, b.oy]);
@@ -54,6 +54,7 @@ function restaurarTerreno(id) {
 function anotarCambios() {
   const id = baseDe;
   if (!id || id !== terrenoDe || baseMapa !== mapa || !T0base || T0base.length !== T.length || MUNDO === 3) return;
+  guardarArboles(); // (arboles.js)
   anotarConstrucciones(id); // lo construido se guarda aparte: la torreta no lo borra
   if (!mapa.cambios) mapa.cambios = {};
   const tor = torretaDe(id);

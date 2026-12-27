@@ -468,8 +468,8 @@ function generarMundo2(semilla) {
     const debajo = tipo(...debajoDe(p));
     if (debajo === AGUA) continue;
     if ([naveCaida, robot, { x: pp[0], y: pp[1] }, casa, ...peces].some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
-    if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
-    arboles.push({ x: p[0], y: p[1], cd: 0 });
+    if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
+    arboles.push({ x: p[0], y: p[1] });
   }
   for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
@@ -505,7 +505,7 @@ function prepararLlegada(desdeGuardado) {
     ['michi', '¡Qué lindo! Hay pasto, agua y árboles... ¡Y en el lago nada un PEZ! ¡Tengo tanta hambre!'],
     ['robot', 'Tiene atmósfera y sol, así que el panel solar cargará igual. Para reparar la nave necesito HIERRO y CARBÓN.'],
     ['robot', 'Bajo tierra también hay pólvora, hojas... y LAVA. ¡No la toques o te quemarás! Y si cavas bajo un lago, el agua se escurre.'],
-    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. De los árboles puedes sacar tablas y yo te hago más.'],
+    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. Araña la base de los árboles hasta derribarlos: con sus tablas te hago más.'],
   ], () => aviso(desdeGuardado ? 'Busca hierro y carbón bajo tierra' : '¡Atrapa el pez del lago!', 3));
 }
 
@@ -639,7 +639,7 @@ function dibujarAtmosfera() {
   ctx.beginPath(); ctx.arc(CX, CY, R + 170, 0, Math.PI * 2); ctx.fill();
 }
 function dibujarPlaneta2() {
-  for (const a of arboles) dibujarEnSuperficie(a.cd > 0 ? SPR.arbolPelado : SPR.arbol, a.x, a.y);
+  dibujarArboles(); // (arboles.js)
   dibujarPeces();
   dibujarNaveSuelo();
 }
@@ -658,17 +658,7 @@ function dibujarNaveSuelo() {
     }
   }
 }
-function arbolCerca() {
-  arbolSel = arboles.find(a => a.cd <= 0 && Math.hypot(a.x - gato.x, a.y - gato.y) < 12) || null;
-  return !!arbolSel;
-}
-function recogerArbol() {
-  if (!arbolSel) return;
-  arbolSel.cd = 30; inv.ramas += 2; SFX.rama();
-  aviso('+2 tablas', 1.4);
-}
 function textoPista2() {
-  for (const a of arboles) if (a.cd > 0) a.cd -= 0.25; // (se llama cada 0,25 s)
   if (!comioPez && peces.some(p => !p.comido)) return '¡Atrapa el pez del lago! Métete al agua';
   if (inv.bolsa.hierro || inv.bolsa.carbon || inv.bolsa.polvora || inv.bolsa.hojas) return 'Lleva lo que encontraste al Make-o-matic';
   if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;
