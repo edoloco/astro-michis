@@ -2,9 +2,9 @@
 // ============================================================
 //  ESTILICAT Y SU TIENDA (dibujos del usuario)
 //  Vive en el planeta arcoíris, al lado de Picto-Miau. Le encanta la moda y
-//  ayuda a los michis a encontrar su identidad a través del color: pinta por
-//  separado el cuerpo y los ojos del michi con los pigmentos de Picto-Miau.
-//  Guardado: inv.tinte = { cuerpo, ojos }, cada uno el id de un pigmento o null (color original).
+//  ayuda a los michis a encontrar su identidad a través del color: frente a su
+//  espejo se pinta el michi píxel a píxel con los pigmentos de Picto-Miau.
+//  Guardado: inv.tinte = { letra del píxel: id del pigmento }; lo que no está conserva su color original.
 // ============================================================
 Object.assign(DIBUJOS_VECINOS, {
   estilicat: [{ a: '#ffffff', b: '#000000', c: '#ac3232', d: '#ffec27' }, ['.......a...', '.....aaba..', '....acbbca.', '....acccca.', '...aacdcda.', '...aacccc..', '....aaaa...', '....aacca..', '...aaaccca.', '..aabcccba.', '.aacbcccba.', '.abbccccbba', 'abbbbcbcbba']],
@@ -22,28 +22,57 @@ Object.assign(DIBUJOS_VECINOS, {
 });
 for (const k of ['estilicat', 'tiendaEstilicat']) SPR[k] = lienzoVecino(k);
 
-// ---------- los colores del michi ----------
-// en los dibujos del michi la 'k' es el cuerpo y la 'y' los ojos; el casco y lo demás no cambian
-const DIBUJOS_MICHI = ['quieto', 'paso', 'cavar', 'casco', 'trepaA', 'trepaB', 'caminaA', 'caminaB', 'agachado', 'sentado', 'acostado', 'dormido'];
-const LETRA_PARTE = { cuerpo: 'k', ojos: 'y' };
-const PX_PARTE = {}; // cada parte gasta tantos píxeles de pigmento como mide en el dibujo del michi
-for (const q in LETRA_PARTE) PX_PARTE[q] = SPRITES.quieto.join('').split(LETRA_PARTE[q]).length - 1;
+// ---------- los colores del michi, píxel a píxel ----------
+// Cada píxel del michi de frente tiene una letra, y cada pose dice qué letra va en cada lugar: así una
+// mancha pintada en el lomo o en una oreja sigue en su sitio cuando camina, trepa o duerme.
+// Toda pose nueva del michi (en SPRITES, 'k' cuerpo y 'y' ojos) necesita aquí su mapa.
+const PIEL_MICHI = {
+  quieto: ['...A..B.', '...CDEF.', '...GHIJ.', '...KLMN.', '........', '...OPQ..', 'RS.TUV..', '.W.XYZ..', '..abcd..', '...e.f..'],
+  paso: ['...A..B.', '...CDEF.', '...GHIJ.', '...KLMN.', '........', '...OPQ..', 'RS.TUV..', '.W.XYZ..', '..abcd..', '....e...'],
+  cavar: ['...A..B.', '...CDEF.', '...GHIJ.', '...KLMN.', '........', '...OPQ..', 'RS.TUVVV', '.W.XYZ..', '..abcd..', '...e.f..'],
+  casco: ['..........', '..........', '..........', '...A..B...', '...CDEF...', '...GHIJ...', '...KLMN...', '..........', '...OPQ....', 'RS.TUV....', '.W.XYZ....', '..abcd....', '...e.f....'],
+  sentado: ['...A..B.', '...CDEF.', '...GHIJ.', '...KLMN.', '........', '...OPQ..', 'RS.TUV..', '.W.XYZ..', '..abcdf.'],
+  agachado: ['...A..B.', '...CDEF.', '...GHIJ.', '...KLMN.', 'RS.OPQ..', '.WaXYZ..', '...e.f..'],
+  // de lado mira a la izquierda: la cara se ve como en un espejo y el cuerpo queda acostado (cuello a la izquierda, cola a la derecha)
+  caminaA: ['...........WS.', 'B..A......a..R', 'FEDC.OTTXb...R', 'JIHG.PUUYc....', 'NMLK.QVVZd....', '.....e...f....', '...e.e...f....'],
+  caminaB: ['...........WS.', 'B..A......a..R', 'FEDC.OTTXb...R', 'JIHG.PUUYc....', 'NMLK.QVVZd....', '......e..f....', '....e.e.f.....'],
+  // trepando va cabeza abajo
+  trepaA: ['..R....', '...S...', '....W..', '..bcd..', '..XYZ..', '.TTUV..', '.OOPQ..', '.OO..f.', 'B..A.f.', 'FEDC.e.', 'NMLK...', 'JIHG...'],
+  trepaB: ['........', '....SR..', '...W....', '..bcd...', '..XYZ...', '..TTUV..', '..OOPQ..', '..OO.f..', '.B..Af..', '.FEDCe..', 'eNMLK...', '.JIHG...'],
+  acostado: ['.B..A......', '.FEDC......', '.JIHG.TXb..', '.NMLKOUYca.', '..eeQVZdfWR'],
+  dormido: ['.B..A......', '.FEDC......', '.JIHG.TXb..', '.NMLKOUYca.', '..eeQVZdfWR'],
+};
+const LETRAS_MICHI = PIEL_MICHI.quieto.join('').replace(/\./g, '');
+const OJOS_MICHI = 'HJ', PARPADO = { H: 'D', J: 'F' }; // con el ojo cerrado se ve el color de la frente
 let pruebaTinte = null; // lo que se está probando frente al espejo, antes de pintar
-let tinteDibujado = '|';
-const tinteMichi = () => Object.assign({ cuerpo: null, ojos: null }, inv.tinte);
+let tinteDibujado = '';
+function tinteMichi() {
+  const t = inv.tinte || {};
+  if (!('cuerpo' in t || 'ojos' in t)) return t;
+  const n = {}; // las primeras partidas pintadas guardaban un color para el cuerpo y otro para los ojos
+  for (const l of LETRAS_MICHI) { const id = OJOS_MICHI.includes(l) ? t.ojos : t.cuerpo; if (id) n[l] = id; }
+  return inv.tinte = n;
+}
 const pigmentoPorId = id => PIGMENTOS.find(p => p.id === id);
-function hexParte(parte, id) { const p = id && pigmentoPorId(id); return p ? p.hex : PALETA[LETRA_PARTE[parte]]; }
+function hexPiel(l, t = tinteMichi()) { const p = t[l] && pigmentoPorId(t[l]); return p ? p.hex : PALETA[OJOS_MICHI.includes(l) ? 'y' : 'k']; }
+function dibujarPose(n, t, ojos) { // ojos: 'normal', 'catnip' (rojos) o 'cerrados'
+  const cv = hacerSprite(SPRITES[n]), x = cv.getContext('2d'); // lo que no es michi (el casco) queda como en el dibujo
+  PIEL_MICHI[n].forEach((f, y) => [...f].forEach((l, xx) => {
+    if (l === '.') return;
+    const ojo = OJOS_MICHI.includes(l), cerrado = ojo && (ojos === 'cerrados' || SPRITES[n][y][xx] !== 'y');
+    x.fillStyle = cerrado ? hexPiel(PARPADO[l], t) : ojo && ojos === 'catnip' ? PALETA.R : hexPiel(l, t);
+    x.fillRect(xx, y, 1, 1);
+  }));
+  return cv;
+}
+const claveTinte = t => [...LETRAS_MICHI].map(l => t[l] || '').join();
 function vestirMichi() { // vuelve a dibujar al michi solo cuando cambió de color (también al cargar otra partida)
-  const t = pruebaTinte || tinteMichi(), clave = (t.cuerpo || '') + '|' + (t.ojos || '');
+  const t = pruebaTinte || tinteMichi(), clave = claveTinte(t);
   if (clave === tinteDibujado) return;
   tinteDibujado = clave;
-  const k = hexParte('cuerpo', t.cuerpo), y = hexParte('ojos', t.ojos);
-  const normal = Object.assign({}, PALETA, { k, y }), catnip = Object.assign({}, PALETA, { k, y: PALETA.R }), ciego = Object.assign({}, PALETA, { k, y: k });
-  for (const n of DIBUJOS_MICHI) {
-    const conOjos = SPRITES[n].some(f => f.includes('y'));
-    SPR[n] = hacerSprite(SPRITES[n], 1, normal);
-    if (conOjos) SPR[n + 'Rojo'] = hacerSprite(SPRITES[n], 1, catnip); // con catnip los ojos siguen siendo rojos
-    SPR_CIEGO[n] = conOjos ? hacerSprite(SPRITES[n], 1, ciego) : null; // (ambiente.js)
+  for (const n in PIEL_MICHI) {
+    SPR[n] = dibujarPose(n, t, 'normal'); SPR[n + 'Rojo'] = dibujarPose(n, t, 'catnip');
+    SPR_CIEGO[n] = dibujarPose(n, t, 'cerrados'); // (ambiente.js)
   }
 }
 
@@ -70,49 +99,59 @@ function hablarEstilicat() {
   decir([
     ['estilicat', '¡Alto, no te muevas! Esa silueta, esa cola... ¡Tienes un estilo escondido! Soy ESTILICAT.'],
     ['estilicat', 'Me encanta la moda, y he dedicado mi vida a que los michis encuentren su verdadera identidad a través del color.'],
-    ['estilicat', 'Tráeme pigmentos de PICTO-MIAU, mi vecino, y te pinto. El CUERPO y los OJOS se colorean aparte.'],
-    ['estilicat', 'Frente a mi espejo puedes probarte todos los colores. Y si extrañas el tuyo, siempre puedes volver a él.'],
+    ['estilicat', 'Tráeme pigmentos de PICTO-MIAU, mi vecino, y te pinto PÍXEL A PÍXEL: una oreja, una mancha en el lomo, los calcetines...'],
+    ['estilicat', 'Elige un color y toca o arrastra el dedo por tu reflejo. Y si extrañas tu color, siempre puedes volver a él.'],
   ], () => { mapa.estilicat = true; guardarPartida(); abrirVestidor(); });
 }
 const quedaTinte = id => (inv.pigmentos && inv.pigmentos[id]) || 0;
-function cambiosTinte() { // las partes que cambian, y los píxeles de cada pigmento que hacen falta
-  const de = tinteMichi(), partes = Object.keys(LETRA_PARTE).filter(q => de[q] !== pruebaTinte[q]), usa = {};
-  for (const q of partes) if (pruebaTinte[q]) usa[pruebaTinte[q]] = (usa[pruebaTinte[q]] || 0) + PX_PARTE[q];
-  return { partes, usa, falta: Object.keys(usa).filter(id => quedaTinte(id) < usa[id]) };
+function cambiosTinte() { // cuántos píxeles cambian, y cuántos de cada pigmento hacen falta
+  const de = tinteMichi(), usa = {}; let n = 0;
+  for (const l of LETRAS_MICHI) if (de[l] !== pruebaTinte[l]) { n++; if (pruebaTinte[l]) usa[pruebaTinte[l]] = (usa[pruebaTinte[l]] || 0) + 1; }
+  return { n, usa, falta: Object.keys(usa).filter(id => quedaTinte(id) < usa[id]) };
 }
 const insumoDe = p => Object.entries(p.cuesta).map(([k, n]) => `${n} ${NOMBRE_INSUMO[k] || k}`).join(' + ');
+function ponerPixel(l) { // un píxel con el color elegido; devuelve si cambió algo
+  const id = lista.color || undefined;
+  if (pruebaTinte[l] === id) return false;
+  if (id) pruebaTinte[l] = id; else delete pruebaTinte[l];
+  return true;
+}
 const vistaVestidor = {
-  ancho: () => 206,
+  ancho: () => 214,
   html() {
     vestirMichi();
-    const parte = lista.parte, t = pruebaTinte, c = cambiosTinte();
+    const c = cambiosTinte(), gasto = Object.values(c.usa).reduce((a, b) => a + b, 0);
     const img = (n, k) => { const cv = SPR[n]; if (!urlDe.has(cv)) urlDe.set(cv, cv.toDataURL()); return `<img alt="" src="${urlDe.get(cv)}" style="width:calc(var(--u)*${cv.width * k});height:calc(var(--u)*${cv.height * k})">`; };
-    const color = (id, hex, nombre, px) => `<button class="tinte${t[parte] === id ? ' sel' : ''}${id && !px ? ' no' : ''}" data-f="c:${id || ''}" aria-label="${nombre}"><i style="background:${hex}"></i><small>${id ? px || '—' : 'mío'}</small></button>`;
+    const color = (id, hex, nombre, px) => `<button class="tinte${lista.color === id ? ' sel' : ''}${id && !px ? ' no' : ''}" data-f="c:${id || ''}" aria-label="${nombre}"><i${id ? ` style="background:${hex}"` : ' class="original"'}></i><small>${id ? px || '—' : 'original'}</small></button>`;
     const orden = [...PIGMENTOS].sort((a, b) => (quedaTinte(b.id) > 0) - (quedaTinte(a.id) > 0)); // primero los que tienes
-    const gasto = Object.values(c.usa).reduce((a, b) => a + b, 0);
-    return cabecera('Estilicat') + `<div class="v-habla">${limpio(lista.dicho)}</div><div class="v-dos"><div class="espejo">${img('quieto', 5)}${img('caminaA', 2)}</div><div class="v-colores">`
-      + `<div class="partes">${[['cuerpo', 'Cuerpo'], ['ojos', 'Ojos']].map(([q, n]) => `<button class="${q === parte ? 'sel' : ''}" data-f="p:${q}"><i class="muestra" style="background:${hexParte(q, t[q])}"></i>${n}</button>`).join('')}</div>`
-      + `<div class="desliza tintes" id="v-tintes">${color(null, hexParte(parte, null), 'Color original', 0)}${orden.map(p => color(p.id, p.hex, p.nombre, quedaTinte(p.id))).join('')}</div>`
-      + `<button class="v-pintar ${c.partes.length && !c.falta.length ? '' : 'no'}" data-f="pintar"><b>Pintar</b><small>${!c.partes.length ? 'elige un color' : c.falta.length ? 'te falta pigmento' : gasto ? `gasta ${gasto} px de pigmento` : 'gratis'}</small></button></div></div>`;
+    const lienzo = PIEL_MICHI.quieto.map(f => [...f].map(l => l === '.' ? '<i></i>' : `<button data-f="x:${l}" aria-label="píxel ${l}" style="background:${hexPiel(l, pruebaTinte)}"></button>`).join('')).join('');
+    return cabecera('Estilicat') + `<div class="v-habla">${limpio(lista.dicho)}</div><div class="v-dos"><div class="espejo">${lienzo}</div><div class="v-colores">`
+      + `<div class="desliza tintes" id="v-tintes">${color('', '', 'Color original', 0)}${orden.map(p => color(p.id, p.hex, p.nombre, quedaTinte(p.id))).join('')}</div>`
+      + `<div class="v-poses">${img('caminaA', 2)}${img('acostado', 2)}<button data-f="deshacer" class="${lista.pasos.length ? '' : 'no'}">Deshacer</button></div>`
+      + `<button class="v-pintar ${c.n && !c.falta.length ? '' : 'no'}" data-f="pintar"><b>Pintar</b><small>${!c.n ? 'toca tu reflejo' : c.falta.length ? 'te falta pigmento' : gasto ? `gasta ${gasto} px de pigmento` : 'gratis'}</small></button></div></div>`;
   },
   tocar(f) {
-    if (f.startsWith('p:')) { lista.parte = f.slice(2); SFX.bip(); return; }
-    if (f.startsWith('c:')) {
-      const id = f.slice(2) || null, p = id && pigmentoPorId(id);
-      pruebaTinte[lista.parte] = id; SFX.bip();
-      decirEnPanel(!p ? 'Tu color de siempre. ¡Los clásicos nunca fallan!'
-        : !quedaTinte(id) ? `${p.nombre}: te lo puedes probar, pero no tienes. Picto-Miau lo prepara con ${insumoDe(p)} y ${ORO_PIGMENTO} oro.`
-        : hexParte('cuerpo', pruebaTinte.cuerpo) === hexParte('ojos', pruebaTinte.ojos) ? 'Mmm... con los ojos del mismo color que el cuerpo no se te ve la mirada.'
-        : `${p.nombre}. ¡${lista.parte === 'ojos' ? 'Qué mirada' : 'Qué elegancia'}!`);
+    if (f.startsWith('x:')) { // con teclado o mando; con el dedo se pinta en trazoVestidor
+      const antes = Object.assign({}, pruebaTinte);
+      if (ponerPixel(f.slice(2))) { lista.pasos.push(antes); SFX.bip(); }
       return;
     }
+    if (f.startsWith('c:')) {
+      const id = lista.color = f.slice(2), p = id && pigmentoPorId(id);
+      SFX.bip();
+      decirEnPanel(!p ? 'Con este pincel cada píxel vuelve a tu color de siempre.'
+        : !quedaTinte(id) ? `${p.nombre}: pruébatelo, pero no tienes. Picto-Miau lo prepara con ${insumoDe(p)} y ${ORO_PIGMENTO} oro.`
+        : `${p.nombre}. Toca o arrastra sobre tu reflejo.`);
+      return;
+    }
+    if (f === 'deshacer') { if (lista.pasos.length) { pruebaTinte = lista.pasos.pop(); SFX.bip(); } else SFX.no(); return; }
     if (f !== 'pintar') return;
     const c = cambiosTinte();
-    if (!c.partes.length) { SFX.no(); decirEnPanel('Ya llevas esos colores. Elige otro para el cuerpo o para los ojos.'); return; }
+    if (!c.n) { SFX.no(); decirEnPanel('Elige un color y toca los píxeles de tu reflejo que quieras cambiar.'); return; }
     if (c.falta.length) { SFX.no(); decirEnPanel(`Me falta ${c.falta.map(id => pigmentoPorId(id).nombre.toLowerCase()).join(' y ')}. Pídeselo a Picto-Miau, aquí al lado.`); return; }
     for (const id in c.usa) inv.pigmentos[id] -= c.usa[id];
-    inv.tinte = Object.assign({}, pruebaTinte);
-    for (let k = 0; k < 24; k++) particula(gato.x, gato.y - 2, (Math.random() - 0.5) * 50, -Math.random() * 40, hexParte(k % 4 ? 'cuerpo' : 'ojos', inv.tinte[k % 4 ? 'cuerpo' : 'ojos']), 0.8);
+    inv.tinte = Object.assign({}, pruebaTinte); lista.pasos = [];
+    for (let k = 0; k < 24; k++) particula(gato.x, gato.y - 2, (Math.random() - 0.5) * 50, -Math.random() * 40, hexPiel(LETRAS_MICHI[k]), 0.8);
     SFX.comprar(); guardarPartida();
     decirEnPanel('¡Divino! Ahora sí se nota quién eres, michi.');
   },
@@ -120,11 +159,34 @@ const vistaVestidor = {
 };
 function abrirVestidor() {
   nEstilo = (nEstilo + 1) % SALUDOS_ESTILICAT.length;
-  pruebaTinte = tinteMichi();
-  const foco = posVecino('estilicat');
-  abrirVista('estilicat', Object.assign({}, vistaVestidor), foco);
-  lista.parte = 'cuerpo';
-  lista.alCerrar = () => { pruebaTinte = null; }; // lo que no se pintó se quita
-  decirEnPanel(SALUDOS_ESTILICAT[nEstilo]);
+  pruebaTinte = Object.assign({}, tinteMichi());
+  const foco = posVecino('estilicat'), mio = PIGMENTOS.find(p => quedaTinte(p.id) > 0);
+  abrirLista('estilicat', '', () => [], foco, { ancho: vistaVestidor.ancho, tocar: vistaVestidor.tocar, volver: vistaVestidor.volver, html: () => lista.pasos ? vistaVestidor.html() : '' });
+  Object.assign(lista, { color: mio ? mio.id : '', pasos: [], alCerrar: () => { pruebaTinte = null; } }); // lo que no se pintó se quita
+  decirEnPanel(mio ? SALUDOS_ESTILICAT[nEstilo] : 'Todavía no tienes pigmentos. Pruébate los colores, y luego pídele a Picto-Miau los que te gusten.');
   ponerGatoAlLado(foco[0], foco[1]);
 }
+
+// ---------- pintar con el dedo ----------
+// mientras dura el trazo solo se recolorean los píxeles tocados: volver a armar el panel cortaría el arrastre
+let trazoVestidor = null;
+function pintarBajoDedo(e) {
+  const b = document.elementFromPoint(e.clientX, e.clientY), f = b && b.dataset && b.dataset.f;
+  if (!f || !f.startsWith('x:') || !ponerPixel(f.slice(2))) return;
+  b.style.background = hexPiel(f.slice(2), pruebaTinte);
+  trazoVestidor.cambio = true; SFX.bip();
+}
+panelVista.addEventListener('pointerdown', e => {
+  if (!lista || lista.quien !== 'estilicat' || trazoVestidor || !e.target.closest('.espejo') || performance.now() - lista.t0 < 450) return;
+  trazoVestidor = { id: e.pointerId, antes: Object.assign({}, pruebaTinte), cambio: false };
+  pintarBajoDedo(e);
+});
+addEventListener('pointermove', e => { if (trazoVestidor && e.pointerId === trazoVestidor.id && pruebaTinte) pintarBajoDedo(e); });
+function soltarTrazo(e) {
+  if (!trazoVestidor || e.pointerId !== trazoVestidor.id) return;
+  const { antes, cambio } = trazoVestidor;
+  trazoVestidor = null;
+  if (cambio && lista && lista.quien === 'estilicat') { lista.pasos.push(antes); pintarVista(); } // cada trazo se deshace entero
+}
+addEventListener('pointerup', soltarTrazo);
+addEventListener('pointercancel', soltarTrazo);

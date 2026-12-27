@@ -1291,7 +1291,7 @@ function morir(causa) {
   if (!gato.vivo) return;
   gato.vivo = false; gato.visible = false;
   SFX.muerte();
-  for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, hexParte(k % 5 ? 'cuerpo' : 'ojos', tinteMichi()[k % 5 ? 'cuerpo' : 'ojos']), 1);
+  for (let k = 0; k < 25; k++) particula(gato.x, gato.y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, hexPiel(LETRAS_MICHI[k]), 1);
   const habia = perderMochila();
   estado = 'muerto'; muerteT = 2.4;
   inv.salud = 0;
