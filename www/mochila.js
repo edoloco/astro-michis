@@ -198,7 +198,7 @@ const vistaMochila = {
     lista.ver = k ? f : '';
     if (!k) return;
     if (OBJETOS[k] && !objetoAqui(k)) { SFX.no(); return; }
-    if (OBJETOS[k]) inv.sel = k;
+    if (OBJETOS[k]) { inv.sel = k; lista.alCerrar = OBJETOS[k].alElegir; } // baldes y botellas: al cerrar se abre la vista para usarlos (liquidos.js)
     SFX.bip();
   },
   volver() { cerrarLista(); },
@@ -274,6 +274,10 @@ function recetas() {
   if (viaja) {
     rs.push({ id: 'fibra-hoja', n: 'Fibra de hojas', ico: 'fibra', a: 'fibra', cant: FIBRA_HOJA, usa: { hojas: 1 }, serie: true });
     rs.push({ id: 'papel', n: 'Papel', ico: 'papel', a: 'papel', cant: 1, usa: { fibra: 2 }, serie: true });
+  }
+  if (viaja) {
+    rs.push({ id: 'botella', n: 'Botellas', ico: 'botella', a: 'botella', cant: 2, usa: { cristal: 1 }, serie: true, mano: true }); // (liquidos.js)
+    rs.push({ id: 'balde', n: 'Balde', ico: 'balde', a: 'balde', cant: 1, usa: { hierro: 3 }, mano: true });
   }
   if (MUNDO !== 3 && viaja) rs.push({ id: 'torreta', n: 'Torreta de regeneración', ico: 'torreta', a: 'torretas', cant: 1, usa: COSTE_TORRETA, mano: true,
     dice: `¡Torreta lista! Ponla con ${tecla('X')} en el planeta que quieras: estará como nuevo cada vez que vuelvas. Solo cabe una por planeta.` });

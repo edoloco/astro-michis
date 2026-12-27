@@ -425,8 +425,8 @@ function generarMundo2(semilla) {
     const debajo = tipo(...debajoDe(p));
     if (debajo === AGUA) continue;
     if ([naveCaida, robot, { x: pp[0], y: pp[1] }, casa, ...peces].some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
-    if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
-    arboles.push({ x: p[0], y: p[1], cd: 0 });
+    if (arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
+    arboles.push({ x: p[0], y: p[1] });
   }
   for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
@@ -462,11 +462,11 @@ function prepararLlegada(desdeGuardado) {
     ['michi', '¡Qué lindo! Hay pasto, agua y árboles... ¡Y en el lago nada un PEZ! ¡Tengo tanta hambre!'],
     ['robot', 'Tiene atmósfera y sol, así que el panel solar cargará igual. Para reparar la nave necesito HIERRO y CARBÓN.'],
     ['robot', 'Bajo tierra también hay pólvora, hojas... y LAVA. ¡No la toques o te quemarás! Y si cavas bajo un lago, el agua se escurre.'],
-    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. De los árboles puedes sacar tablas y yo te hago más.'],
+    ['robot', 'En el choque perdimos casi todo. Rescaté 2 andamios. Araña la base de los árboles hasta derribarlos: con sus tablas te hago más.'],
   ], () => aviso(desdeGuardado ? 'Busca hierro y carbón bajo tierra' : '¡Atrapa el pez del lago!', 3));
 }
 
-// ---------- agua y lava: cada celda es una partícula que cae hacia el centro ----------
+// ---------- agua y lava ----------
 // La lava cae más lento. Si la lava toca el agua, se enfría y se vuelve piedra (y el agua se evapora).
 let aguaAct = new Set(), lavaAct = new Set(), tAgua = 0, tLava = 0;
 const DIR8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -479,18 +479,7 @@ function despertarAgua(i) { // despierta el agua y la lava vecinas
     if (T[j] === AGUA) aguaAct.add(j); else if (T[j] === LAVA) lavaAct.add(j);
   }
 }
-function actualizarAgua(dt) {
-  if (aguaAct.size) {
-    tAgua += dt;
-    let pasos = 0;
-    while (tAgua >= 1 / 45 && pasos < 3) { tAgua -= 1 / 45; pasos++; aguaAct = pasoFluido(AGUA, aguaAct); }
-    if (pasos === 3) tAgua = 0;
-  } else tAgua = 0;
-  if (lavaAct.size) {
-    tLava += dt;
-    if (tLava >= 1 / 9) { tLava = 0; lavaAct = pasoFluido(LAVA, lavaAct); }
-  } else tLava = 0;
-}
+// (el movimiento de los líquidos está en liquidos.js)
 function vaciarCelda(i) { T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1; pintar(i); despertarAgua(i); }
 // lava + agua = piedra
 function enfriar(iLava, iAgua) {
@@ -499,42 +488,6 @@ function enfriar(iLava, iAgua) {
   const x = iAgua % W, y = (iAgua / W) | 0;
   for (let k = 0; k < 3; k++) particula(x, y, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, '#ebedfc', 0.6); // vapor
   if (Math.random() < 0.2) ruidoS(0.15, 0.04, 2500);
-}
-function pasoFluido(tf, act) {
-  const otro = tf === AGUA ? LAVA : AGUA, nuevo = new Set();
-  const d2 = PLANO ? i => -((i / W) | 0) : i => { const x = i % W - CX, y = ((i / W) | 0) - CY; return x * x + y * y; };
-  const lista = [...act].sort((a, b) => d2(a) - d2(b)); // primero las de más abajo
-  const guardar = (t, j) => { if (t === tf) nuevo.add(j); else if (t === otro) (tf === AGUA ? lavaAct : aguaAct).add(j); };
-  for (const i of lista) {
-    if (T[i] !== tf) continue;
-    const x = i % W, y = (i / W) | 0;
-    // ¿toca el otro fluido?
-    let mezcla = -1;
-    for (const [dx, dy] of DIR8) { if (!enMundo(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (T[j] === otro) { mezcla = j; break; } }
-    if (mezcla >= 0) { if (tf === LAVA) enfriar(i, mezcla); else enfriar(mezcla, i); continue; }
-    const gx = CX - (x + 0.5), gy = CY - (y + 0.5), r0 = PLANO ? -y : Math.hypot(gx, gy);
-    const k = PLANO ? 2 : Math.round(Math.atan2(gy, gx) / (Math.PI / 4)) & 7; // dirección hacia el centro (o hacia abajo en el mundo plano)
-    const s = Math.random() < 0.5 ? 1 : -1;
-    const cand = [k, (k + s) & 7, (k - s) & 7, (k + 2 * s) & 7, (k - 2 * s) & 7];
-    for (let c = 0; c < 5; c++) {
-      const [dx, dy] = DIR8[cand[c]], nx = x + dx, ny = y + dy;
-      if (!enMundo(nx, ny)) continue;
-      const j = idx(nx, ny), t = T[j];
-      if (t !== TUNEL && t !== VACIO) continue;
-      if (c >= 3 && (PLANO ? -ny : Math.hypot(CX - (nx + 0.5), CY - (ny + 0.5))) > r0 - 0.05) continue; // de lado solo si baja
-      T[j] = tf; colExtra[j] = colExtra[i]; vis[j] = 1;
-      T[i] = dentro[i] ? TUNEL : VACIO; vis[i] = 1;
-      pintar(i); pintar(j);
-      nuevo.add(j);
-      // despertar a los vecinos de la celda que quedó libre
-      for (let ddy = -1; ddy <= 1; ddy++) for (let ddx = -1; ddx <= 1; ddx++) {
-        if (!enMundo(x + ddx, y + ddy)) continue;
-        const v = idx(x + ddx, y + ddy); guardar(T[v], v);
-      }
-      break;
-    }
-  }
-  return nuevo;
 }
 
 // ---------- peces ----------
@@ -596,7 +549,7 @@ function dibujarAtmosfera() {
   ctx.beginPath(); ctx.arc(CX, CY, R + 170, 0, Math.PI * 2); ctx.fill();
 }
 function dibujarPlaneta2() {
-  for (const a of arboles) dibujarEnSuperficie(a.cd > 0 ? SPR.arbolPelado : SPR.arbol, a.x, a.y);
+  dibujarArboles(); // (arboles.js)
   dibujarPeces();
   dibujarNaveSuelo();
 }
@@ -615,17 +568,7 @@ function dibujarNaveSuelo() {
     }
   }
 }
-function arbolCerca() {
-  arbolSel = arboles.find(a => a.cd <= 0 && Math.hypot(a.x - gato.x, a.y - gato.y) < 12) || null;
-  return !!arbolSel;
-}
-function recogerArbol() {
-  if (!arbolSel) return;
-  arbolSel.cd = 30; inv.ramas += 2; SFX.rama();
-  aviso('+2 tablas', 1.4);
-}
 function textoPista2() {
-  for (const a of arboles) if (a.cd > 0) a.cd -= 0.25; // (se llama cada 0,25 s)
   if (!comioPez && peces.some(p => !p.comido)) return '¡Atrapa el pez del lago! Métete al agua';
   if (inv.bolsa.hierro || inv.bolsa.carbon || inv.bolsa.polvora || inv.bolsa.hojas) return 'Lleva lo que encontraste al Make-o-matic';
   if (nave.sinAlas) return `Junta ${COSTE_ALAS} de hierro: el Make-o-matic hará alas nuevas`;

@@ -413,7 +413,7 @@ function actualizarVueloLibre(dt) {
     const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f;
     avanzarNave(v, dt);
     v.tNivel = (v.tNivel || 0) + dt;
-    if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
+    if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5 && (!v.varar.barco || alCostado(v, v.varar.barco))) || v.tNivel > (v.varar.barco ? 3.5 : 2.5)) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
     if (moverAterrizaje(v, dt)) { aterrizarEnLugar(); return; }
   }
@@ -498,6 +498,7 @@ function prepararUniverso(sem) {
   reveladoSet = new Set(mapa.revelado);
   if (!mapa.revelado.length) { for (const [x, y] of mapa.ruta) revelarMapa(x, y); for (const id of mapa.visitados) revelarMapa(LUGARES[id].x, LUGARES[id].y); }
   for (const id of mapa.visitados) if (!mapa.vistos.includes(id)) mapa.vistos.push(id);
+  aplicarVidaALugares(); // los planetas terraformados (vidaplaneta.js)
 }
 function nombreGuardado(d) {
   if (d.mapa && d.mapa.nombres && d.mapa.nombres[d.lugar]) return d.mapa.nombres[d.lugar];
@@ -528,7 +529,7 @@ function continuarPartida(d) {
   }
   nave.descubierta = true;
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
-  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false, muebles: [] }, d.inv || {});
+  Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES(), d.inv || {});
   if (!inv.tablasOk) { inv.ramas = (inv.ramas || 0) + (inv.madera || 0); inv.madera = 0; inv.tablasOk = true; } // la madera de los naufragios ahora son tablas
   inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
   varado = null; ratas = []; pepitas = [];

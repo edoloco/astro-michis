@@ -28,10 +28,10 @@ function enPaleta(rgb3) { // el color de la paleta más parecido (cacheado)
 const cacheClima = {};
 function climaDe(id) {
   const L = (typeof LUGARES !== 'undefined' && LUGARES[id]) || { tipo: 'hogar' };
-  const clave = id + ':' + (L.semilla || 0) + ':' + L.tipo; // cada universo tiene sus propios planetas p0, p1...
+  const clave = id + ':' + (L.semilla || 0) + ':' + L.tipo + (L.vivo ? ':v' : ''); // cada universo tiene sus propios planetas p0, p1...
   if (cacheClima[clave]) return cacheClima[clave];
   let c;
-  if (id === 'asteroide') c = { ciclo: 'normal', periodo: 360, desfase: 0.3, eventos: [], aire: false, montanas: false };
+  if (id === 'asteroide') c = { ciclo: 'normal', periodo: 360, desfase: 0.3, eventos: [], aire: !!L.atm, montanas: false };
   else if (id === 'verde') c = { ciclo: 'normal', periodo: 300, desfase: 0.25, eventos: ['lluvia'], aire: true, montanas: true };
   else {
     const rng = mulberry32((L.semilla || 7) ^ 0x5bd1e995), T0 = TIPOS[L.tipo] || {};
@@ -48,6 +48,7 @@ function climaDe(id) {
       if (L.tipo === 'helado') quizas('nieve', 0.8);
     }
   }
+  if (L.vivo) c.eventos = ['lluvia']; // lleno de vida: ni arena ni ceniza (vidaplaneta.js)
   if (L.clima) Object.assign(c, L.clima); // los planetas de los vecinos (universo.js)
   cacheClima[clave] = c;
   return c;

@@ -121,7 +121,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 
 ## Mundo 2: el planeta verde
 
-1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: junto a un árbol pulsa **A** para sacar tablas (vuelven a crecer).
+1. Tiene **atmósfera**, **pasto**, **lagos** (el michi nada) y **árboles**: araña la base de un árbol con **A** para derribarlo y sacar tablas y fruta.
    La nave cae junto a un lago con un **pez**: ¡Michi lo atrapa y se lo come! (después aparecen más).
    El agua está hecha de partículas: si cavas bajo un lago, se escurre por los túneles.
 2. Bajo tierra hay **hierro**, **carbón**, **hojas**, **pólvora** y bolsas de **lava** (¡quema!). El núcleo vuelve a ser de obsidiana.
@@ -310,6 +310,38 @@ catnip, 2 quesos o 2 pescados.
   manteniendo **A**.
 - Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
+
+## Líquidos, baldes y botellas (`www/liquidos.js`)
+
+- El agua corre hasta el lugar más bajo y cada cuerpo de agua se nivela entero (también por túneles, como vasos
+  comunicantes): no quedan cerritos. Una película de 1 píxel sobre el suelo se seca. La lava hace lo mismo, más lento,
+  y al quedar en película se vuelve piedra. Los lagos se nivelan al generar el planeta, siempre igual para la misma semilla.
+- Make-o-matic: 1 cristal → 2 **botellas** · 3 hierro → 1 **balde**.
+- Al elegirlos en la mochila (o con **X**) se abre la vista de colocar. Encima de algo que sirva aparece el botón para
+  guardarlo; llenos, el botón para vaciarlos ahí. El balde lleva agua, lava o tierra (144 píxeles, una palada de 12 × 12);
+  la botella, agua (36 píxeles) o luciérnagas. Cada recipiente recuerda cuánto lleva.
+
+## Planetas vivos (`www/vidaplaneta.js`)
+
+- **Hierba alta** en los planetas con vida: con **A** (quieto) da hojas y vuelve a crecer.
+- **Luciérnagas** de noche cerca de la hierba alta: se cazan con una botella vacía (**X** cerca, o en la vista de colocar).
+  La botella alumbra en la mano, en el suelo o en una repisa.
+- **Terraformar**: el agua a cielo abierto cubre la tierra de pasto a su alrededor (más lejos mientras más agua), después
+  salen hierba alta y peces. Con 60 % de la superficie viva, un lugar sin aire forma su atmósfera de a poco (45 s) y se ve
+  vivo también desde el espacio. Sigue creciendo con el tiempo de juego aunque no estés. Sobre piedra no crece nada: hay
+  que llevar tierra. Los lagos de hielo de los planetas helados no cuentan.
+
+## Árboles frutales (`www/arboles.js`)
+
+- Limoneros, durazneros, manzanos y plataneros. Cada árbol se dibuja a partir de su propia semilla: no hay dos iguales.
+- Se derriban arañando la base (**A** mantenido), con la pistola láser (3 o 4 tiros), con explosivos o quitándoles el suelo.
+  Dan tablas y toda su fruta, y queda el tocón. Un disparo a una fruta la baja sin dañar el árbol.
+- La fruta vuelve a salir en el árbol (una por minuto). Se come (limón 10, durazno y manzana 20, plátano 30 de hambre), se
+  coloca como la demás comida y, de a 3, Picto-Miau la convierte en pigmento.
+- Al comer una fruta, 35 % de las veces queda su semilla. Se planta con **X**, solo en tierra, y en 5 minutos es un árbol
+  adulto con fruta (también crece mientras el michi viaja).
+- Los árboles cortados y plantados se recuerdan por planeta (`mapa.arboles`). Con la torreta de regeneración vuelven los del
+  planeta y los plantados se conservan.
 
 ## Estructura
 

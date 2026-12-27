@@ -267,10 +267,10 @@ function actualizarVueloPausado(V, dt) {
     const dx = v.x - b.x, dy = v.y - b.y, d = Math.hypot(dx, dy) || 1;
     if (b.huye) { b.x -= dx / d * 60 * dt; b.y -= dy / d * 60 * dt; if (d > 800) b.fuera = true; continue; }
     if (d < 150 && !V.barco && !V.comerciante) {
-      const [lx, ly] = aLocal(b.x, b.y);
       b.fuera = true;
-      V.encuentro = 'ratas'; V.tRatas = 0; V.llegaYa = true; V.ganado = false;
-      V.desde = [mx(lx) - 36, ly - 34];
+      V.encuentro = 'ratas'; V.ganado = false;
+      traerBarcoDeVuelo(V, b, 4); // en el mismo cuadro, para que no parpadee (ratas.js)
+      aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor();
       continue;
     }
     const ocupada = V.barco || V.comerciante, obj = ocupada && d < 170 ? 0 : 50; // espera a la vista si la nave está ocupada

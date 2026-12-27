@@ -142,6 +142,7 @@ function pintar(i) {
   else if (!vis[i]) c = COL.negro;
   else switch (t) {
     case TUNEL: c = COL.tunel[ruido[i] % 3]; break;
+    case AGUA: px[i] = colorAgua(i); sucio = true; return; // (liquidos.js)
     case TIERRA: c = MUNDO === 2 ? colExtra[i] : COL.tierra[ruido[i] & 3]; break;
     case HIERRO: { const r = ruido[i]; c = r < 120 ? COL.hierro[0] : r < 215 ? COL.hierro[1] : COL.hierro[2]; break; }
     case POLVORA: { const r = ruido[i]; c = r < 150 ? COL.polvora[0] : r < 220 ? COL.polvora[1] : COL.polvora[2]; break; }
@@ -161,7 +162,7 @@ function quitarCelda(i) {
   bid[i] = 0;
   pintar(i);
   repintarVecinas(i); // los bordes de alrededor cambian (estilo.js)
-  if (MUNDO === 2) despertarAgua(i);
+  if (MUNDO !== 3) despertarAgua(i);
 }
 
 // último punto vacío sobre la superficie en el ángulo dado
@@ -285,7 +286,7 @@ function crearRoca(cx, cy, rx, ry, rng, forzada) {
       const dc = polarDe(x, y)[0];
       if (dc > R - 9 || dc < R_NUCLEO + 4) return;
       if (Math.abs(x - CX) < 28 && y < CY - R + 55) return; // zona inicial sin rocas
-      if (x > nave.x0 - 6 && x < nave.x0 + nave.w + 6 && y > nave.y0 - 6 && y < nave.y0 + nave.h + 6) return;
+      if (MUNDO === 1 && x > nave.x0 - 6 && x < nave.x0 + nave.w + 6 && y > nave.y0 - 6 && y < nave.y0 + nave.h + 6) return; // la nave enterrada; en otros mundos no cuenta (cambiaría el planeta de una visita a otra)
       for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (tipo(xx, yy) === ROCA) return;
     }
   }
@@ -426,7 +427,8 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] });
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES()); // (arboles.js)
+  arboles = [];
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
   reiniciarMapa();
@@ -694,9 +696,10 @@ function elegirOpcion() {
   if (lista) pintarLista();
 }
 function cerrarLista() {
+  const alCerrar = lista && lista.alCerrar;
   lista = null;
   $('panel').classList.add('oculto');
-  if (estado === 'lista') { estado = 'juego'; $('hud').classList.remove('oculto'); }
+  if (estado === 'lista') { estado = 'juego'; $('hud').classList.remove('oculto'); if (alCerrar) alCerrar(); }
 }
 // al hablar, la cámara se acerca y deja al michi y al otro personaje a la izquierda
 function camaraDialogo(dt) { // en una conversación con foco (dlg.foco) la cámara se acerca y los deja sobre el cuadro de texto
@@ -913,12 +916,14 @@ const objetoAqui = k => !!OBJETOS[k] && (!OBJETOS[k].aqui || OBJETOS[k].aqui());
 const objetoUsable = k => objetoAqui(k) && OBJETOS[k].cant() > 0;
 function comerDeLaMano(k) {
   if (!(inv[k] > 0)) return;
-  inv[k]--; alimentar(COMIDAS[k].vit, COMIDAS[k].cura); SFX.comprar(); aviso(COMIDAS[k].frase, 2); // (vida.js)
+  inv[k]--; alimentar(COMIDAS[k].vit, COMIDAS[k].cura); SFX.comprar(); // (vida.js)
+  const semilla = semillaAlComer(k); // (arboles.js)
+  aviso(COMIDAS[k].frase + semilla, semilla ? 3.5 : 2);
 }
 // si lo de la mano se acabó, se toma otra cosa útil (en la nave varada primero el láser)
 function asegurarMano() {
   if (objetoUsable(inv.sel)) return true;
-  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pezCocido', 'pescado', 'catnip'] : ['andamio', 'viga', 'bomba', 'laser', 'pezCocido', 'pescado', 'queso', 'catnip'];
+  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pezCocido', 'pescado', 'catnip', ...Object.keys(ESPECIES)] : ['andamio', 'viga', 'bomba', 'laser', 'pezCocido', 'pescado', 'queso', 'catnip', ...Object.keys(ESPECIES)];
   const otro = orden.find(objetoUsable);
   if (!otro) return false;
   inv.sel = otro;
@@ -1250,6 +1255,7 @@ function explotar(bx, by, r) {
   }
   pepitasDeExplosion(sueltas, bx, by); // los minerales sobreviven a la explosión como pepitas (ratas.js)
   explosionRatas(bx, by, r);
+  if (MUNDO !== 3) explosionArboles(bx, by, r); // (arboles.js)
   explosionBichos(bx, by, r); // cucatrucas y ratas del naufragio también mueren (cucas.js)
   if (MUNDO === 3) bombaABarco(bx, by, r); // un explosivo le hace mucho más daño al barco que el láser (espacio.js)
   despertarRocas(bx, by, r);
@@ -1301,13 +1307,14 @@ function interactivo() {
   if (MUNDO === 2 && cercaVecino()) return cercaVecino(); // Constructo Cat o Picto-Miau (vecinos.js)
   if (muebleCerca()) return 'mueble'; // (construccion.js)
   if (MUNDO === 1 && cercaMesa()) return 'mesa';
-  if (MUNDO === 2 && arbolCerca()) return 'arbol';
+  if (MUNDO !== 3 && arbolCerca()) return 'arbol';
   if (MUNDO === 3 && cercaCofre()) return 'cofre';
   if (MUNDO === 3 && cercaComerciante()) return 'comerciante';
   if (MUNDO !== 3 && cercaNaufragio()) return 'naufragio'; // (espacio.js)
   if (MUNDO !== 3 && cercaMadera()) return 'madera';
   if (MUNDO !== 3 && cercaTorreta()) return 'torreta'; // (regen.js)
   if (MUNDO === 1 && inv.vitOn && cercaCasa()) return 'sillon';
+  if (MUNDO !== 3 && hierbaCerca()) return 'hierba'; // (vidaplaneta.js)
   return null;
 }
 function cartel(txt) {
@@ -1564,7 +1571,8 @@ function actualizar(dt) {
   if (pulsado.a || pulsado.menu) activarAudio();
   if (avisoT > 0) { avisoT -= dt; if (avisoT <= 0) $('aviso').classList.add('oculto'); }
   tSonidoCavar -= dt; tAvisoRoca -= dt;
-  actualizarVida(dt);
+  actualizarVida(dt); relojVida(dt); // (vidaplaneta.js)
+  relojArboles(dt); // (arboles.js)
   if (nave.descubierta && nave.carga < 100 && estado !== 'despegue' && !vuelo) { // volando, la energía es la del viaje (no se carga aparte)
     const antes = Math.floor(nave.carga);
     nave.carga = Math.min(100, nave.carga + dt * 100 / 120);
@@ -1623,7 +1631,7 @@ function actualizar(dt) {
       muerteT -= dt;
       seguirCamara(dt, gato.x, gato.y);
       actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt); actualizarPepitas(dt);
-      if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); }
+      if (MUNDO !== 3) { actualizarAgua(dt); actualizarPeces(dt); }
       if (MUNDO === 3) actualizarVarado(dt);
       if (muerteT <= 0) { if (reiniciarTrasCucas()) break; aparecerEnBase(); estado = 'juego'; trasRevivir(); } // (cucas.js)
       break;
@@ -1653,16 +1661,17 @@ function actualizar(dt) {
     case 'juego': {
       if (pulsado.pausa) { abrirPausa(); return; }
       const cerca = interactivo();
-      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: 'sacar tablas del árbol', cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', mueble: textoMueble(), torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
+      const textos = { robot: 'hablar con el Make-o-matic', mesa: 'usar la mesa de trabajo', arbol: textoArbol(), cofre: 'abrir el cofre', comerciante: 'hablar con el comerciante', sillon: 'dormir en el sillón', naufragio: 'abrir el cofre del naufragio', madera: 'sacar tablas del naufragio', constructo: 'hablar con Constructo Cat', picto: 'hablar con Picto-Miau', mueble: textoMueble(), hierba: 'cortar la hierba alta', torreta: torretaAqui() && torretaAqui().activa ? 'apagar la torreta' : 'encender la torreta' };
       if (porColocar && colocarDeMochila()) return; // (recoger.js)
       const recoger = actualizarRecoger(dt, cerca);
       cartel(cerca ? `${tecla('A')}: ${textos[cerca]}${recoger}` : recoger);
-      if (cerca && (pulsado.a || pulsado.menu)) {
-        if (cerca === 'arbol') recogerArbol();
-        else if (cerca === 'cofre') abrirCofre();
+      if (cerca === 'arbol') { if (ent.a) aranarArbol(dt); } // (arboles.js)
+      else if (cerca && (pulsado.a || pulsado.menu)) {
+        if (cerca === 'cofre') abrirCofre();
         else if (cerca === 'naufragio') abrirNaufragio();
         else if (cerca === 'madera') recogerMadera();
         else if (cerca === 'torreta') alternarTorreta();
+        else if (cerca === 'hierba') cortarHierba();
         else if (cerca === 'mueble') { usarMueble(); if (estado !== 'juego') break; }
         else if (cerca === 'constructo' || cerca === 'picto') { cartel(''); hablarVecino(cerca); break; }
         else if (cerca === 'comerciante') { cartel(''); abrirComerciante(); break; }
@@ -1671,7 +1680,7 @@ function actualizar(dt) {
       }
       if (pulsado.menu) { abrirMochila(); break; }
       if (pulsado.cambiar) cambiarObjeto();
-      gato.noCavar = !!cerca;
+      gato.noCavar = !!cerca && !(cerca === 'arbol' && cavaJuntoAlArbol());
       actualizarGato(dt);
       seguirCamara(dt, gato.x, gato.y);
       for (const r of ramas) if (!r.activa && (r.t -= dt) <= 0) r.activa = true; // vuelven a crecer
@@ -1681,10 +1690,11 @@ function actualizar(dt) {
       actualizarPepitas(dt);
       if (MUNDO !== 3) { tLaser -= dt; actualizarLaseres(dt); actualizarCucas(dt); } // (cucas.js)
       actualizarComidasSueltas(dt); // (mano.js)
+      if (MUNDO !== 3) actualizarArboles(dt); // (arboles.js)
       actualizarConstruccion(dt); // (construccion.js)
       if (avisoVecinos(dt)) break; // (vecinos.js)
       actualizarClima(dt); // día y noche, tormentas, remolinos (ambiente.js) // la pistola láser también sirve fuera de la nave
-      if (MUNDO === 2) { actualizarAgua(dt); actualizarPeces(dt); if (estado !== 'juego') break; }
+      if (MUNDO !== 3) { actualizarAgua(dt); chapuzon(); actualizarPeces(dt); actualizarVidaPlaneta(dt); if (estado !== 'juego') break; } // (liquidos.js, vidaplaneta.js)
       if (MUNDO === 3) { actualizarVarado(dt); if (estado !== 'juego') break; }
       const enNave = cercaRobot();
       if (!nave.descubierta && cercaNave() && estado === 'juego') { descubrirNave(); break; }
@@ -1752,11 +1762,12 @@ function dibujar() {
   if (vueloActivo()) { dibujarVuelo(); return; }
   // en los planetas y el asteroide: cielo con día y noche, montañas y nubes (ambiente.js)
   const conCielo = PLANO && (MUNDO === 1 || MUNDO === 2) && !['portada', 'intro', 'introEspera', 'corte'].includes(estado) && !(estado === 'dialogo' && corteT === 0 && !$('hud').offsetParent);
-  if (conCielo) dibujarCielo(); else dibujarFondo(z);
+  if (conCielo) dibujarCieloVivo(); else dibujarFondo(z);
   if (estado === 'portada') {
     if (imgTitulo.complete) ctx.drawImage(imgTitulo, Math.round((VW - 320) / 2), 0, 320, VH);
     return;
   }
+  repintarAgua(); // (liquidos.js)
   if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
   let tx = 0, ty = 0;
   if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
@@ -1779,7 +1790,7 @@ function dibujar() {
     ctx.globalAlpha = 1;
     dibujarGato();
   }
-  if (conCielo) { dibujarClima(); if (estado === 'editor') dibujarEditorMundo(); else aplicarLuz(); } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
+  if (conCielo) { dibujarClima(); if (estado === 'editor') dibujarEditorMundo(); else { luzVida(); aplicarLuz(); } } // lluvia, arena... y la luz que multiplica la escena (ambiente.js)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (conCielo) dibujarVeloClima();
   if (estado === 'durmiendo') dibujarSueno();
@@ -1801,10 +1812,13 @@ function dibujarEscena() {
   for (const b of bombas) {
     if (b.t > 0.6 || Math.floor(tiempo * 12) % 2) ctx.drawImage(SPR.bomba, Math.round(b.x - 2), Math.round(b.y - 3));
   }
+  dibujarMatas(false); // la hierba alta, detrás y delante del michi (vidaplaneta.js)
   dibujarGato();
   dibujarComidasSueltas();
+  dibujarCaidos(); // (arboles.js)
   dibujarRecoger(); // (recoger.js)
   dibujarMano(); // lo que lleva en la mano y los disparos del láser (mano.js)
+  if (MUNDO !== 3) { dibujarMatas(true); dibujarAgua(); dibujarLuciernagas(); }
   if (MUNDO === 3) dibujarEncimaVarado(); else { dibujarFachada(); dibujarFuego(); } // la fachada tapa el interior (construccion.js)
   for (const p of particulas) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
   ctx.globalAlpha = 1;
@@ -1819,9 +1833,11 @@ function dibujarTerreno() {
   if (MUNDO === 3) dibujarLejanosVarado();
   ctx.drawImage(mundoCv, 0, 0);
   if (MUNDO === 1) {
+    dibujarArboles(); // (arboles.js)
     dibujarEnSuperficie(SPR.caja, casa.x - 14, casa.y);
     dibujarEnSuperficie(SPR.mesa, mesa.x, mesa.y);
     for (const r of ramas) if (r.activa) dibujarEnSuperficie(SPR.rama, r.x, r.y);
+    dibujarPeces(); // también puede haber charcas
     dibujarNaveSuelo(); // la nave estacionada al volver al asteroide
   } else if (MUNDO === 3) dibujarVarado();
   else dibujarPlaneta2();

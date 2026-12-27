@@ -128,7 +128,7 @@ function generarUniverso(semilla) {
 }
 
 // imagen para ver un lugar de lejos
-function hacerImagenLejana(L) { return estilizarEsfera(imagenLejanaBase(L), L.r); } // sombreada como esfera (cosmos.js)
+function hacerImagenLejana(L) { return estilizarEsfera(vestirDeVida(L, imagenLejanaBase(L)), L.r); } // sombreada como esfera (cosmos.js)
 function imagenLejanaBase(L) {
   if (L.id === 'verde') return hacerPlanetaLejano(L.r);
   if (L.id === 'asteroide') return hacerAsteroideLejano(L.r);
@@ -259,8 +259,8 @@ function generarPlanetaAleatorio(L) {
   while (arboles.length < (T0.arboles || 0) && ia++ < 400) {
     const p = superficie(rng() * Math.PI * 2);
     const debajo = tipo(...debajoDe(p));
-    if (debajo === AGUA || debajo === LAVA || arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 16)) continue;
-    arboles.push({ x: p[0], y: p[1], cd: 0 });
+    if (debajo === AGUA || debajo === LAVA || arboles.some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 22)) continue;
+    arboles.push({ x: p[0], y: p[1] });
   }
   for (const p of peces) { p.x0 = p.x; p.y0 = p.y; }
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
