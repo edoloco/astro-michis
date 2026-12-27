@@ -21,7 +21,7 @@ const nombreDe = id => mapa.nombres[id] || (mapa.visitados.includes(id) || LUGAR
 function reiniciarMapa() {
   mapa = mapaNuevo(); mapa.escalables = true; lugarActual = 'asteroide'; reveladoSet = new Set();
   semillas = { asteroide: azar(), verde: azar(), universo: azar() };
-  LUGARES = generarUniverso(semillas.universo);
+  LUGARES = generarUniverso(semillas.universo); olvidarLejanos();
   revelarMapa(0, 0);
 }
 // el espacio del mapa está oscuro y se revela al pasar cerca (celdas de 250 px, radio de 700 px)
@@ -318,8 +318,8 @@ function iniciarVueloLibre() {
   mapa.ruta = []; // el mapa muestra solo el último recorrido
   const origen = lugarActual, O = LUGARES[origen];
   const lx = naveCaida ? naveCaida.x : nave.x0 + nave.w / 2, ly = naveCaida ? naveCaida.y : nave.y0 + nave.h / 2;
-  const up = arribaLocal(lx, ly), g = aEspacio(lx + up[0] * 8, ly + up[1] * 8), cam = aEspacio(camara.x, camara.y), upE = arribaEspacio(lx, ly);
-  camara.x = cam[0]; camara.y = cam[1];
+  const g = planoANave(origen, lx, ly - 8), upE = arribaEspacio(lx, ly);
+  [camara.x, camara.y] = camaraDePlano({ x: g[0], y: g[1] }, origen, camara.x, camara.y);
   camara.ang = Math.atan2(upE[0], -upE[1]); // la cámara ya mira con el suelo abajo: no gira al despegar
   if (PLANO) discoSucio = true; // desde el espacio se ve lo que cavaste
   if (MUNDO === 1 && !naveCaida) for (let i = 0; i < N; i++) if (T[i] === NAVE) quitarCelda(i);
@@ -349,24 +349,25 @@ function actualizarVueloLibre(dt) {
       ['#ffec27', '#ffa300', '#ff004d'][Math.floor(Math.random() * 3)], 0.35);
   };
   // el lugar más cercano
-  let cerca = null, dCerca = 1e9;
-  for (const id in LUGARES) { const L = LUGARES[id], d = Math.hypot(v.x - L.x, v.y - L.y) - L.r; if (d < dCerca) { dCerca = d; cerca = id; } }
-  const Lc = LUGARES[cerca], upC = [(v.x - Lc.x) / (dCerca + Lc.r), (v.y - Lc.y) / (dCerca + Lc.r)];
+  const { id: cerca, s: dCerca } = lugarCercano(v.x, v.y), Lc = LUGARES[cerca]; // (llegada.js)
   if (v.fase === 'salida') {
     // la nave se eleva sola desde el suelo
     const O = LUGARES[v.origen], d = Math.hypot(v.x - O.x, v.y - O.y), u = [(v.x - O.x) / d, (v.y - O.y) / d];
     const sp = Math.min(70, 15 + v.t * 40);
     v.vx = u[0] * sp; v.vy = u[1] * sp;
-    v.x += v.vx * dt; v.y += v.vy * dt;
+    avanzarNave(v, dt);
     fuego(1);
-    if (d > O.r + 45) v.fase = 'volar';
+    const p = perfilDe(v.origen);
+    if (formaLugar(v.origen, d - O.r).h > Math.min(90, p.alto * 0.8)) v.fase = 'volar';
   } else if (v.fase === 'volar') {
     registrarRuta(v.x, v.y);
+    let aire = 0;
     if (v.rescate) pilotoRescate(v, dt, Lc); // tras chocar con las ratas, el Make-o-matic pilotea (ratas.js)
     else {
+      aire = volarEnElAire(v, cerca, dCerca, dt);
       v.ang += clamp(Math.abs(ent.x) > 0.15 ? ent.x : ent.x + giroVolante(), -1, 1) * 3.2 * dt; // también con el giroscopio (giro.js)
       // la energía solo se gasta con los propulsores encendidos
-      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= 6 * dt; }
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= lerp(6, 2, aire) * dt; } // en el aire las alas ayudan
     }
     if (v.energia <= 0 && !v.rescate) {
       // sin energía lejos de todo: la nave queda varada hasta que el panel solar la cargue (ratas.js)
@@ -388,63 +389,47 @@ function actualizarVueloLibre(dt) {
     const sp = Math.hypot(v.vx, v.vy);
     if (sp > 130) { v.vx *= 130 / sp; v.vy *= 130 / sp; }
     v.vx *= 1 - 0.12 * dt; v.vy *= 1 - 0.12 * dt;
-    v.x += v.vx * dt; v.y += v.vy * dt;
+    avanzarNave(v, dt);
+    entrarConLaNave(v, cerca, dCerca);
     // el terreno del lugar cercano se genera al acercarse
     if (dCerca < 900 && terrenoDe !== cerca) cargarLugar(cerca);
     else if (terrenoCargado && dCerca > 1100) liberarTerreno();
-    // al llegar a un lugar, la nave aterriza sola
-    if (dCerca < 30 && terrenoDe === cerca && v.t > 2) {
-      const [lx, ly] = aLocal(v.x, v.y), p = superficie(anguloLibre(anguloDe(lx, ly))), up = arribaEspacio(p[0], p[1]), upL = arribaLocal(p[0], p[1]);
-      const rUp = Math.atan2(up[0], -up[1]);
-      const cara = Math.cos(v.ang - camara.ang) < 0 ? -1 : 1;
-      v.fase = 'aterrizaje'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y; v.a0 = v.ang;
-      const conAire = !!(LUGARES[cerca].atm || cerca === 'verde');
-      v.dest = { id: cerca, lx: p[0], ly: p[1], cara, angF: cara < 0 ? rUp + Math.PI : rUp, T: 3.5, aire: conAire }; // con atmósfera: se entra de a poco, entre nubes (cosmos.js)
-      const c = aEspacio(p[0] + upL[0] * 8, p[1] + upL[1] * 8); v.xf = c[0]; v.yf = c[1];
-      const nom = mapa.nombres[cerca] || LUGARES[cerca].nombre0;
-      aviso(conAire ? `Entrando en la atmósfera: ${nom}...` : `Aterrizando: ${nom}...`, 2.5);
-    }
-    if (dCerca < 14) { // no se atraviesan los planetas
-      v.x = Lc.x + upC[0] * (Lc.r + 14); v.y = Lc.y + upC[1] * (Lc.r + 14);
-      const vn = v.vx * upC[0] + v.vy * upC[1];
-      if (vn < 0) { v.vx -= vn * upC[0] * 1.5; v.vy -= vn * upC[1] * 1.5; }
+    // cerca del suelo, la nave se posa sola; si vas subiendo, te deja seguir
+    if (quiereAterrizar(v, cerca, desdeLugar(cerca, v.x, v.y).s)) {
+      empezarAterrizaje(v, cerca);
+      aviso(`Aterrizando: ${mapa.nombres[cerca] || Lc.nombre0}...`, 2.5);
+    } else if (dCerca < perfilDe(cerca).borde) { // no se atraviesan los planetas
+      const { a, s } = desdeLugar(cerca, v.x, v.y), falta = (terrenoDe === cerca ? alturaSuelo(a) : 0) + 14 - formaLugar(cerca, s).h;
+      if (falta > 0) {
+        moverCerca(v, cerca, 0, falta);
+        const c = Math.cos(a), n = Math.sin(a), vn = v.vx * c + v.vy * n;
+        if (vn < 0) { v.vx -= vn * c * 1.3; v.vy -= vn * n * 1.3; }
+      }
     }
   } else if (v.fase === 'nivelar') {
     // antes de quedar quieta, la nave se endereza y frena: después solo se acerca la cámara (ratas.js)
     const obj = Math.cos(v.ang) >= 0 ? 0 : Math.PI, da = ((obj - v.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     v.ang += clamp(da, -2.5 * dt, 2.5 * dt);
     const f = Math.max(0, 1 - 3 * dt); v.vx *= f; v.vy *= f;
-    v.x += v.vx * dt; v.y += v.vy * dt;
+    avanzarNave(v, dt);
     v.tNivel = (v.tNivel || 0) + dt;
     if ((Math.abs(da) < 0.02 && Math.hypot(v.vx, v.vy) < 5) || v.tNivel > 2.5) { v.ang = obj; const q = v.varar; v.varar = null; v.tNivel = 0; if (q.barco) v.barcos = v.barcos.filter(o => o !== q.barco); vararNave(q.tipo, q.barco); return; }
   } else if (v.fase === 'aterrizaje') {
-    v.t3 += dt;
-    const k = Math.min(1, v.t3 / (v.dest.T || 3)), e = k * k * (3 - 2 * k);
-    v.x = lerp(v.x0, v.xf, e); v.y = lerp(v.y0, v.yf, e);
-    const da = ((v.dest.angF - v.a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    v.ang = v.a0 + da * e;
-    if (Math.random() < 0.7) chispa(v.x, v.y + 4, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, '#c2c3c7', 0.5);
-    if (k >= 1) { aterrizarEnLugar(); return; }
+    if (moverAterrizaje(v, dt)) { aterrizarEnLugar(); return; }
   }
   actualizarBarcosVuelo(v, dt);
   if (!vuelo) return; // nos abordaron las ratas (ratas.js)
   actualizarFlotantes(v, dt, true); // nos abordaron las ratas (ratas.js)
   actualizarCampo(v, dt);
-  // cámara
-  const k = Math.min(1, dt * 8);
-  camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
-  // al aterrizar y despegar la cámara se acerca muchísimo a la nave: el planeta pasa de redondo a plano sin que se note
-  // al aterrizar la cámara llega al zoom del suelo y al despegar vuelve al del espacio (sin trucos: cerca se ve el mundo plano)
-  const zObj = v.fase === 'aterrizaje' ? ZOOM : v.fase === 'salida' ? lerp(ZOOM, 1.3, clamp((v.t - 0.6) / 2.5, 0, 1)) : 1.3;
-  camara.z = lerp(camara.z, zObj, Math.min(1, dt * (v.fase === 'aterrizaje' ? 3 : 1.5)));
-  girarCamara(dt, dCerca < 260 ? Math.atan2(upC[0], -upC[1]) : giroOn && v.fase === 'volar' ? v.ang : 0, giroOn && dCerca >= 260 ? 5 : 2); // con giroscopio la nave queda fija y gira el fondo
+  camaraDeViaje(v, dt); // (llegada.js)
 }
 
 function aterrizarEnLugar() {
   const vuelo0 = vuelo, d = vuelo.dest;
+  for (const b of vuelo.barcos || []) if (b.cae) anotarNaufragio(d.id, anguloDebajo(vuelo, d.id, b)); // los que venían cayendo quedan estrellados aquí
+  [camara.x, camara.y] = camaraAPlano(vuelo, d.id);
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
-  const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
   if (PLANO) camara.ang = 0; // en el mundo plano, arriba es arriba
   SFX.golpe(); camara.temblor = 0.3;
   const energia = vuelo0.energia;
@@ -487,51 +472,7 @@ function aterrizarEnLugar() {
 }
 
 const imgsLejanas = {};
-function dibujarVueloLibre() {
-  const v = vuelo, z = camara.z;
-  if (vistaPlana(v)) { dibujarVueloPlano(v); return; } // cerca del suelo: el planeta desenrollado (cosmos.js)
-  dibujarFondo(1);
-  if (sucio && terrenoCargado) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
-  let tx = 0, ty = 0;
-  if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.translate(VW / 2 + tx, VH / 2 + ty);
-  ctx.scale(z, z);
-  ctx.rotate(-camara.ang);
-  ctx.translate(-camara.x, -camara.y);
-  for (const id in LUGARES) {
-    const L = LUGARES[id], d = Math.hypot(v.x - L.x, v.y - L.y) - L.r;
-    if (d > 700) continue; // fuera de la pantalla
-    if (!imgsLejanas[id]) imgsLejanas[id] = hacerImagenLejana(L);
-    const im = imgsLejanas[id];
-    ctx.drawImage(im, L.x - im.width / 2, L.y - im.height / 2);
-    // de cerca se ve el terreno de verdad
-    if (terrenoCargado && terrenoDe === id) {
-      const a = 1 - clamp((d - 30) / 220, 0, 1);
-      if (a > 0) { ctx.save(); ctx.globalAlpha = a; dibujarTerrenoEspacio(); ctx.restore(); }
-    }
-  }
-  for (const a of v.ast) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
-  for (const b of v.balas) {
-    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
-    ctx.fillStyle = '#ff004d'; ctx.fillRect(-5, -1, 7, 3);
-    ctx.fillStyle = '#ffec27'; ctx.fillRect(-3, -0.5, 6, 2);
-    ctx.restore();
-  }
-  for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
-  ctx.globalAlpha = 1;
-  dibujarBarcosVuelo(v);
-  dibujarFlotantes(v); // (espacio.js)
-  dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
-  halosEspacio(v); // luces de la turbina, disparos y explosiones (cosmos.js)
-  if (mapa.destino && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {
-    const D = LUGARES[mapa.destino];
-    dibujarFlecha(v.x, v.y, Math.atan2(D.y - v.y, D.x - v.x));
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (v.fase !== 'aterrizaje') dibujarMinimapa(v); // (cosmos.js)
-}
-
+function olvidarLejanos() { for (const k in imgsLejanas) delete imgsLejanas[k]; tiras.clear(); } // (llegada.js)
 // ============================================================
 //  GUARDAR Y CONTINUAR LA PARTIDA
 // ============================================================
@@ -553,7 +494,7 @@ function guardarPartida() {
 // el universo de la partida guardada (las partidas antiguas reciben uno nuevo)
 function prepararUniverso(sem) {
   LUGARES = generarUniverso(sem.universo);
-  for (const k in imgsLejanas) delete imgsLejanas[k];
+  olvidarLejanos();
   reveladoSet = new Set(mapa.revelado);
   if (!mapa.revelado.length) { for (const [x, y] of mapa.ruta) revelarMapa(x, y); for (const id of mapa.visitados) revelarMapa(LUGARES[id].x, LUGARES[id].y); }
   for (const id of mapa.visitados) if (!mapa.vistos.includes(id)) mapa.vistos.push(id);

@@ -42,13 +42,18 @@ function hacerNebulosa() {
   x.putImageData(im, 0, 0);
   return c;
 }
+// al pasar del vuelo al suelo (o al revés) cambian las coordenadas de la cámara: el corrimiento evita que las estrellas salten
+const fondo = { modo: '', x: 0, y: 0, qx: 0, qy: 0 };
 function dibujarEspacio(z, camX = camara.x, camY = camara.y) {
+  const modo = vuelo ? 'vuelo' : MUNDO + ':' + terrenoDe;
+  if (modo !== fondo.modo) { fondo.modo = modo; fondo.x = fondo.qx - camX * z; fondo.y = fondo.qy - camY * z; }
+  const qx = fondo.qx = camX * z + fondo.x, qy = fondo.qy = camY * z + fondo.y;
   if (!nebulosaCv) nebulosaCv = hacerNebulosa();
   const n = nebulosaCv, w = n.width, h = n.height;
-  const ox = Math.round(((-camX * 0.04 * z) % w + w) % w) - w, oy = Math.round(((-camY * 0.04 * z) % h + h) % h) - h;
+  const ox = Math.round(((-qx * 0.04) % w + w) % w) - w, oy = Math.round(((-qy * 0.04) % h + h) % h) - h;
   for (let y = oy; y < VH; y += h) for (let x = ox; x < VW; x += w) ctx.drawImage(n, x, y);
   for (const [x, y, s, f] of estrellas) {
-    const sx = Math.round(((x - camX * 0.15 * z) % 400 + 400) % 400 - 40), sy = Math.round(((y - camY * 0.15 * z) % 260 + 260) % 260 - 40);
+    const sx = Math.round(((x - qx * 0.15) % 400 + 400) % 400 - 40), sy = Math.round(((y - qy * 0.15) % 260 + 260) % 260 - 40);
     const brillo = 0.5 + 0.5 * Math.sin(tiempo * 2 + f * 20);
     if (s > 1) { // estrella grande: una crucecita que titila
       ctx.fillStyle = brillo > 0.5 ? RAMP.hueso[5] : RAMP.cian[4];
@@ -224,98 +229,4 @@ function dibujarMinimapa(v) {
   punto(cx + d[0] * 2.5, cy + d[1] * 2.5, 1, RAMP.hueso[5]);
   punto(cx - d[0] * 2, cy - d[1] * 2, 1, RAMP.oro[3]);
 }
-
-// ============================================================
-//  CERCA DE UN PLANETA: SU SUPERFICIE PLANA (mundo abierto, sin cortes)
-//  Bajo cierta altura la escena deja de dibujar el planeta redondo y
-//  muestra el mundo desenrollado desde el lado por donde llegas: el suelo
-//  abajo, el cielo (o el espacio) arriba, y nubes de verdad que atraviesas.
-//  La física del vuelo sigue igual; solo cambia cómo se ve. Al cambiar, el
-//  suelo todavía está fuera de la pantalla, así que no se nota.
-// ============================================================
-const ALT_PLANO = 125;
-function alturaSobre(v) { return Math.hypot(v.x - terreno.x, v.y - terreno.y) - R; }
-function vistaPlana(v) {
-  return !!(v && v.libre && terrenoCargado && PLANO && terrenoDe && LUGARES[terrenoDe] && MUNDO !== 3 && alturaSobre(v) < ALT_PLANO);
-}
-const rotPlano = (x, y) => -(Math.atan2(y - terreno.y, x - terreno.x) + Math.PI / 2);
-function aPlanoCerca(x, y, fx) {
-  let [px, py] = espacioAPlano(x, y);
-  if (px - fx > W / 2) px -= W; else if (fx - px > W / 2) px += W;
-  return [px, py];
-}
 const rotarV = (vx, vy, a) => [vx * Math.cos(a) - vy * Math.sin(a), vx * Math.sin(a) + vy * Math.cos(a)];
-// nubes de verdad, quietas en el cielo de cada planeta con aire (entre 55 y 115 de altura)
-let nubesCielo = null, nubesCieloDe = '';
-function nubesDelCielo() {
-  const clave = terrenoDe + ':' + W;
-  if (nubesCielo && nubesCieloDe === clave) return nubesCielo;
-  nubesCieloDe = clave;
-  const rng = mulberry32(((LUGARES[terrenoDe] && LUGARES[terrenoDe].semilla) || 9) + 333), n = Math.max(8, Math.round(W / 45));
-  nubesCielo = Array.from({ length: n }, () => ({ x: rng() * W, y: CIELO - 55 - rng() * 60, esc: rng() < 0.4 ? 2 : 1, cv: hacerNube(rng), deriva: 2 + rng() * 4 }));
-  return nubesCielo;
-}
-function dibujarVueloPlano(v) {
-  const z = camara.z, aire = !!(LUGARES[terrenoDe].atm || terrenoDe === 'verde');
-  const [fx, fy] = espacioAPlano(camara.x, camara.y), camAng = camara.ang + rotPlano(camara.x, camara.y);
-  const alt = CIELO - fy; // altura de la cámara sobre el suelo (más o menos)
-  const guard = { x: camara.x, y: camara.y, ang: camara.ang };
-  camara.x = fx; camara.y = fy; camara.ang = camAng;
-  // fondo: el espacio arriba; con aire, el cielo aparece al bajar
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  dibujarEspacio(1, guard.x, guard.y);
-  if (aire) {
-    const a = clamp((ALT_PLANO - alt) / (ALT_PLANO - 45), 0, 1);
-    if (a > 0) { ctx.globalAlpha = a; dibujarCielo(); ctx.globalAlpha = 1; }
-  } else if (alt < ALT_PLANO) { // sin aire: el sol y las estrellas del cielo sin atmósfera
-    ctx.globalAlpha = clamp((ALT_PLANO - alt) / 60, 0, 1); dibujarCielo(); ctx.globalAlpha = 1;
-  }
-  if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
-  let tx = 0, ty = 0;
-  if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.translate(VW / 2 + tx, VH / 2 + ty); ctx.scale(z, z); ctx.rotate(-camAng); ctx.translate(-fx, -fy);
-  dibujarFondoNucleo(1);
-  dibujarEnvuelto(() => { dibujarTerreno(); dibujarFachada(); });
-  // lo que anda por el espacio, llevado al mundo plano
-  const P = (x, y) => aPlanoCerca(x, y, fx);
-  for (const a of v.ast) { const [px, py] = P(a.x, a.y); ctx.drawImage(a.cv, Math.round(px - a.cv.width / 2), Math.round(py - a.cv.height / 2)); }
-  for (const b of v.balas) {
-    const [px, py] = P(b.x, b.y), [bx, by] = rotarV(b.vx, b.vy, rotPlano(b.x, b.y));
-    ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(by, bx));
-    ctx.fillStyle = RAMP.rojo[3]; ctx.fillRect(-5, -1, 7, 3); ctx.fillStyle = RAMP.oro[4]; ctx.fillRect(-3, -0.5, 6, 2);
-    ctx.restore();
-  }
-  for (const p of v.part) { const [px, py] = P(p.x, p.y); ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); }
-  ctx.globalAlpha = 1;
-  const [sx, sy] = P(v.x, v.y);
-  const mapear = o => { const [px, py] = P(o.x, o.y), r = rotPlano(o.x, o.y), [vx, vy] = rotarV(o.vx || 0, o.vy || 0, r); return Object.assign({}, o, { x: px, y: py, vx, vy, giro: (o.giro || 0) + r }); };
-  const sombra = {
-    x: sx, y: sy,
-    kioscos: (v.kioscos || []).map(mapear),
-    barcos: (v.barcos || []).map(b => { const m = mapear(b); if (b.arpon) { const [ax, ay] = P(b.arpon.x, b.arpon.y); m.arpon = Object.assign({}, b.arpon, { x: ax, y: ay }); } return m; }),
-    flotantes: (v.flotantes || []).map(mapear),
-  };
-  dibujarBarcosVuelo(sombra);
-  dibujarFlotantes(sombra);
-  // nubes de verdad: se atraviesan al bajar (delante de la nave las más grandes)
-  if (aire) dibujarEnvuelto(() => {
-    for (const n of nubesDelCielo()) {
-      const x = ((n.x + tiempo * n.deriva) % W + W) % W;
-      ctx.globalAlpha = 0.9 * clamp((ALT_PLANO - alt) / 35, 0, 1); ctx.drawImage(n.cv, Math.round(x), Math.round(n.y), n.cv.width * n.esc, n.cv.height * n.esc);
-    }
-    ctx.globalAlpha = 1;
-  });
-  dibujarNaveConTripulacion(sx, sy, v.ang + rotPlano(v.x, v.y), v.giro);
-  // la misma luz que abajo en el planeta (día, noche, cuevas), que aparece a medida que bajas (ambiente.js)
-  aplicarLuz(clamp((ALT_PLANO - alt) / (ALT_PLANO - 45), 0, 1));
-  // halos de la turbina, disparos y chispas, en el mundo plano
-  halosEspacio({ part: v.part.map(p => Object.assign({}, p, { x: P(p.x, p.y)[0], y: P(p.x, p.y)[1] })), balas: v.balas.map(b => Object.assign({}, b, { x: P(b.x, b.y)[0], y: P(b.x, b.y)[1] })), tFuego: v.tFuego, x: sx, y: sy, ang: v.ang + rotPlano(v.x, v.y) });
-  if (mapa.destino && mapa.destino !== terrenoDe && v.fase === 'volar' && Math.floor(tiempo * 3) % 3) {
-    const D = LUGARES[mapa.destino];
-    dibujarFlecha(sx, sy, Math.atan2(D.y - v.y, D.x - v.x) + rotPlano(v.x, v.y));
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  camara.x = guard.x; camara.y = guard.y; camara.ang = guard.ang;
-  if (v.fase !== 'aterrizaje') dibujarMinimapa(v);
-}

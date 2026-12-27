@@ -107,16 +107,29 @@ function dibujarFlotantes(v) {
 }
 
 // ---------- un barco que llega a un planeta se estrella ----------
+function anotarNaufragio(id, a) {
+  if (!mapa.naufragios) mapa.naufragios = {};
+  const lista = mapa.naufragios[id] || (mapa.naufragios[id] = []);
+  if (lista.length < 6) lista.push({ a, abierto: false, ratas: true });
+}
+// el punto del planeta que se ve debajo de algo que anda cerca de la nave
+function anguloDebajo(v, id, b) {
+  const { a } = desdeLugar(id, v.x, v.y);
+  return a + ((b.y - v.y) * Math.cos(a) - (b.x - v.x) * Math.sin(a)) / LUGARES[id].r;
+}
 function estrellarEnPlaneta(v, b) {
+  // junto a la nave y cerca de un planeta vale la altura que se ve en la pantalla (llegada.js)
+  let cerca = null;
+  if (v === vuelo && Math.hypot(b.x - v.x, b.y - v.y) < 600) { const c = lugarCercano(v.x, v.y); if (c.s < perfilDe(c.id).crece) cerca = c.id; }
   for (const id in LUGARES) {
     const L = LUGARES[id];
-    if (Math.hypot(b.x - L.x, b.y - L.y) > L.r + 8) continue;
+    if (cerca && cerca !== id) continue;
+    const junto = cerca === id;
+    if ((junto ? alturaVista(v, id, b.x, b.y) : Math.hypot(b.x - L.x, b.y - L.y) - L.r) > 8) continue;
     b.fuera = true; b.arpon = null;
     // solo queda un naufragio de los barcos que nos venían siguiendo; los que destruimos se queman al entrar
     if (!b.abandonado) {
-      if (!mapa.naufragios) mapa.naufragios = {};
-      const lista = mapa.naufragios[id] || (mapa.naufragios[id] = []);
-      if (lista.length < 6) lista.push({ a: Math.atan2(b.y - L.y, b.x - L.x), abierto: false, ratas: true });
+      anotarNaufragio(id, junto ? anguloDebajo(v, id, b) : Math.atan2(b.y - L.y, b.x - L.x));
     }
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * Math.PI * 2, s = 10 + Math.random() * 60;
