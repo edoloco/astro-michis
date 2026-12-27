@@ -181,6 +181,8 @@ function moverAterrizaje(v, dt) {
 // ---------- la cámara ----------
 // se aleja al acercarse a un planeta (para verlo entero) y vuelve a acercarse al bajar por su atmósfera
 function camaraDeViaje(v, dt) {
+  const nueva = vidaLista();
+  if (nueva && nueva.completa && nueva.aire < 1) nueva.aire = Math.min(1, nueva.aire + dt / TIEMPO_AIRE); // el aire nuevo se sigue espesando aunque ya hayas despegado (vidaplaneta.js)
   const { id, s } = v.libre ? lugarCercano(v.x, v.y) : { id: 'verde', s: desdeLugar('verde', v.x, v.y).s };
   const { p, t, h } = formaLugar(id, s), { a } = desdeLugar(id, v.x, v.y);
   const lejos = LUGARES[id].luna ? 0.75 : 0.45, cerca = suave((p.crece + 380 - s) / 300);
@@ -202,7 +204,10 @@ function camaraDeViaje(v, dt) {
 //  DIBUJO
 // ============================================================
 // el suelo entero (con árboles, refugios y todo) en una tira, para poder curvarla; se recuerda al alejarse
-const tiras = new Map(); // id -> { cv, W, R, desde, t }
+// el terreno con lo que crece y lo que hay encima (sin el michi)
+function dibujarSueloVivo() { dibujarTerreno(); dibujarMatas(false); dibujarCaidos(); dibujarMatas(true); dibujarFachada(); } // (vidaplaneta.js, arboles.js, construccion.js)
+const tiras = new Map();
+let sueloVisto = null; // el terreno que ya se vio de cerca: al despegar no tiene que aparecer de a poco // id -> { cv, W, R, desde, t }
 // de lejos no se ve el corte de la tierra: lo que no has explorado se ve macizo, y se oscurece al acercarse
 function rellenoDe(id) {
   const T0 = TIPOS[LUGARES[id].tipo], cols = (T0 ? T0.tierra : ['#8f553b', '#965a3e', '#894f37']).map(rgb), im = new ImageData(W, H), p = new Uint32Array(im.data.buffer);
@@ -216,17 +221,17 @@ function tiraDe(id, macizo) {
   if (terrenoDe !== id || !terrenoCargado || !PLANO) return q;
   if (!q || q.T !== T) {
     if (q) tiras.delete(id);
-    q = { cv: document.createElement('canvas'), W, R, T, desde: tiempo, t: -1, relleno: rellenoDe(id) };
+    q = { cv: document.createElement('canvas'), W, R, T, desde: sueloVisto === T ? tiempo - 9 : tiempo, t: -1, relleno: rellenoDe(id) };
     q.cv.width = W; q.cv.height = H; tiras.set(id, q);
     if (tiras.size > 4) tiras.delete(tiras.keys().next().value);
   }
   if (tiempo - q.t > (macizo > 0 && macizo < 1 ? 0.05 : 0.2) || tiempo < q.t) {
     q.t = tiempo;
     if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
-    const c = q.cv.getContext('2d'), pantalla = ctx;
+    const c = q.cv.getContext('2d'), pantalla = ctx, g = [camara.x, camara.y, camara.z];
     c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, H);
-    ctx = c;
-    try { for (const o of [-W, W, 0]) { ctx.setTransform(1, 0, 0, 1, o, 0); dibujarTerreno(); dibujarFachada(); } } finally { ctx = pantalla; }
+    ctx = c; camara.x = W / 2; camara.y = H / 2; camara.z = VW / W / 2; // que nada se salte por estar fuera de la pantalla
+    try { for (const o of [-W, W, 0]) { ctx.setTransform(1, 0, 0, 1, o, 0); dibujarSueloVivo(); } } finally { ctx = pantalla; [camara.x, camara.y, camara.z] = g; }
     if (macizo > 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = macizo; c.drawImage(q.relleno, 0, 0); c.globalAlpha = 1; }
   }
   return q;
@@ -283,11 +288,23 @@ function capasDeAire(id, f, z) {
   }
   return r;
 }
+// en un lugar recién terraformado el aire todavía se está espesando (vidaplaneta.js)
+function espesorAire(id) { const v = terrenoDe === id ? vidaLista() : null; return v && v.completa ? v.aire : 1; }
+let antesDelCielo = null;
+function cieloDesdeNave(id, op) {
+  const e = espesorAire(id);
+  if (e < 1) {
+    if (!antesDelCielo) antesDelCielo = document.createElement('canvas');
+    antesDelCielo.width = VW; antesDelCielo.height = VH; antesDelCielo.getContext('2d').drawImage(cv, 0, 0);
+  }
+  dibujarCielo(op);
+  if (e < 1) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - e; ctx.drawImage(antesDelCielo, 0, 0); ctx.globalAlpha = 1; }
+}
 function pintarAire(id, f, z, vista) {
-  const plano = f.curva * vista * vista < 0.2, rad = plano ? 0 : 1 / f.curva;
+  const e = espesorAire(id), plano = f.curva * vista * vista < 0.2, rad = plano ? 0 : 1 / f.curva;
   const g = plano ? ctx.createLinearGradient(0, f.h, 0, f.h - f.capa) : ctx.createRadialGradient(0, f.h + rad, rad, 0, f.h + rad, rad + f.capa);
   capasDeAire(id, f, z).forEach(([c, alfa], i) => { // franjas lisas, como el resto del cielo
-    const col = `rgba(${c[0]},${c[1]},${c[2]},${alfa.toFixed(3)})`;
+    const col = `rgba(${c[0]},${c[1]},${c[2]},${(alfa * e).toFixed(3)})`;
     g.addColorStop(i / CAPAS_AIRE, col); g.addColorStop(Math.min(1, (i + 0.98) / CAPAS_AIRE), col);
     if (i === CAPAS_AIRE - 1) g.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
   });
@@ -325,10 +342,10 @@ function nubesDelCielo(id) {
 }
 function dibujarNubesDelCielo(id, f, a, vista) {
   if (!f.p.aire) return;
-  const n = nubesDelCielo(id), x0 = xDeAngulo2(a, n.ancho) + ANCHO_TIRA / 2, esc = f.capa / f.p.alto, luz = solDe(climaDe(id)).d;
+  const n = nubesDelCielo(id), x0 = xDeAngulo2(a, n.ancho) + ANCHO_TIRA / 2, esc = f.capa / f.p.alto, e = espesorAire(id), luz = solDe(climaDe(id)).d;
   const poner = (q, x, y, w, h) => { // de noche son oscuras y azuladas
-    ctx.globalAlpha = 0.85; ctx.drawImage(q.noche, x, y, w, h);
-    if (luz > 0) { ctx.globalAlpha = 0.95 * luz; ctx.drawImage(q.cv, x, y, w, h); }
+    ctx.globalAlpha = 0.85 * e; ctx.drawImage(q.noche, x, y, w, h);
+    if (luz > 0) { ctx.globalAlpha = 0.95 * luz * e; ctx.drawImage(q.cv, x, y, w, h); }
   };
   for (const q of n) {
     const x = (((q.x + tiempo * q.deriva - x0) % n.ancho) + n.ancho * 1.5) % n.ancho - n.ancho / 2;
@@ -349,7 +366,7 @@ function dibujarLugar(id, o, z) {
   if (f.p.aire) pintarAire(id, f, z, vista);
   const rad = f.curva ? 1 / f.curva : 1e5;
   if (f.h < vista + 100) {
-    const q = tiraDe(id, 1 - suave(f.t * 1.2)), aparece = q ? clamp((tiempo - q.desde) / 0.8, 0, 1) : 0;
+    const q = tiraDe(id, 1 - suave(f.t * 1.2)), aparece = !q ? 0 : rad > L.r * 6 ? 1 : clamp((tiempo - q.desde) / 0.8, 0, 1); // de muy cerca, la imagen lejana se vería como bloques gigantes
     const redondo = (im, alfa) => { // un dibujo del planeta visto de lejos, al tamaño que se ve ahora
       const m = rad / L.r;
       ctx.save(); ctx.globalAlpha = alfa; ctx.translate(0, f.h + rad); ctx.rotate(-a - Math.PI / 2); ctx.scale(m, m);
@@ -363,7 +380,7 @@ function dibujarLugar(id, o, z) {
     if (aparece > 0 && f.t < 1 && f.curva) redondo(sombraEsfera(L.r + 1), (1 - f.t) * aparece); // el lado de noche, mientras se ve como una esfera
     if (f.p.aire) { // el aire que hay entre la nave y el suelo lo vela
       const c = capasDeAire(id, f, z)[2][0];
-      ctx.globalAlpha = 0.12 + 0.4 * f.t; ctx.fillStyle = rgbAHex(c); rellenarCirculo(f.h, rad, vista); ctx.globalAlpha = 1;
+      ctx.globalAlpha = (0.12 + 0.4 * f.t) * espesorAire(id); ctx.fillStyle = rgbAHex(c); rellenarCirculo(f.h, rad, vista); ctx.globalAlpha = 1;
     }
   }
   dibujarNubesDelCielo(id, f, a, vista);
@@ -400,15 +417,16 @@ function dibujarViaje(v) {
   for (const k of otros) dibujarLugar(k, v, z);
   if (!v.libre) dibujarAsteroideHogar(v);
   if (plano) {
+    sueloVisto = T;
     if (f.p.aire) { ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(a + Math.PI / 2); pintarAire(id, f, z, vista); ctx.restore(); }
     if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
     const astros = suave((f.p.plano - f.h) / (f.p.plano * 0.6));
     enPlano(() => {
       ctx.save();
-      dibujarCielo({ limite: VH / 2 + (CIELO - opacoHasta(f) - camara.y) * z, astros });
+      cieloDesdeNave(id, { limite: VH / 2 + (CIELO - opacoHasta(f) - camara.y) * z, astros });
       ctx.restore();
       dibujarFondoNucleo(1);
-      dibujarEnvuelto(() => { dibujarTerreno(); dibujarFachada(); });
+      dibujarEnvuelto(() => { dibujarSueloVivo(); dibujarAgua(); });
     });
     espacio(); ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(a + Math.PI / 2); dibujarNubesDelCielo(id, f, a, vista); ctx.restore();
   }
