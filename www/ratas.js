@@ -160,7 +160,8 @@ function vararNave(tipoVarado = 'sinEnergia', barcoVuelo = null) {
   estado = 'juego';
   if (emboscada) {
     SFX.golpe(); camara.temblor = 0.6;
-    if (barcoVuelo) { const [bx, by] = aLocal(barcoVuelo.x, barcoVuelo.y); varado.desde = [espejoVarado ? 2 * CX - bx - 36 : bx - 36, by - 34]; }
+    // el barco sigue a la vista mientras habla el Make-o-matic: el diálogo detiene el juego, así que se pone ahora y no después
+    if (barcoVuelo) traerBarcoDeVuelo(varado, barcoVuelo, 1.6, true);
     decir(DIALOGOS_EMBOSCADA[Math.floor(Math.random() * DIALOGOS_EMBOSCADA.length)]);
     return;
   }
@@ -411,18 +412,30 @@ function despegarVarado() {
 const BARCO_ESC = 2;
 SPR.barcoMastiles = hacerSprite(SPRITES.barcoRatas.map((f, y) => [...f].map((c, x) => solidoBarco(x, y) ? '.' : c).join('')));
 function solidoBarco(x, y) { return y >= 20 || (y >= 15 && x >= 27); } // mástiles y velas no se pisan
+// el barco viene desde (xi, yi) y en 'dur' segundos queda pegado a la nave
+function ponerBarcoQueLlega(V, xi, yi, dur) {
+  const f = SPRITES.barcoRatas, w = f[0].length * BARCO_ESC, h = f.length * BARCO_ESC;
+  const x0 = Math.round(CX + 30), y0 = Math.round(CY + 8 - 26.5 * BARCO_ESC);
+  return V.barco = { fase: 'llega', t: 0, dur, x0, y0, x: xi, y: yi, xi, yi, w, h, celdas: [], voltear: false, cuerda: false };
+}
+// un barco del viaje pasa a ser el que nos aborda, sin moverse de donde se veía ni dejar de dibujarse
+function traerBarcoDeVuelo(V, b, dur, cuerda = false) {
+  const [lx, ly] = aLocal(b.x, b.y), im = SPR.barcoRatas;
+  const B = ponerBarcoQueLlega(V, mx(lx) - im.width, ly - im.height, dur);
+  B.voltear = (b.vx < 0) !== espejoVarado; // venía mirando al otro lado: se da vuelta mientras se acerca
+  B.cuerda = cuerda; // el arpón nos sigue teniendo enganchados
+  B.golpes = b.golpes || 0; B.semGrietas = b.semGrietas; // y conserva sus grietas
+  V.emboscada = false; V.llegaYa = false;
+}
 function actualizarVarado(dt) {
   const V = varado;
   if (!V) return;
   tLaser -= dt;
   if (V.encuentro === 'comerciante' && !V.comerciante && (V.tRatas -= dt) <= 0) llegarComerciante(); // (vida.js)
   if (V.encuentro === 'ratas' && !V.barco && (V.emboscada || V.llegaYa || nave.carga < CARGA_VARADO - 8) && (V.tRatas -= dt) <= 0) {
-    const f = SPRITES.barcoRatas, w = f[0].length * BARCO_ESC;
-    const x0 = Math.round(CX + 30), y0 = Math.round(CY + 8 - 26.5 * BARCO_ESC);
-    const [xi, yi] = V.desde || [CX + 260, CY - 220];
-    V.desde = null; V.llegaYa = false;
-    V.barco = { fase: 'llega', t: V.emboscada ? 2.4 : 0, x0, y0, x: xi, y: yi, xi, yi, w, h: f.length * BARCO_ESC, celdas: [] };
-    if (!V.emboscada) { aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor(); }
+    V.llegaYa = false;
+    ponerBarcoQueLlega(V, CX + 260, CY - 220, 4);
+    aviso('¡Se acerca un barco de ratas del espacio!', 3); SFX.temblor();
     V.emboscada = false;
   }
   actualizarVueloPausado(V, dt); // (espacio.js)
@@ -446,7 +459,7 @@ function actualizarVarado(dt) {
   const B = V.barco;
   if (B && B.fase === 'llega') {
     B.t += dt;
-    const k = Math.min(1, B.t / 4), e = k * k * (3 - 2 * k);
+    const k = Math.min(1, B.t / B.dur), e = k * k * (3 - 2 * k);
     B.x = lerp(B.xi, B.x0, e); B.y = lerp(B.yi, B.y0, e);
     if (k >= 1) atracarBarco(B);
   } else if (B && B.fase === 'atracado') {
@@ -759,7 +772,20 @@ function dibujarVarado() {
     const im = SPR.barcoRatas;
     if (B.fase === 'parte') ctx.globalAlpha = clamp(1 - (B.t - 4) / 2, 0, 1);
     const im2 = B.fase === 'atracado' ? BARCO_MASTILES_HD.cv : BARCO_HD.cv; // atracado, el casco son celdas (se pueden romper); detallado (nave.js)
+    const llega = B.fase === 'llega', cx = B.x + B.w / 2;
+    ctx.save();
+    if (llega && B.voltear) { // se da vuelta de a poco al acercarse
+      const s = -Math.cos(Math.min(1, B.t / B.dur) * Math.PI);
+      ctx.translate(mx(cx), 0); ctx.scale(Math.abs(s) < 0.08 ? 0.08 : s, 1); ctx.translate(-mx(cx), 0);
+    }
     dibujarEspejado(im2, B.x, B.y, im.width * BARCO_ESC, im.height * BARCO_ESC);
+    if (llega && B.golpes > 0) dibujarGrietas((u, w) => [mx(B.x + u * BARCO_ESC), B.y + w * BARCO_ESC], B.golpes / GOLPES_EXPLOTAR, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
+    ctx.restore();
+    if (llega && B.cuerda) { // la cuerda del arpón
+      ctx.strokeStyle = '#c2c3c7'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(mx(cx), B.y + B.h / 2); ctx.lineTo(CX, CY); ctx.stroke();
+      ctx.fillStyle = '#ffec27'; ctx.fillRect(CX - 1, CY - 1, 3, 3);
+    }
     ctx.globalAlpha = 1;
   }
   if (V.cofre && V.cofre.flota) ctx.drawImage(SPR.cofre, Math.round(V.cofre.x - 5), Math.round(V.cofre.y - 3));
@@ -785,7 +811,8 @@ function dibujarEncimaVarado() {
   }
   dibujarBalasRata(); // (cucas.js)
   { const B = varado.barco; // el barco atracado se va agrietando con los disparos
-    if (B && B.fase === 'atracado' && B.danio > 0) dibujarGrietas((u, w) => [mx(B.x0 + u * BARCO_ESC), B.y0 + w * BARCO_ESC], B.danio / DANIO_BARCO_ATRACADO, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
+    const roto = B && Math.max(B.danio / DANIO_BARCO_ATRACADO, (B.golpes || 0) / GOLPES_EXPLOTAR); // también lo que ya le pegaste en vuelo
+    if (B && B.fase === 'atracado' && roto > 0) dibujarGrietas((u, w) => [mx(B.x0 + u * BARCO_ESC), B.y0 + w * BARCO_ESC], roto, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
   }
   dibujarAlasRobadas(); // (alas.js)
   for (const p of restos) {
@@ -828,7 +855,12 @@ function actualizarBarcosVuelo(v, dt) {
   }
   for (const b of v.barcos) {
     const dx = v.x - b.x, dy = v.y - b.y, d = Math.hypot(dx, dy) || 1;
-    if (balasABarco(v, b)) continue; // explotó (espacio.js)
+    const engancha = v.fase === 'nivelar' && v.varar && v.varar.barco === b;
+    if (balasABarco(v, b)) { // explotó (espacio.js)
+      if (engancha) { v.fase = 'volar'; v.varar = null; } // sin barco ya no hay abordaje
+      continue;
+    }
+    if (engancha) { ponerseAlCostado(v, b, dt); continue; }
     if (estrellarEnPlaneta(v, b)) continue;
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
     if (b.pelea && peleaConCucas(v, b, dt)) continue; // está peleando con las cucatrucas de un planeta (cucas.js)
@@ -889,6 +921,15 @@ function actualizarArpon(v, b, d, dt) {
 function emboscar(v, b) {
   pedirVarado(v, 'emboscada', b);
 }
+// el barco que nos enganchó se acomoda al costado mientras la nave frena: así se ven los dos cuando habla el Make-o-matic
+function sitioAlCostado(v) { const lado = Math.cos(v.ang) >= 0 ? 1 : -1; return [v.x + 72 * lado, v.y - 11, lado]; }
+function ponerseAlCostado(v, b, dt) {
+  const [sx, sy, lado] = sitioAlCostado(v), dx = sx - b.x, dy = sy - b.y, d = Math.hypot(dx, dy), paso = Math.min(d, Math.max(12, Math.min(95, d * 4)) * dt);
+  if (d > 0) { b.x += dx / d * paso; b.y += dy / d * paso; }
+  b.vx = lado; b.vy = 0; b.blanco -= dt;
+  if (b.arpon) { b.arpon.x = v.x; b.arpon.y = v.y; }
+}
+function alCostado(v, b) { const [sx, sy] = sitioAlCostado(v); return Math.hypot(sx - b.x, sy - b.y) < 3; }
 // la nave se endereza y frena en el mismo espacio; al terminar queda varada (fase 'nivelar' en capitulo3.js)
 function pedirVarado(v, tipo, barco = null) {
   if (v.fase === 'nivelar') return;
