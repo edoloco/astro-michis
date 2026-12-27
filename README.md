@@ -344,6 +344,16 @@ catnip, 2 quesos o 2 pescados.
 - Los árboles cortados y plantados se recuerdan por planeta (`mapa.arboles`). Con la torreta de regeneración vuelven los del
   planeta y los plantados se conservan.
 
+## Naves de cucatrucas y litium-max (`www/cucanave.js`)
+
+- Cruzan el espacio sin acercarse a ti (siempre llegan desde más allá de lo que muestra la cámara). A veces vienen peleando con
+  un barco de ratas: si lo revientan, se comen a las ratas que quedan flotando.
+- Si les das con el láser se detienen y sale la tripulación (3 o 4). Se pelea volando, o frenando para enfrentarlas sobre la
+  nave con la pistola. Si te alejas o entras a un planeta, vuelven a su nave.
+- Al vencerlas dejan un **huevo de cucatruca** y entre 60 y 90 de **litium-max**. Su nave aguanta 14 disparos.
+- El litium-max también está en vetas escasas de asteroides de roca y algunas lunas (cada píxel vale 1).
+- Con **1000 de litium-max** el Make-o-matic mejora la batería: volar y disparar gastan 1,5 veces menos (la barra se ve verde).
+
 ## Estructura
 
 - `www/` — el juego (HTML + JavaScript, sin dependencias). `juego.js` tiene la lógica principal, `plano.js` los planetas desenrollados, `capitulo2.js` el viaje y el planeta verde, `universo.js` el generador de planetas y asteroides, `capitulo3.js` el mapa GPS, los viajes libres y el guardado, `ratas.js` la nave varada y las ratas del espacio, `vida.js` la vitalidad, el catnip y los comerciantes, `espacio.js` los barcos que explotan, lo que flota en el espacio y los naufragios, `sprites.js` los dibujos en píxeles.

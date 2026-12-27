@@ -266,5 +266,6 @@ function generarPlanetaAleatorio(L) {
   peces = peces.filter(p => tipo(Math.floor(p.x), Math.floor(p.y)) === AGUA);
   casa.x = Math.round(CX); casa.y = superficie(-Math.PI / 2)[1];
   if (L.vecino) decorarVecino(L); // (vecinos.js)
+  sembrarLitio(L); // (cucanave.js)
   for (let i = 0; i < N; i++) pintar(i);
 }

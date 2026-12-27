@@ -414,6 +414,7 @@ function calcularLuz() {
       luzSol[k] = cielo ? 1 : 0;
       luzR[k] = luzG[k] = luzB[k] = 0;
       if (t === LAVA) { luzR[k] = 1; luzG[k] = 0.5; luzB[k] = 0.2; }
+      else if (t === CRISTAL && esLitio(idx(wx, wy))) { luzR[k] = 0.25; luzG[k] = 0.5; luzB[k] = 0.15; } // (cucanave.js)
       else if (t === CRISTAL) { luzR[k] = 0.2; luzG[k] = 0.44; luzB[k] = 0.42; }
       const lc = capas ? luzConstruccion(envolverX(wx), wy) : 0; // fachada al aire libre, interior en penumbra (construccion.js)
       if (lc === 1) luzSol[k] = 1;

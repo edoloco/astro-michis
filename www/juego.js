@@ -415,7 +415,7 @@ function dibujarExterior(rng) {
 let estado = 'portada';
 let tiempo = 0;
 const gato = { x: 0, y: 0, vx: 0, vy: 0, vt: 0, vu: 0, mira: [0, 1], miraLocal: [0, 1], ang: 0, suelo: false, enEsc: false, vivo: true, anim: 0, cavando: 0, visible: true, rot: 0 };
-const inv = { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
+const inv = { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0 };
 const camara = { x: CX, y: CY, z: 1, ang: 0, temblor: 0 };
 let particulas = [], bombas = [];
 let estrellas = [];
@@ -427,7 +427,7 @@ const RAPIDEZ = 40, GRAV = 150, SALTO = 66, ZOOM = 2, ZOOM_CAVAR = 4, ZOOM_CAMBI
 
 function nuevaPartida() {
   generarMundo((Math.random() * 1e9) | 0);
-  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES()); // (arboles.js)
+  Object.assign(inv, { bolsa: { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0 }, hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0, fibra: 0, papel: 0, pxCarbon: 0, pxHojas: 0, vigas: 0, bombas: 0, ramas: 0, cuerda: 0, andamios: 0, sel: 'andamio', pxHierro: 0, pxPolvora: 0, vit: 100, vitOn: false, pescado: 0, queso: 0, catnip: 0, catnipT: 0, salud: 10, hambre0: 0, huevo: 0, leche: 0, madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: true, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES()); // (arboles.js)
   arboles = [];
   vistos = {};
   nave.rotaLibre = false; nave.sinAlas = false; varado = null; ratas = []; pepitas = [];
@@ -1017,8 +1017,10 @@ function ponerAndamio() {
 // cada 9 píxeles de mineral forman 1 unidad en la mochila
 const PX_MINERAL = { [HIERRO]: 'hierro', [POLVORA]: 'polvora', [CARBON]: 'carbon', [HOJAS]: 'hojas', [CRISTAL]: 'cristal' };
 const pxDe = {};
-function sumarMineral(t) { const k = PX_MINERAL[t]; if (k) pxDe[k] = (pxDe[k] || 0) + 1; }
+function sumarMineral(i) { const k = mineralEn(i); // (cucanave.js)
+  if (k) pxDe[k] = (pxDe[k] || 0) + 1; }
 function convertirMinerales() {
+  if (pxDe.litio > 0) { sumarLitio(pxDe.litio); pxDe.litio = 0; } // cada píxel vale 1 (cucanave.js)
   for (const k in pxDe) {
     while (pxDe[k] >= 9) {
       pxDe[k] -= 9; inv.bolsa[k] = (inv.bolsa[k] || 0) + 1;
@@ -1036,7 +1038,7 @@ function morder(bx, by, r) {
     if (!enMundo(x, y) || Math.hypot(x + 0.5 - bx, y + 0.5 - by) > r) continue;
     const i = idx(x, y), t = T[i];
     if (cavable(t)) {
-      sumarMineral(t);
+      sumarMineral(i);
       vis[i] = 1;
       quitarCelda(i);
       quitadas++;
@@ -1098,7 +1100,7 @@ function morderBloque(bx, by) {
     const i = idx(x, y), t = T[i];
     if (t === VACIO || bloqueDe(x, y) !== id) continue;
     if (cavable(t)) {
-      sumarMineral(t); vis[i] = 1; quitarCelda(i); quitadas++;
+      sumarMineral(i); vis[i] = 1; quitarCelda(i); quitadas++;
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
       if (Math.random() < 0.08) particula(x, y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, t === HIERRO ? '#d98b5a' : '#8f553b', 0.4);
     } else if (t === ROCA && vis[i]) roca = true;
@@ -1119,7 +1121,7 @@ function limpiarMigas(xa, ya, xb, yb) {
       if (!cavable(T[i])) continue;
       const fina = (!lleno(x, y - 1) && !lleno(x, y + 1)) || (!lleno(x - 1, y) && !lleno(x + 1, y));
       if (!fina) continue;
-      sumarMineral(T[i]); vis[i] = 1; quitarCelda(i); cambio = true;
+      sumarMineral(i); vis[i] = 1; quitarCelda(i); cambio = true;
     }
     if (!cambio) break;
   }
@@ -1250,7 +1252,7 @@ function explotar(bx, by, r) {
     vis[i] = 1;
     if (t === NAVE || t === NUCLEO) { pintar(i); continue; }
     if (t === ROCA) { rotas.add(bid[i]); continue; }
-    if (PX_MINERAL[t]) sueltas.push([x, y, PX_MINERAL[t]]);
+    if (PX_MINERAL[t]) sueltas.push([x, y, mineralEn(i)]);
     if (t >= TIERRA) quitarCelda(i); else pintar(i);
   }
   pepitasDeExplosion(sueltas, bx, by); // los minerales sobreviven a la explosión como pepitas (ratas.js)
@@ -1332,7 +1334,7 @@ function cambiarObjeto() {
 function cercaMesa() { return Math.hypot(gato.x - mesa.x, gato.y - (mesa.y - 4)) < 14; }
 function cercaCasa() { return Math.hypot(gato.x - (casa.x - 8), gato.y - casa.y) < 16; }
 
-const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro' };
+const MATERIALES = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro', litio: 'litium-max' };
 function guardarMochila(donde) {
   const p = inv.bolsa, partes = [];
   for (const k in MATERIALES) if (p[k]) { partes.push(`${p[k]} ${MATERIALES[k]}`); inv[k] = (inv[k] || 0) + p[k]; p[k] = 0; }
