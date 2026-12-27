@@ -38,9 +38,6 @@ const SPRITES = {
   mesa: ['..t....kk...', '..tt..k..k..', 'mmmmmmmmmmmm', 'NnnnnnnnnnnN', '.N........N.', '.N.mmmmmm.N.', '.N........N.'],
   // Destello de carga sobre el panel
   chispa: ['y', '.', '.', '.', '.', '.', '.', '.'],
-  // Árbol del planeta verde (y sin ramas, mientras vuelven a crecer)
-  arbol: ['...vvvv...', '.vvvVvvvv.', 'vvVvvvvVvv', 'vvvvvVvvvv', '.vVvvvvvV.', '..vvnnvv..', '....nN....', '....nN....', '....nN....', '...nnNN...'],
-  arbolPelado: ['..........', '..........', '...vvvv...', '..vvVvvv..', '...vvvv...', '.....n....', '....nN....', '....nN....', '....nN....', '...nnNN...'],
   // Pez del lago (mira a la izquierda)
   pez: ['.ooo..o', 'okoooOo', '.ooo..o'],
   // Ratas del espacio con casco (dibujo de la docente; miran a la izquierda)
