@@ -11,7 +11,7 @@ let T0base = null, baseDe = null, baseMapa = null, rocas0 = [];
 const CON_COLOR = t => t !== VACIO && t !== TUNEL && t !== TIERRA && t !== AGUA; // celdas puestas que guardan su color
 
 // justo después de generar un lugar: se recuerda cómo era y se le aplica lo que le hiciste
-function restaurarCambios(id) { asentarFluidos(); restaurarTerreno(id); restaurarConstrucciones(id); restaurarArboles(id); prepararVida(id); } // (construccion.js)
+function restaurarCambios(id) { asentarFluidos(); restaurarTerreno(id); restaurarConstrucciones(id); restaurarArboles(id); prepararNapas(id); ralearPeces(id); prepararVida(id); } // (construccion.js)
 function restaurarTerreno(id) {
   T0base = T.slice(); baseDe = id; baseMapa = mapa;
   rocas0 = rocas.map(b => [b.ox, b.oy]);
@@ -60,11 +60,11 @@ function anotarCambios() {
   if (!mapa.cambios) mapa.cambios = {};
   const tor = torretaDe(id);
   if (tor && tor.activa) { delete mapa.cambios[id]; return; } // igual se va a regenerar
-  const partes = [];
+  const partes = [], ocultas = napasOcultas(); // (lluvia.js)
   let ult = 0;
   for (let i = 0; i < T.length; i++) {
     const t = T[i] > CRISTAL ? (dentro[i] ? TUNEL : VACIO) : T[i];
-    if (t === T0base[i] || t === ROCA) continue; // las rocas se anotan aparte
+    if (t === T0base[i] || t === ROCA || ocultas.has(i)) continue; // las rocas se anotan aparte
     partes.push((i - ult).toString(36) + '.' + t.toString(36) + (CON_COLOR(t) ? '.' + (colExtra[i] >>> 0).toString(36) : ''));
     ult = i;
   }

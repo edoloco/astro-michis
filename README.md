@@ -322,6 +322,14 @@ catnip, 2 quesos o 2 pescados.
   guardarlo; llenos, el botón para vaciarlos ahí. El balde lleva agua, lava o tierra (144 píxeles, una palada de 12 × 12);
   la botella, agua (36 píxeles) o luciérnagas. Cada recipiente recuerda cuánto lleva.
 
+## Lluvia y napas (`www/lluvia.js`)
+
+- La lluvia llena lo construido (madera, metal o vidrio) que sea hueco, no tenga techo y tenga piso, justo hasta el borde.
+  Si el piso es de tierra, la tierra se bebe el agua. Los lagos no suben.
+- La tierra absorbe la lluvia y la junta en **napas**: pozos de agua escondidos en el interior, solo donde llueve. Crecen con
+  cada lluvia hasta que alguien los abre. Se guardan en `mapa.napas`.
+- Peces: 4 como máximo por planeta y uno por charca nueva. Al sacar uno, tarda 5 minutos de juego en volver.
+
 ## Planetas vivos (`www/vidaplaneta.js`)
 
 - **Hierba alta** en los planetas con vida: con **A** (quieto) da hojas y vuelve a crecer.

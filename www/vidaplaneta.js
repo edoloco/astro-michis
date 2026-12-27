@@ -62,7 +62,7 @@ function prepararVida(id) {
       for (let k = 0; k < n && x < W; k++, x++) { const y = sueloAbierto(x); if (y >= 0 && ES_TIERRA(T[idx(x, y)])) { verdes[x] = 1; pintarVerde(x, y); } }
     }
     for (const c of g.h || []) { const y = sueloAbierto(c); if (y >= 0 && T[idx(c, y)] === PASTO && !hayMata(v, c, 1)) v.matas.push(nuevaMata(c, y, 1, true)); }
-    for (const [px0, py0] of g.p || []) if (tipo(Math.floor(px0), Math.floor(py0)) === AGUA) ponerPez(v, px0, py0);
+    for (const [px0, py0] of g.p || []) if (tipo(Math.floor(px0), Math.floor(py0)) === AGUA && peces.length < MAX_PECES && !peces.some(p => Math.abs(difX(p.x0, px0)) < 20)) { ponerPez(v, px0, py0); faltaPez(peces[peces.length - 1], (mapa.pescados && mapa.pescados[id]) || {}); }
   }
   revisarSuperficie(v);
   const pasos = g ? Math.min(900, Math.floor((mapa.tVida || 0) - (g.t || 0))) : 0; // lo que creció mientras no estabas
@@ -97,7 +97,8 @@ function revisarSuperficie(v) {
     const y = sueloAbierto(x), i = y < 0 ? -1 : idx(x, y), t = y < 0 ? -1 : T[i];
     if (t === AGUA && !(helado && T0base && T0base[i] === AGUA && T0base.length === N)) { // los lagos de hielo no cuentan
       let n = 0; while (n < 40 && T[i + n * W] === AGUA) n++;
-      if (!act) cs.push(act = { x0: x, x1: x, n: 0, prof: 0, xp: x, y });
+      if (!act) cs.push(act = { x0: x, x1: x, n: 0, prof: 0, xp: x, y, suelo: false });
+      if (!esConstruido(T[i + n * W])) act.suelo = true;
       act.x1 = x; act.n += n; if (n > act.prof) { act.prof = n; act.xp = x; act.y = y; }
       vivas++;
     } else {
@@ -106,8 +107,8 @@ function revisarSuperficie(v) {
       if (v.verdes[x]) vivas++;
     }
   }
-  if (cs.length > 1 && cs[0].x0 === 0 && cs[cs.length - 1].x1 === W - 1) { const u = cs.pop(), p = cs[0]; p.x0 = u.x0 - W; p.n += u.n; if (u.prof > p.prof) { p.prof = u.prof; p.xp = u.xp; p.y = u.y; } } // la que cruza el borde
-  v.charcas = cs.filter(c => c.n >= 16 && c.prof >= 2);
+  if (cs.length > 1 && cs[0].x0 === 0 && cs[cs.length - 1].x1 === W - 1) { const u = cs.pop(), p = cs[0]; p.x0 = u.x0 - W; p.n += u.n; p.suelo = p.suelo || u.suelo; if (u.prof > p.prof) { p.prof = u.prof; p.xp = u.xp; p.y = u.y; } } // la que cruza el borde
+  v.charcas = cs.filter(c => c.suelo && c.n >= 16 && c.prof >= 2); // el agua de un estanque construido no toca la tierra: no da vida
   v.frac = vivas / W;
   v.matas = v.matas.filter(m => { const y = sueloAbierto(m.x); if (y < 0 || T[idx(m.x, y)] !== PASTO || Math.abs(y - m.y) > 6) return false; m.y = y; return true; });
 }
@@ -134,9 +135,9 @@ function crecerVida(v, callado) { // un paso por segundo
       if (y >= 0 && v.verdes[x] && hash2(x >> 4, 77) > 0.4 && T[idx(x, y)] === PASTO && !hayMata(v, x, 3) && v.matas.length < W / 9) v.matas.push(nuevaMata(x, y, callado ? 1 : 0, true));
     }
     // los peces llegan cuando la orilla ya está viva
-    if (c.n >= 60 && c.prof >= 4 && Math.random() < 0.02) {
-      const orilla = [c.x0 - 3, c.x1 + 3].some(x => v.verdes[envolverX(x)]), hay = peces.filter(p => difX(p.x0, c.x0) >= -2 && difX(p.x0, c.x0) <= c.x1 - c.x0 + 2).length;
-      if (orilla && hay < Math.min(3, Math.ceil(c.n / 150))) {
+    if (c.n >= 120 && c.prof >= 5 && peces.length < MAX_PECES && Math.random() < 0.003) {
+      const orilla = [c.x0 - 3, c.x1 + 3].some(x => v.verdes[envolverX(x)]), hay = peces.some(p => envolverX(p.x0 - c.x0 + 2) <= c.x1 - c.x0 + 4); // uno por charca
+      if (orilla && !hay) {
         ponerPez(v, c.xp + 0.5, c.y + Math.floor(c.prof / 2) + 0.5);
         if (!callado && Math.abs(difX(c.xp, gato.x)) < 120) { aviso('¡Llegó un pez a la charca!', 2.5); for (let k = 0; k < 8; k++) particula(c.xp, c.y - 1, (Math.random() - 0.5) * 30, -20 - Math.random() * 20, RAMP.azul[4], 0.5); }
       }
