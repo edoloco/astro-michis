@@ -491,6 +491,21 @@ function enfriar(iLava, iAgua) {
 }
 
 // ---------- peces ----------
+const MAX_PECES = 4;       // en todo un planeta
+const VUELVE_PEZ = 300;    // segundos de juego hasta que aparece otro en el mismo lugar
+function ralearPeces(id) { // no todos los lagos tienen pez (el primero, junto a la nave estrellada, siempre)
+  const n = peces.length, quedan = Math.min(3, Math.ceil(n / 2)), idos = (mapa.pescados && mapa.pescados[id]) || {};
+  peces = peces.filter((p, k) => Math.floor(k * quedan / n) !== Math.floor((k - 1) * quedan / n));
+  for (const p of peces) faltaPez(p, idos);
+}
+function faltaPez(p, idos) { const falta = (idos[Math.round(p.x0)] || 0) - (mapa.tVida || 0); if (falta > 0) { p.comido = true; p.espera = falta; } }
+function pezSeFue(p) { // comido o cocinado: se recuerda aunque te vayas del planeta
+  p.comido = true; p.espera = VUELVE_PEZ;
+  if (!terrenoDe) return;
+  const t = mapa.tVida || 0, todos = mapa.pescados = mapa.pescados || {}, idos = todos[terrenoDe] = todos[terrenoDe] || {};
+  for (const k in idos) if (idos[k] <= t) delete idos[k];
+  idos[Math.round(p.x0)] = Math.round(t + VUELVE_PEZ);
+}
 function actualizarPeces(dt) {
   for (const p of peces) {
     if (p.comido) { // vuelve a aparecer un pez después de un rato
@@ -512,7 +527,7 @@ function actualizarPeces(dt) {
   }
 }
 function comerPez(p) {
-  p.comido = true; p.espera = 90;
+  pezSeFue(p);
   SFX.comprar();
   alimentar(35); // la primera comida enciende la barra de vitalidad (vida.js)
   for (let k = 0; k < 16; k++) particula(p.x, p.y, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, k % 2 ? '#ffa300' : '#29adff', 0.7);
