@@ -28,6 +28,7 @@ const DIBUJO_ITEM = {
   mapa: [['gris', 'hierba', 'rojo'], ['kkkkkkkkkkkk', 'k4444444443k', 'k4000000003k', 'k40CD000003k', 'k40CC500003k', 'k4000050003k', 'k400000dd03k', 'k400000cd03k', 'k4000000003k', 'k3333333333k', 'kkkkkkkkkkkk']],
   caldero: [['gris', 'cian'], ['...D....C...', '.....D......', '..C....D.C..', '.kkkkkkkkkk.', 'k4CDDCDDCD2k', '.kkkkkkkkkk.', '.k43333332k.', 'k4433333322k', 'k4333333322k', 'k4333333222k', '.k43333222k.', '..kkkkkkkk..', '..k3k..k2k..']],
 };
+DIBUJO_ITEM.litio = [['hierba', 'oro', 'hueso'], ['.kkk.', 'kkckk', 'k244k', 'k2D4k', 'k2D2k', 'k222k', 'kkkkk']]; // la pila del dibujo
 const BLOQUE_PX = ['kkkkkkkkkk', 'k54k44k54k', 'k43k43k43k', 'kkkkkkkkkk', 'k44k54k44k', 'k43k43k43k', 'kkkkkkkkkk', 'k54k44k44k', 'k43k43k43k', 'kkkkkkkkkk'];
 DIBUJO_ITEM.madera = [['madera'], BLOQUE_PX]; DIBUJO_ITEM.metal = [['piedra'], BLOQUE_PX]; DIBUJO_ITEM.vidrio = [['azul'], BLOQUE_PX];
 const FRASCO = ['..kkkk..', '..k43k..', '.kkkkkk.', 'k5####4k', 'k######k', 'k######k', 'k######k', '.kkkkkk.'];
@@ -65,15 +66,15 @@ function htmlIcono(id, lado = 14) { // píxeles enteros mientras quepa en el lad
 // ---------- nombres y para qué sirve cada cosa ----------
 // fibra que rinde cada tabla y cada hoja, y la que lleva una cuerda (también en la mesa de trabajo)
 const FIBRA_TABLA = 3, FIBRA_HOJA = 2, FIBRA_CUERDA = 3;
-const NOMBRE_ITEM = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro', ramas: 'tablas', cuerda: 'cuerda', fibra: 'fibra vegetal', papel: 'papel',
+const NOMBRE_ITEM = { hierro: 'hierro', polvora: 'pólvora', carbon: 'carbón', hojas: 'hojas', cristal: 'cristal', oro: 'oro', litio: 'litium-max', ramas: 'tablas', cuerda: 'cuerda', fibra: 'fibra vegetal', papel: 'papel',
   madera: 'píxeles de madera', metal: 'píxeles de metal', vidrio: 'píxeles de vidrio', huevo: 'huevo de cucatruca', mineral: 'minerales de cualquier tipo' };
 const USO_ITEM = {
   andamio: 'Se apila para subir.', viga: 'Sostiene las rocas que tiemblan.', bomba: 'Rompe rocas. ¡Aléjate!', laser: 'Contra ratas, cucatrucas y asteroides.', queso: 'Se come. En la nave, atrae a las ratas.',
   pescado: 'Se come: +35 de hambre.', pezCocido: 'Se come: +60 de hambre.', leche: 'Llena el hambre y la vida.', catnip: 'Gravedad lunar por 2 minutos.', torreta: 'Renueva el planeta en cada visita.',
-  ramas: 'Para fibra, andamios y madera de construir.', cuerda: 'Para andamios y torretas.', huevo: 'El comerciante lo cambia por leche.', oro: 'Lo aceptan el comerciante y Picto-Miau.',
+  ramas: 'Para fibra, andamios y madera de construir.', cuerda: 'Para andamios y torretas.', huevo: 'El comerciante lo cambia por leche.', litio: 'Con 1000, el Make-o-matic mejora la batería de la nave.', oro: 'Lo aceptan el comerciante y Picto-Miau.',
   madera: 'Para construir.', metal: 'Para construir.', vidrio: 'Para construir.', fibra: 'Para cuerda, papel y para reparar el casco.', papel: 'Todavía no tiene uso.',
 };
-const DONDE_ITEM = { hierro: 'El hierro está bajo tierra.', polvora: 'La pólvora suele estar en lo profundo.', carbon: 'El carbón está bajo tierra, en los planetas.', hojas: 'Las hojas están bajo tierra, en los planetas con vida.', cristal: 'El cristal está en asteroides de cristal y en ruinas.',
+const DONDE_ITEM = { litio: 'El litium-max lo traen las naves de cucatrucas y hay un poco en asteroides de roca y lunas.', hierro: 'El hierro está bajo tierra.', polvora: 'La pólvora suele estar en lo profundo.', carbon: 'El carbón está bajo tierra, en los planetas.', hojas: 'Las hojas están bajo tierra, en los planetas con vida.', cristal: 'El cristal está en asteroides de cristal y en ruinas.',
   ramas: 'Las tablas salen de ramitas, árboles y naufragios.', cuerda: `La cuerda la hago con ${FIBRA_CUERDA} fibras.`, fibra: 'La fibra la hago con tablas o con hojas.', mineral: 'Sirven hierro, pólvora, carbón, hojas y cristal.' };
 const mayus = t => t[0].toUpperCase() + t.slice(1);
 const nombreItem = id => OBJETOS[id] ? OBJETOS[id].nombre : id.startsWith('pig:') ? PIGMENTOS.find(p => p.id === id.slice(4)).nombre : mayus(NOMBRE_ITEM[id] || id);
@@ -279,6 +280,8 @@ function recetas() {
     rs.push({ id: 'botella', n: 'Botellas', ico: 'botella', a: 'botella', cant: 2, usa: { cristal: 1 }, serie: true, mano: true }); // (liquidos.js)
     rs.push({ id: 'balde', n: 'Balde', ico: 'balde', a: 'balde', cant: 1, usa: { hierro: 3 }, mano: true });
   }
+  if (viaja && mapa.vioLitio && !mapa.bateriaLitio) rs.push({ id: 'bateria', n: 'Batería de litium-max', ico: 'litio', usa: { litio: LITIO_BATERIA }, hacer: () => { mapa.bateriaLitio = true; }, // (cucanave.js)
+    dice: '¡Batería de litium-max instalada! Cada carga rinde un 50 % más: volar y disparar gasta menos energía.' });
   if (MUNDO !== 3 && viaja) rs.push({ id: 'torreta', n: 'Torreta de regeneración', ico: 'torreta', a: 'torretas', cant: 1, usa: COSTE_TORRETA, mano: true,
     dice: `¡Torreta lista! Ponla con ${tecla('X')} en el planeta que quieras: estará como nuevo cada vez que vuelvas. Solo cabe una por planeta.` });
   if (mapa.construir) for (const [de, a] of [['ramas', 'madera'], ['hierro', 'metal'], ['cristal', 'vidrio']]) rs.push({ id: 'px-' + a, n: 'Píxeles de ' + a, ico: a, a, cant: 9, usa: { [de]: 1 }, serie: true });
@@ -303,6 +306,7 @@ function transmutar(r, veces) {
 // ============================================================
 const MATERIALES_ROBOT = [...Object.keys(MATERIALES), 'ramas', 'cuerda', 'fibra', 'papel'];
 function estadoDespegue() { // qué falta para despegar: etiqueta corta y explicación
+  if (cucasABordo()) return ['¡cucatrucas a bordo!', '¡Hay cucatrucas en la nave! Primero hay que vencerlas.']; // (cucanave.js)
   if (ratasABordo()) return ['¡ratas a bordo!', '¡Hay ratas a bordo! Primero hay que echarlas.'];
   if (nave.sinAlas) return ['sin alas', `Sin alas la nave no puede volar. Tráeme ${COSTE_ALAS} de hierro y fabrico alas nuevas.`];
   if (nave.reparada < 2) return ['nave rota', nave.rotaLibre ? 'Primero hay que reparar la nave.' : 'Primero hay que reparar casco y motor.'];

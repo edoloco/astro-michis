@@ -44,6 +44,7 @@ SPR.pezCocido = hacerSprite(SPRITES.pezCocido);
 let comidasSueltas = [];
 function laserAEntidades(l) {
   if (laserACucas(l)) return true; // (cucas.js)
+  if (laserACucanave(l)) return true; // (cucanave.js)
   if (disparoAMueble(l)) return true; // (construccion.js)
   if (MUNDO !== 3 && laserAArbol(l)) return true; // (arboles.js)
   if (MUNDO !== 3) for (const p of peces) {

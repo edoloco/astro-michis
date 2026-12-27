@@ -367,7 +367,7 @@ function actualizarVueloLibre(dt) {
       aire = volarEnElAire(v, cerca, dCerca, dt);
       v.ang += clamp(Math.abs(ent.x) > 0.15 ? ent.x : ent.x + giroVolante(), -1, 1) * 3.2 * dt; // también con el giroscopio (giro.js)
       // la energía solo se gasta con los propulsores encendidos
-      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= lerp(6, 2, aire) * dt; } // en el aire las alas ayudan
+      if (ent.a && v.energia > 0) { v.vx += dir[0] * 120 * dt; v.vy += dir[1] * 120 * dt; fuego(); v.energia -= gastoNave(lerp(6, 2, aire)) * dt; } // en el aire las alas ayudan
     }
     if (v.energia <= 0 && !v.rescate) {
       // sin energía lejos de todo: la nave queda varada hasta que el panel solar la cargue (ratas.js)
@@ -382,7 +382,7 @@ function actualizarVueloLibre(dt) {
       if (v.tFreno > 0.8) { v.tFreno = 0; pedirVarado(v, 'frenado'); return; }
     } else v.tFreno = 0;
     if (ent.usar && v.tDisparo <= 0 && v.energia > 1.5) {
-      v.tDisparo = 0.22; v.energia -= 1.5;
+      v.tDisparo = 0.22; v.energia -= gastoNave(1.5); // (cucanave.js)
       v.balas.push({ x: v.x + dir[0] * 34, y: v.y + dir[1] * 34, vx: dir[0] * 240 + v.vx, vy: dir[1] * 240 + v.vy, t: 1.3 });
       tono(900, 0.06, 'square', 0.04, 300);
     }
@@ -419,6 +419,7 @@ function actualizarVueloLibre(dt) {
   }
   actualizarBarcosVuelo(v, dt);
   if (!vuelo) return; // nos abordaron las ratas (ratas.js)
+  actualizarCucanaves(v, dt); // (cucanave.js)
   actualizarFlotantes(v, dt, true); // nos abordaron las ratas (ratas.js)
   actualizarCampo(v, dt);
   camaraDeViaje(v, dt); // (llegada.js)
@@ -531,7 +532,7 @@ function continuarPartida(d) {
   if (d.nave) { nave.reparada = d.nave.reparada; nave.carga = d.nave.carga; nave.rotaLibre = !!d.nave.rotaLibre; nave.sinAlas = !!d.nave.sinAlas; }
   Object.assign(inv, { madera: 0, metal: 0, vidrio: 0, pigmentos: {}, tablasOk: false, muebles: [] }, inventarioFrutas(), SIN_RECIPIENTES(), d.inv || {});
   if (!inv.tablasOk) { inv.ramas = (inv.ramas || 0) + (inv.madera || 0); inv.madera = 0; inv.tablasOk = true; } // la madera de los naufragios ahora son tablas
-  inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0 };
+  inv.bolsa = { hierro: 0, polvora: 0, carbon: 0, hojas: 0, cristal: 0, oro: 0, litio: 0 };
   varado = null; ratas = []; pepitas = [];
   inv.pxHierro = inv.pxPolvora = inv.pxCarbon = inv.pxHojas = 0;
   comioPez = !!d.comioPez;
