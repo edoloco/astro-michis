@@ -159,7 +159,7 @@ function dibujarVeloClima() {
 
 // ---------- el cielo ----------
 let cieloCv = null, cieloClave = '';
-function coloresCielo(c, sol) {
+function coloresCielo(c, sol, aire = atmosfera) {
   if (!c.aire) return CIELO_COLORES.espacio.map(hexARgb);
   if (c.cielo) return c.cielo.map(hexARgb);
   const n = CIELO_COLORES.noche.map(hexARgb), d = CIELO_COLORES.dia.map(hexARgb), m = (sol.sube ? CIELO_COLORES.alba : CIELO_COLORES.tarde).map(hexARgb);
@@ -168,7 +168,7 @@ function coloresCielo(c, sol) {
   else if (sol.d >= 0.35) cols = m.map((v, i) => mezclar(m[i], v, 1));
   else cols = n.map((v, i) => mezclar(v, m[i], sol.d / 0.35));
   // el color del aire del planeta tiñe el cielo de día
-  if (atmosfera) cols = cols.map((v, i) => mezclar(v, atmosfera, 0.25 * sol.d * (i === 0 ? 0.5 : 1)));
+  if (aire) cols = cols.map((v, i) => mezclar(v, aire, 0.25 * sol.d * (i === 0 ? 0.5 : 1)));
   return cols;
 }
 function hacerCielo(cols) {
@@ -196,13 +196,16 @@ function camaraXContinua() {
   camXPrev = camara.x;
   return (camXCont += d);
 }
-function dibujarCielo() {
+// desde la nave (llegada.js): limite = hasta qué fila de la pantalla llega este cielo (más arriba está la atmósfera) y astros = cuánto se ven sol, luna y estrellas
+function dibujarCielo({ limite = 0, astros = 1 } = {}) {
   const z = camara.z, c = climaDe(lugarDelAmbiente()), sol = solDe(c), camX = camaraXContinua();
   if (!c.aire) { // sin atmósfera: el mismo espacio que se ve al volar, con el sol
     const horizonte = VH / 2 + (CIELO + 6 - camara.y) * z;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    dibujarEspacio(0.5, camX, camara.y);
+    if (!vuelo) dibujarEspacio(0.5, camX, camara.y);
+    ctx.globalAlpha = astros;
     if (c.ciclo !== 'noche') dibujarAstro(sol.fase, horizonte, true);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#0d0916'; ctx.fillRect(0, Math.round(horizonte) - 1, VW, VH);
     return;
   }
@@ -211,9 +214,14 @@ function dibujarCielo() {
   const horizonte = VH / 2 + (CIELO + 6 - camara.y) * z; // en pantalla
   const esc = Math.max(1, Math.round(z * 0.6)), alto = 160 * esc, top = horizonte - alto; // siempre ampliado por un número entero
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (limite >= VH) return;
+  ctx.save();
+  if (limite > 0) { ctx.beginPath(); ctx.rect(0, Math.round(limite), VW, VH); ctx.clip(); }
   ctx.fillStyle = enPaleta(cols[0]); ctx.fillRect(0, 0, VW, VH);
   for (let x = -((((camX * z * 0.05) % (64 * esc)) + 64 * esc) % (64 * esc)) - 64 * esc; x < VW; x += 64 * esc) ctx.drawImage(cieloCv, Math.round(x), Math.round(top), 64 * esc, alto);
   ctx.fillStyle = enPaleta(cols[2]); ctx.fillRect(0, Math.round(horizonte) - 1, VW, VH);
+  ctx.restore();
+  ctx.globalAlpha = astros;
   // estrellas de noche (o siempre, si no hay aire)
   const noche = c.aire ? 1 - sol.d : 1;
   if (noche > 0.05) {
@@ -229,6 +237,7 @@ function dibujarCielo() {
   // sol o luna, recorriendo el cielo
   if (c.ciclo !== 'noche') dibujarAstro(sol.fase, horizonte, true);
   if (c.ciclo !== 'dia') dibujarAstro((sol.fase + 0.5) % 1, horizonte, false);
+  ctx.globalAlpha = 1;
   if (c.fondo) dibujarFondoVecino(c.fondo, horizonte, camX); // (vecinos.js)
   if (c.montanas) dibujarMontanas(horizonte, cols, sol, camX);
   if (c.aire) dibujarNubes(horizonte, sol, camX);

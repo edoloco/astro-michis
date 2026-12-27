@@ -68,7 +68,7 @@ los asteroides vuelven a romper la nave y esta cae en un planeta…
 - Los andamios, las vigas y los explosivos se encajan en el centro del bloque: la base para construir casas y bases.
 - Si cavas bajo buena parte de una roca, tiembla y se cae por el túnel, salvo que una **viga** la sujete.
 - Una capa fina de tierra (menos de 7 píxeles) sobre un túnel no sostiene una roca: se rompe con el peso y la roca cae.
-- Al aterrizar y despegar, la cámara hace un zoom muy cercano a la nave: así no se nota el paso del planeta redondo al plano.
+- Al aterrizar y despegar no hay corte: el planeta redondo se va aplanando a medida que la nave baja (ver «Llegar a un planeta»).
 - Al cavar se limpian los pedacitos sueltos de 1 píxel que trababan al michi, y puede subir escalones de hasta 4 píxeles.
 - En el tutorial la nave está siempre al fondo, sobre el núcleo. Al encontrarla, el Make-o-matic te da **50 andamios** para subir
   y te enseña que, si le traes materiales, él fabrica cosas por ti (por ejemplo 2 andamios con 3 tablas).
@@ -150,6 +150,17 @@ siempre están, y alrededor aparecen 18 lugares más. Tipos por ahora:
 El mapa empieza oscuro: el espacio se va revelando a medida que la nave vuela cerca, igual que el interior de los planetas.
 La energía de la nave alcanza justo para ir del asteroide al planeta verde y disparar un poco; al aterrizar se recarga con el sol.
 
+## Llegar a un planeta (`www/llegada.js`)
+
+- El planeta y su atmósfera están siempre ahí y la nave se acerca: primero se ve entero, después crece, el horizonte se
+  aplana y la nave se mete en la capa de aire. No hay fundidos: todo depende de la distancia, y subir es lo mismo al revés.
+- La atmósfera mide entre 400 y unos 560 píxeles de alto según el tamaño del planeta, con nubes que se atraviesan.
+- Dentro de ella la nave vuela como un avión: va hacia donde apunta, con velocidad mantiene la altura, sin ella planea hacia
+  abajo, y acelerar gasta menos batería. Levantar un poco la nariz sube de a poco; para salir al espacio hay que subir de verdad.
+- Cerca del suelo la nave se posa sola siguiendo la velocidad que trae. Si vas subiendo, te deja seguir volando.
+- Los asteroides que te siguen se queman en el aire y los barcos de ratas pierden el control y se estrellan.
+- Los lugares sin aire también se aplanan al acercarse, con el espacio de fondo.
+
 ## Ratas del espacio
 
 - Si la nave se queda sin energía lejos de todo, el Make-o-matic despliega el panel solar y la nave no se mueve hasta tener 50% de batería.
@@ -196,8 +207,8 @@ La energía de la nave alcanza justo para ir del asteroide al planeta verde y di
   asteroides sombreados como esferas. La nave y el barco de las ratas están dibujados al doble de detalle (`www/nave.js`).
 - Biomas nuevos: jungla, pantano, tundra (nieve con aire) y ruinas (salas de ladrillo enterradas con cristales y
   columnas rotas). Son 10 lugares más (p18 a p27) con su propio azar: los planetas de las partidas guardadas no cambian.
-- Planetas con plantas, agua o pasto siempre tienen atmósfera. Al aterrizar en uno con aire la nave entra de a poco:
-  roce con fuego, el aire tiñe todo, atraviesa nubes y las nubes se abren en el suelo. Algunos planetas tienen una luna
+- Planetas con plantas, agua o pasto siempre tienen atmósfera.
+  Algunos planetas tienen una luna
   cerca (gravedad 0,4).
 - Eventos dobles con la nave varada: ratas mientras está el comerciante (él ayuda con un láser verde y vienen 3 ratas
   más) y meteoritos durante un abordaje (aplastan ratas). El comerciante vende batería: 5 hojas + 1 cristal = +50 %,

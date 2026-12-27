@@ -135,11 +135,6 @@ function imagenLejanaBase(L) {
   const T0 = TIPOS[L.tipo], r = L.r, n = r * 2 + 80, c = document.createElement('canvas');
   c.width = c.height = n;
   const x = c.getContext('2d'), m = n / 2, rng = mulberry32(L.semilla);
-  if (L.atm) {
-    const [a, b, d] = L.atm, g = x.createRadialGradient(m, m, r - 6, m, m, r + 40);
-    g.addColorStop(0, `rgba(${a},${b},${d},.9)`); g.addColorStop(0.4, `rgba(${a},${b},${d},.5)`); g.addColorStop(1, `rgba(${a},${b},${d},0)`);
-    x.fillStyle = g; x.fillRect(0, 0, n, n);
-  }
   x.fillStyle = T0.prof[0]; x.beginPath(); x.arc(m, m, r, 0, Math.PI * 2); x.fill();
   x.fillStyle = T0.tierra[0]; x.beginPath(); x.arc(m, m, r - 2, 0, Math.PI * 2); x.arc(m, m, r * 0.6, 0, Math.PI * 2, true); x.fill();
   x.fillStyle = '#3b1f4f'; x.beginPath(); x.arc(m, m, Math.max(12, r * 0.16), 0, Math.PI * 2); x.fill();

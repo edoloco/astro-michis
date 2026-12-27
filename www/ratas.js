@@ -754,13 +754,7 @@ function dibujarLejanosVarado() {
   // los planetas y asteroides cercanos se ven de fondo
   ctx.save();
   ctx.translate(CX - terreno.x, CY - terreno.y);
-  for (const id in LUGARES) {
-    const L = LUGARES[id];
-    if (Math.hypot(terreno.x - L.x, terreno.y - L.y) - L.r > 600) continue;
-    if (!imgsLejanas[id]) imgsLejanas[id] = hacerImagenLejana(L);
-    const im = imgsLejanas[id];
-    ctx.drawImage(im, L.x - im.width / 2, L.y - im.height / 2);
-  }
+  for (const id in LUGARES) if (desdeLugar(id, terreno.x, terreno.y).s < 1000) dibujarLugar(id, terreno, camara.z); // igual que en vuelo (llegada.js)
   if (varado && varado.vuelo) dibujarAlrededor(varado.vuelo); // (espacio.js)
   ctx.restore();
 }
@@ -863,6 +857,7 @@ function actualizarBarcosVuelo(v, dt) {
     if (engancha) { ponerseAlCostado(v, b, dt); continue; }
     if (estrellarEnPlaneta(v, b)) continue;
     if (b.abandonado) { moverAbandonado(v, b, dt); continue; }
+    if (b.cae) { caerBarco(v, b, dt); continue; } // nos siguió a la atmósfera (llegada.js)
     if (b.pelea && peleaConCucas(v, b, dt)) continue; // está peleando con las cucatrucas de un planeta (cucas.js)
     const acc = b.huye ? -70 : 55;
     b.vx += dx / d * acc * dt; b.vy += dy / d * acc * dt;

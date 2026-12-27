@@ -5,7 +5,7 @@
 let VW = 320; const VH = 180;
 const $ = id => document.getElementById(id);
 const cv = $('juego');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d'); // se cambia un momento para dibujar el suelo en otro lienzo (llegada.js)
 
 function clamp0(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function ajustarPantalla() {

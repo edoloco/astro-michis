@@ -175,13 +175,10 @@ function aplicarVidaALugares() {
     if (!L.atm) { L.atm = ATM_NUEVA; L.nombre0 = L.nombre0.replace(' sin aire', ''); }
   }
 }
-function vestirDeVida(L, im) { // la imagen para verlo de lejos (universo.js)
+function vestirDeVida(L, im) { // la imagen para verlo de lejos (universo.js); su atmósfera se dibuja aparte (llegada.js)
   if (!L.vivo) return im;
-  const n = Math.max(im.width, L.r * 2 + 80), c = document.createElement('canvas'), x = c.getContext('2d'), m = n / 2, [a, b, d] = L.atm;
+  const n = Math.max(im.width, L.r * 2 + 6), c = document.createElement('canvas'), x = c.getContext('2d'), m = n / 2;
   c.width = c.height = n;
-  const g = x.createRadialGradient(m, m, L.r - 6, m, m, L.r + 40);
-  g.addColorStop(0, `rgba(${a},${b},${d},.9)`); g.addColorStop(0.4, `rgba(${a},${b},${d},.5)`); g.addColorStop(1, `rgba(${a},${b},${d},0)`);
-  x.fillStyle = g; x.fillRect(0, 0, n, n);
   x.drawImage(im, Math.round(m - im.width / 2), Math.round(m - im.height / 2));
   x.strokeStyle = '#2fbf4a'; x.lineWidth = 5; x.beginPath(); x.arc(m, m, L.r - 2, 0, Math.PI * 2); x.stroke();
   return c;

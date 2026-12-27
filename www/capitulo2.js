@@ -69,14 +69,11 @@ function hacerAsteroide(r, rng) {
   }
   return estilizarEsfera(c, r); // (cosmos.js)
 }
-// el planeta verde visto desde lejos (mientras no está cargado su terreno)
+// el planeta verde visto desde lejos (mientras no está cargado su terreno); su atmósfera se dibuja aparte (llegada.js)
 function hacerPlanetaLejano(r) {
   const n = r * 2 + 80, c = document.createElement('canvas');
   c.width = c.height = n;
   const x = c.getContext('2d'), m = n / 2;
-  const g = x.createRadialGradient(m, m, r - 6, m, m, r + 40);
-  g.addColorStop(0, 'rgba(150,215,255,.95)'); g.addColorStop(0.4, 'rgba(110,175,245,.6)'); g.addColorStop(1, 'rgba(90,140,230,0)');
-  x.fillStyle = g; x.fillRect(0, 0, n, n);
   x.fillStyle = '#7a4a3a'; x.beginPath(); x.arc(m, m, r, 0, Math.PI * 2); x.fill();
   x.fillStyle = '#9a6a45'; x.beginPath(); x.arc(m, m, r - 2, 0, Math.PI * 2); x.arc(m, m, r * 0.6, 0, Math.PI * 2, true); x.fill();
   x.fillStyle = '#3b1f4f'; x.beginPath(); x.arc(m, m, 34, 0, Math.PI * 2); x.fill();
@@ -103,7 +100,7 @@ function iniciarVuelo() {
     x: p[0], y: p[1], vx: 0, vy: 0, ang: -Math.PI / 2, energia: 100, fase: 'salida', t: 0, giro: 0,
     balas: [], ast: [], part: [], tDisparo: 0, golpes: 0,
     asteroide: { x: 0, y: 0, r: R, img: null },
-    planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, img: estilizarEsfera(hacerPlanetaLejano(PLANETA2.r), PLANETA2.r), cargado: false },
+    planeta: { x: PLANETA2.x, y: PLANETA2.y, r: PLANETA2.r, cargado: false },
   };
   for (let i = 0; i < 45; i++) { // menos asteroides: que se pueda viajar
     const r = 4 + rng() * 11;
@@ -219,11 +216,11 @@ function actualizarVuelo(dt) {
       v.vx *= 1 - 0.5 * dt; v.vy *= 1 - 0.5 * dt;
       if (v.golpes >= 3 || v.t2 > 5) {
         cargarPlaneta(); // por si aún no estaba cargado
-        const [lx, ly] = [naveCaida.x, naveCaida.y], up = arribaEspacio(lx, ly), g = aEspacio(lx, ly);
-        const rf = Math.atan2(up[0], -up[1]) + 0.28;
-        v.fase = 'caida'; v.t3 = 0; v.x0 = v.x; v.y0 = v.y;
-        v.xf = g[0] + Math.sin(rf) * 8; v.yf = g[1] - Math.cos(rf) * 8; // donde queda la nave estrellada
-        v.T = clamp(Math.hypot(v.xf - v.x, v.yf - v.y) / 260, 4, 9);
+        const d0 = desdeLugar('verde', v.x, v.y), p = perfilDe('verde');
+        v.fase = 'caida'; v.t3 = 0; v.a0 = d0.a; v.g0 = v.ang;
+        v.da = Math.atan2(Math.sin(anguloDeX(naveCaida.x) - d0.a), Math.cos(anguloDeX(naveCaida.x) - d0.a));
+        v.d0 = d0.s > p.borde ? p.alto + d0.s - p.borde : d0.s * p.alto / p.borde; // lo que queda por bajar, en píxeles que se ven
+        v.T = clamp(v.d0 / 130, 5, 9);
         aviso('¡Los asteroides rompieron la nave! ¡Caemos!', 3);
         SFX.boom();
       }
@@ -244,27 +241,25 @@ function actualizarVuelo(dt) {
     }
   } else if (v.fase === 'caida') {
     v.t3 += dt;
-    const k = Math.min(1, v.t3 / v.T), e = k * k;
-    const px = v.xf - v.x0, py = v.yf - v.y0, l = Math.hypot(px, py) || 1, ond = Math.sin(k * Math.PI) * Math.min(120, l * 0.25);
-    v.x = lerp(v.x0, v.xf, e) - py / l * ond; v.y = lerp(v.y0, v.yf, e) + px / l * ond;
+    // cae hacia el lago, primero por el espacio y después por toda la atmósfera (llegada.js)
+    const k = Math.min(1, v.t3 / v.T), p = perfilDe('verde'), hf = CIELO - naveCaida.y + 8;
+    const d = lerp(v.d0, hf, k * k), s = d > p.alto ? p.borde + d - p.alto : d * p.borde / p.alto, a = v.a0 + v.da * suave(k / 0.8);
+    const x0 = v.x, y0 = v.y, a1 = desdeLugar('verde', x0, y0).a;
+    v.x = P.x + Math.cos(a) * (P.r + s); v.y = P.y + Math.sin(a) * (P.r + s);
+    if (s < p.crece) { camara.x += v.x - x0; camara.y += v.y - y0; camara.ang += (a - a1) * formaLugar('verde', s).t; }
     v.giro += dt * 6 * (1 - k);
+    if (k > 0.6) { const fin = a + Math.PI / 2 + 0.28, q = Math.atan2(Math.sin(fin - v.ang - v.giro), Math.cos(fin - v.ang - v.giro)); v.giro += q * Math.min(1, dt * lerp(1, 8, (k - 0.6) / 0.4)); }
     if (Math.random() < 0.9) chispa(v.x, v.y, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, Math.random() < 0.5 ? '#5f5f66' : '#ffa300', 0.8);
     camara.temblor = 0.1;
     if (k >= 1) { estrellarseEnPlaneta(); return; }
   }
   actualizarCampo(v, dt);
-  // cámara: sigue a la nave; cerca de un planeta, "abajo" vuelve a ser su centro
+  // cámara: al salir del asteroide lo deja abajo; después, la misma de todos los viajes (llegada.js)
+  if (v.fase !== 'salida') { camaraDeViaje(v, dt); return; }
   const k = Math.min(1, dt * 8);
   camara.x = lerp(camara.x, v.x, k); camara.y = lerp(camara.y, v.y, k);
-  let zObj = 1.3, angObj = 0;
-  if (v.fase === 'salida') { zObj = lerp(ZOOM, 1.3, clamp((v.t - 1) / 2.5, 0, 1)); const up = [v.x - v.asteroide.x, v.y - v.asteroide.y]; angObj = Math.atan2(up[0], -up[1]); }
-  if (v.fase === 'caida') {
-    const kk = v.t3 / v.T, up = [v.x - P.x, v.y - P.y];
-    if (kk > 0.45) angObj = Math.atan2(up[0], -up[1]);
-    if (kk > 0.7) zObj = kk > 0.85 ? ZOOM_CAMBIO : ZOOM; // muy cerca al tocar el suelo: no se nota el paso a plano
-  }
-  camara.z = lerp(camara.z, zObj, Math.min(1, dt * 1.5));
-  girarCamara(dt, angObj, 2);
+  camara.z = lerp(camara.z, lerp(ZOOM, 1.3, clamp((v.t - 1) / 2.5, 0, 1)), Math.min(1, dt * 1.5));
+  girarCamara(dt, Math.atan2(v.x - v.asteroide.x, v.asteroide.y - v.y), 2);
 }
 // asteroides, disparos y chispas del viaje
 function actualizarCampo(v, dt) {
@@ -312,9 +307,9 @@ function actualizarCampo(v, dt) {
 
 // la nave choca contra el planeta verde: sin cortes, se sigue jugando ahí mismo
 function estrellarseEnPlaneta() {
+  [camara.x, camara.y] = camaraAPlano(vuelo, 'verde');
   vuelo = null;
   $('hud-vuelo').classList.add('oculto');
-  const c = aLocal(camara.x, camara.y); camara.x = c[0]; camara.y = c[1];
   SFX.boom(); camara.temblor = 0.6;
   for (let k = 0; k < 50; k++) {
     const a = Math.random() * Math.PI * 2, s = 20 + Math.random() * 70;
@@ -344,45 +339,7 @@ function dibujarFlecha(x, y, ang) {
   ctx.fill(); ctx.stroke();
   ctx.restore();
 }
-function dibujarVuelo() {
-  if (vuelo.libre) { dibujarVueloLibre(); return; }
-  const v = vuelo, z = camara.z, P = v.planeta, A = v.asteroide;
-  dibujarFondo(1);
-  if (sucio && terrenoCargado) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
-  let tx = 0, ty = 0;
-  if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.translate(VW / 2 + tx, VH / 2 + ty);
-  ctx.scale(z, z);
-  ctx.rotate(-camara.ang);
-  ctx.translate(-camara.x, -camara.y);
-  // planeta verde: de lejos su imagen; al final de la caída aparece su terreno real
-  ctx.drawImage(P.img, P.x - P.img.width / 2, P.y - P.img.height / 2);
-  if (terrenoCargado && MUNDO === 2 && v.fase === 'caida') {
-    ctx.save();
-    ctx.globalAlpha = clamp((v.t3 / v.T - 0.55) / 0.35, 0, 1);
-    dibujarTerrenoEspacio();
-    ctx.restore();
-  }
-  // asteroide hogar: su terreno mientras está cargado, después una imagen
-  if (terrenoCargado && MUNDO === 1) {
-    dibujarTerrenoEspacio();
-  } else if (A.img) ctx.drawImage(A.img, A.ox, A.oy);
-  for (const a of v.ast) ctx.drawImage(a.cv, Math.round(a.x - a.cv.width / 2), Math.round(a.y - a.cv.height / 2));
-  for (const b of v.balas) {
-    const a = Math.atan2(b.vy, b.vx);
-    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(a);
-    ctx.fillStyle = '#ff004d'; ctx.fillRect(-5, -1, 7, 3);
-    ctx.fillStyle = '#ffec27'; ctx.fillRect(-3, -0.5, 6, 2);
-    ctx.restore();
-  }
-  for (const p of v.part) { ctx.globalAlpha = clamp(p.t / p.t0 * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
-  ctx.globalAlpha = 1;
-  dibujarNaveConTripulacion(v.x, v.y, v.ang, v.giro);
-  halosEspacio(v); // luces de la turbina, disparos y explosiones (cosmos.js)
-  if (v.fase === 'volar' && Math.floor(tiempo * 3) % 3) dibujarFlecha(v.x, v.y, Math.atan2(P.y - v.y, P.x - v.x));
-  ctx.setTransform(1, 0, 0, 1, 0, 0);  if (v.fase === 'volar') dibujarMinimapa(v); // (cosmos.js)
-}
+function dibujarVuelo() { dibujarViaje(vuelo); } // (llegada.js)
 
 // ============================================================
 //  PLANETA VERDE
