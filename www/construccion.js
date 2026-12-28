@@ -60,7 +60,7 @@ let capas = null;   // { m: [atrás, dentro, frente], c: [...] } o null si aquí
 let muebles = [];   // objetos colocados
 let fuegos = new Map(); // celdas de madera ardiendo: capa * N + i -> segundos
 const cvMueble = new WeakMap();
-function soltarConstrucciones() { capas = null; muebles = []; fuegos = new Map(); sombraSucia.clear(); fachada = null; if (typeof gato !== 'undefined') gato.sentado = null; }
+function soltarConstrucciones() { capas = null; muebles = []; fuegos = new Map(); sombraSucia.clear(); fachada = null; if (typeof sellos !== 'undefined') sellos = new Map(); if (typeof gato !== 'undefined') gato.sentado = null; }
 function asegurarCapas() {
   if (!capas) capas = { m: [0, 1, 2].map(() => new Uint8Array(N)), c: [0, 1, 2].map(() => new Uint8Array(N)) };
   return capas;
@@ -118,6 +118,7 @@ function ponerCelda(k, i, m, c) {
 // una celda sólida de construcción desapareció (la aplastó una roca, una explosión...): la llama quitarCelda
 function olvidarCelda(i) {
   if (capas && capas.m[DENTRO][i]) { capas.m[DENTRO][i] = 0; capas.c[DENTRO][i] = 0; ensuciarSombra(DENTRO, i); return; }
+  if (romperSello(i)) return; // (tuberias.js)
   const o = puertaEn(i);
   if (o) romperPixel(o, i % W, (i / W) | 0);
 }
@@ -208,7 +209,7 @@ function luzConstruccion(x, y) {
 // ============================================================
 //  OBJETOS
 //  { n: nombre, w, h, d: dibujo (una letra por píxel), suelto, comp, dim, x, y, flip, ab, cosas }
-//  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura' | 'escotilla'. dim: capa donde queda.
+//  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura' | 'escotilla' | 'tuberia' (con bocas: tuberias.js). dim: capa donde queda.
 //  suelto = cae al suelo; si no, está anclado.
 // ============================================================
 // letras: '.' vacío, 'M' metal, 'V' vidrio, 'a' madera natural, 'b' tallada, 'c'... pigmentos; metal pintado: 'Â'... (192 + color)
@@ -234,7 +235,7 @@ function actualizarEscaleras(m) {
 }
 function imagenMueble(o) {
   if (o.item) return imagenCosa(o.item, o.flip); // (materiales.js)
-  const clave = o.d + (o.flip ? '1' : '0'), v = cvMueble.get(o);
+  const clave = o.d + (o.flip ? '1' : '0') + (o.bocas || ''), v = cvMueble.get(o);
   if (v && v.clave === clave) return v.cv;
   const cv = document.createElement('canvas'); cv.width = o.w; cv.height = o.h;
   const x = cv.getContext('2d'), k = o.dim === ATRAS ? DENTRO : FRENTE;
@@ -243,6 +244,7 @@ function imagenMueble(o) {
     if (!m) continue;
     x.globalAlpha = m === 3 ? 0.6 : 1; x.fillStyle = luzHex(hexConstr(m, c, k), clamp(luzConstr(m, cx, cy, (a, b) => letraEn(o, cx + a, cy + b) !== '.'), 0, 15)); x.fillRect(cx, cy, 1, 1);
   }
+  if (esTuberia(o) && o.bocas) { x.globalAlpha = 0.55; x.fillStyle = CONTORNO; for (const q of o.bocas) if (o.d[q] !== '.') x.fillRect(o.flip ? o.w - 1 - q % o.w : q % o.w, (q / o.w) | 0, 1, 1); } // las bocas se ven huecas
   cvMueble.set(o, { clave, cv });
   return cv;
 }
@@ -380,6 +382,7 @@ function ranurasDe(o) {
 }
 function invertirMueble(o) { // en espejo, de izquierda a derecha (la escotilla, de arriba abajo); lo guardado sigue en su hueco
   const antes = o.comp === 'repisa' ? ranurasDe(o) : [];
+  if (esTuberia(o)) { soltarSellos(o); vaciarTubo(o); }
   o.flip = !o.flip;
   if (!antes.length) return;
   const cosas = {}, ahora = ranurasDe(o);
@@ -445,7 +448,7 @@ function actualizarMuebles(dt) {
   if (muebles.some(o => o.fuera)) quitarMuebles(o => o.fuera);
 }
 function quitarMuebles(f) {
-  for (const o of muebles) if (f(o)) { if (esPuerta(o) && !o.ab) abrirHoja(o); if (gato.sentado === o) gato.sentado = null; }
+  for (const o of muebles) if (f(o)) { if (esPuerta(o) && !o.ab) abrirHoja(o); if (esTuberia(o)) { soltarSellos(o); vaciarTubo(o); } if (gato.sentado === o) gato.sentado = null; }
   muebles = muebles.filter(o => !f(o));
   refrescarFrente();
 }
@@ -601,7 +604,7 @@ function comprimirCapa(k) { // "hueco.valor.largo" en base 36
 function anotarConstrucciones(id) {
   if (!mapa.construcciones) mapa.construcciones = {};
   const c = capas ? [0, 1, 2].map(comprimirCapa) : ['', '', ''];
-  const m = muebles.filter(o => !o.fuera).map(({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego }) => ({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego }));
+  const m = muebles.filter(o => !o.fuera).map(({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego, bocas }) => ({ n, w, h, d, suelto, comp, dim, x, y, flip, ab, cosas, n0, item, fuego, bocas }));
   if (!m.length && !c.some(Boolean)) { delete mapa.construcciones[id]; return; }
   mapa.construcciones[id] = { c, m };
 }
@@ -654,7 +657,7 @@ function muebleCerca() { // el objeto con el que se puede hacer algo
   if (gato.sentado) return gato.sentado;
   let mejor = null, dm = 1e9;
   for (const o of muebles) {
-    if (o.dim === FRENTE || !o.comp || esTrepable(o) || o.fuera) continue;
+    if (o.dim === FRENTE || !o.comp || esTrepable(o) || esTuberia(o) || o.fuera) continue;
     if (o.comp === 'repisa' && !ranurasDe(o).length) continue;
     const cx = esPuerta(o) ? colPuerta(o) + 0.5 : o.x + o.w / 2, dx = Math.abs(difX(cx, gato.x)), dy = Math.max(0, Math.abs(o.y + o.h / 2 - gato.y) - o.h / 2 - 3);
     if (esEscotilla(o)) { // se alcanza desde abajo, aunque esté en el techo, y desde encima
@@ -683,7 +686,7 @@ function usarMueble() {
 function actualizarConstruccion(dt) {
   if (MUNDO === 3) return;
   quitarFocosCosas(); // (materiales.js)
-  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarCosas(dt); actualizarCocina(dt); actualizarFachada(dt);
+  actualizarMuebles(dt); actualizarTuberias(dt); descansar(dt); actualizarFuego(dt); actualizarCosas(dt); actualizarCocina(dt); actualizarFachada(dt);
 }
 // el michi se agacha si el techo está muy bajo para su cabeza
 Object.assign(SPRITES, {
@@ -705,6 +708,7 @@ function poseConstruccion(spr) {
 function dibujarMueble(o, ox = o.x, oy = o.y) {
   if (esPuerta(o) && !o.ab) return; // cerrada: su línea ya está en el terreno
   ctx.drawImage(imagenMueble(o), ox, oy);
+  if (esTuberia(o)) dibujarGotas(o); // (tuberias.js)
   if (o.comp === 'repisa' && o.cosas) { const r = ranurasDe(o); for (const k in o.cosas) { const q = COSAS_REPISA[o.cosas[k]], p = r[k]; if (q && p) { const im = SPR[q[0]]; ctx.drawImage(im, Math.round(ox + p[0] - im.width / 2), oy + p[1] - im.height); } } }
 }
 function dibujarMuebles() { // detrás del michi

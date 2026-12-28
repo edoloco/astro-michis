@@ -11,7 +11,7 @@ let recoge = null; // { t, hecho, falta }
 let quietoT = 0, porColocar = null, mueblesReg = null, nReg = -1, guardarLuego = false;
 
 // ---------- los objetos en la mochila ----------
-const claveMueble = o => 'obj:' + [o.n, o.comp, o.dim, o.suelto ? 1 : 0, o.d].join('|');
+const claveMueble = o => 'obj:' + [o.n, o.comp, o.dim, o.suelto ? 1 : 0, o.d, ...(o.bocas || [])].join('|');
 function registrarMuebles() { // OBJETOS refleja lo que hay en inv.muebles
   if (mueblesReg === inv.muebles && nReg === (inv.muebles || []).length) return;
   for (const k in OBJETOS) if (k.startsWith('obj:')) delete OBJETOS[k];

@@ -42,10 +42,10 @@ function abrirConstruir() {
   lista.foco = [gato.x, gato.y];
 }
 function abrirPlano(p) {
-  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp === 'escotilla' ? 'escotilla (puerta de techo o suelo)' : p.comp || 'decoración';
+  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp === 'escotilla' ? 'escotilla (puerta de techo o suelo)' : p.comp === 'tuberia' ? 'tubería' : p.comp || 'decoración';
   abrirLista('construir', `${p.n}: ${p.w} × ${p.h} píxeles, ${p.suelto ? 'suelto' : 'anclado ' + ['atrás', 'dentro', 'al frente'][p.dim]}, ${que}.`, () => [
     { n: 'Construir', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}. El Make-o-matic los hace con tablas, hierro y cristal.`, hacer: () => { cerrarLista(); abrirColocar(p, null); } },
-    { n: 'Hacer y guardar en la mochila', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}.`, hacer: () => { pagar(q); aMochila({ n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, x: 0, y: 0, cosas: {} }); guardarPartida(); decirEnPanel(`${p.n}: ya está en tu mochila. Llévalo en la mano y ponlo con ${tecla('X')}.`); } }, // (recoger.js)
+    { n: 'Hacer y guardar en la mochila', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}.`, hacer: () => { pagar(q); aMochila({ n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, bocas: p.bocas, x: 0, y: 0, cosas: {} }); guardarPartida(); decirEnPanel(`${p.n}: ya está en tu mochila. Llévalo en la mano y ponlo con ${tecla('X')}.`); } }, // (recoger.js)
     { n: 'Editar el dibujo', ok: () => true, hacer: () => { cerrarLista(); abrirDibujo(p); } },
     { n: 'Borrar plano', coste: 'no se puede deshacer', ok: () => true, hacer: () => { mapa.planos = mapa.planos.filter(o => o !== p); guardarPartida(); cerrarLista(); abrirConstruir(); } },
     { n: 'Volver', ok: () => true, hacer: () => { cerrarLista(); abrirConstruir(); } },
@@ -75,10 +75,11 @@ function abrirParedes() {
 function abrirDibujo(p) {
   const m = new Uint8Array(MESA_W * MESA_H), c = new Uint8Array(MESA_W * MESA_H);
   if (p) { const x0 = (MESA_W - p.w) >> 1, y0 = MESA_H - 4 - p.h; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const q = leerPx(p.d[y * p.w + x]), i = (Math.max(0, y0) + y) * MESA_W + x0 + x; m[i] = q[0]; c[i] = q[1]; } }
-  abrirEditor({ modo: 'dibujo', m, c, plano: p, cam: { x: MESA_W / 2, y: MESA_H - 14, z: 6 } });
+  const bocas0 = p && p.bocas && p.bocas.map(q => (Math.max(0, MESA_H - 4 - p.h) + ((q / p.w) | 0)) * MESA_W + ((MESA_W - p.w) >> 1) + q % p.w);
+  abrirEditor({ modo: 'dibujo', m, c, plano: p, bocas0, cam: { x: MESA_W / 2, y: MESA_H - 14, z: 6 } });
 }
 function abrirColocar(p, viejo, mochila) { // mochila: el objeto ya estaba hecho y guardado (recoger.js)
-  const o = viejo || { n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, flip: false, ab: true, cosas: {} };
+  const o = viejo || { n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, bocas: p.bocas, flip: false, ab: true, cosas: {} };
   if (!viejo) { o.x = Math.round(gato.x + (gato.miraLocal[0] < 0 ? -o.w - 6 : 6)); o.y = Math.round(gato.y + 3 - o.h); }
   abrirEditor({ modo: 'colocar', o, viejo: viejo && { x: o.x, y: o.y, flip: o.flip }, mochila, h: 'colocar' });
   decirEd('Arrástralo hasta su lugar');
@@ -221,12 +222,14 @@ lienzoEd.addEventListener('pointerdown', e => {
   dedos.set(e.pointerId, p);
   if (dedos.size === 2) { // segundo dedo: no era un trazo, es mover y acercar
     terminarTrazo(true);
+    if (ed.eligeBocas && ed.bocasAntes) { ed.eligeBocas = ed.bocasAntes; ed.bocasAntes = null; armarBotones(); }
     const [a, b] = [...dedos.values()]; gesto = { pinza: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: ed.cam.z, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
     return;
   }
   if (dedos.size > 2 || gesto) return;
   if (ed.modo === 'colocar') { const [x, y] = aCelda(p); if (!tocaMueble(ed.o, x - 1, y - 1, 3, 3)) { ed.o.x = envolverX(x - (ed.o.w >> 1)); ed.o.y = y - (ed.o.h >> 1); } gesto = { arrastra: [x, y], x: ed.o.x, y: ed.o.y }; pintarTextoEd(); return; }
   if (ed.modo === 'mover') { elegirMueble(...aCelda(p)); return; }
+  if (ed.eligeBocas) { ed.bocasAntes = null; tocarBoca(...aCelda(p)); return; } // (tuberias.js)
   if (ed.h === 'mano') { gesto = { mano: p }; return; }
   empezarTrazo(p);
 });
@@ -278,7 +281,7 @@ function aceptarEd() {
     o.vy = 0; o.tRev = 0; muebles.push(o);
     if (esPuerta(o)) { if (o.ab === undefined) o.ab = true; if (!o.ab) cerrarHoja(o); }
     refrescarFrente(); SFX.comprar(); cerrarEditor(); guardarPartida();
-    aviso(esPuerta(o) ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.item === 'carbon' ? 'Dispárale con el láser para encenderlo. Apóyalo en metal' : o.item === 'queso' ? 'Dispárale con el láser para fundirlo' : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
+    aviso(esPuerta(o) ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.item === 'carbon' ? 'Dispárale con el láser para encenderlo. Apóyalo en metal' : o.item === 'queso' ? 'Dispárale con el láser para fundirlo' : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : esTuberia(o) ? textoTubo(o) : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
   }
 }
 function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
@@ -291,6 +294,7 @@ function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
     if (o.dim === FRENTE) { if (solidoGato(t) && t < T_MADERA) choca = true; return; }
     if (!esPuerta(o) && solidoGato(t)) choca = true;
     if (hayConstr(ATRAS, i)) sujeto = true;
+    if (esTuberia(o) && muebles.some(q => q !== o && esTuberia(q) && tocaMueble(q, x - 1, y - 1, 3, 3) && [-1, 0, 1].some(b => [-1, 0, 1].some(a => letraMundo(q, envolverX(x + a), y + b) !== '.')))) sujeto = true; // un tramo se sujeta del otro
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solidoGato(tipo(x + a, y + b))) sujeto = true;
   });
   if (esPuerta(o)) { const hoja = celdasPuerta(o); if (!hoja.length || hoja.filter(([i]) => solidoGato(T[i])).length > hoja.length * 0.3) /* un escalón del suelo se perdona */ return `La línea de cierre de la ${esEscotilla(o) ? 'escotilla' : 'puerta'} choca con algo`; }
@@ -336,7 +340,7 @@ function desarmarElegido() {
 const OPC = {
   fisica: [['suelto', 'Suelto', 'Cae al suelo, como una silla'], ['anclado', 'Anclado', 'Queda fijo donde lo pongas, como un cuadro']],
   dim: [[ATRAS, 'Atrás', 'Colgado en la pared del fondo'], [DENTRO, 'Dentro', 'Junto al michi'], [FRENTE, 'Frente', 'En la fachada, como una ventana']],
-  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['recostable', 'Recostable', 'Una cama: el michi se acuesta y duerme'], ['escalable', 'Escalable', 'Se sube y se baja con el joystick, como un andamio'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha'], ['escotilla', 'Escotilla', 'Una puerta para techos y suelos: cerrada se ve solo su última línea de abajo. Invertida, cierra arriba']],
+  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['recostable', 'Recostable', 'Una cama: el michi se acuesta y duerme'], ['escalable', 'Escalable', 'Se sube y se baja con el joystick, como un andamio'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha'], ['escotilla', 'Escotilla', 'Una puerta para techos y suelos: cerrada se ve solo su última línea de abajo. Invertida, cierra arriba'], ['tuberia', 'Tubería', 'Lleva agua cuesta abajo, gota a gota, de una boca a la otra']],
 };
 function recorteMesa() {
   let x0 = 99, y0 = 99, x1 = -1, y1 = -1;
@@ -344,27 +348,30 @@ function recorteMesa() {
   if (x1 < 0) return null;
   let d = '';
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) d += letraPx(ed.m[y * MESA_W + x], ed.c[y * MESA_W + x]);
-  return { w: x1 - x0 + 1, h: y1 - y0 + 1, d };
+  return { w: x1 - x0 + 1, h: y1 - y0 + 1, d, x0, y0 };
 }
 function abrirGuardar() {
   const r = recorteMesa();
   if (!r) { SFX.no(); decirEd('Todavía no has dibujado nada'); return; }
-  const p = ed.plano;
-  ed.g = { r, fisica: p && !p.suelto ? 'anclado' : 'suelto', dim: p ? p.dim : DENTRO, comp: p ? p.comp : '' };
-  $('ed-nombre').value = p ? p.n : '';
+  const p = ed.plano, g0 = ed.g;
+  ed.g = { r, fisica: p && !p.suelto ? 'anclado' : 'suelto', dim: p ? p.dim : DENTRO, comp: p ? p.comp : '', bocas: ed.g ? ed.g.bocas : ed.bocas0 }; // bocas: celdas de la mesa (tuberias.js)
+  if (g0) Object.assign(ed.g, { fisica: g0.fisica, dim: g0.dim, comp: g0.comp }); // lo ya elegido no se pierde al volver a dibujar
+  if (ed.g.comp === 'tuberia' && !/[MÀ-ÿ]/.test(r.d)) ed.g.comp = '';
+  if (!g0) $('ed-nombre').value = p ? p.n : '';
   $('ed-guardar').classList.remove('oculto');
   pintarGuardar();
 }
 function pintarGuardar() {
   const g = ed.g;
-  if (esPuerta(g)) g.fisica = 'anclado';
+  if (esPuerta(g) || esTuberia(g)) g.fisica = 'anclado';
   if (g.comp || g.fisica === 'suelto') { if (g.comp !== 'repisa' || g.fisica === 'suelto' || g.dim === FRENTE) g.dim = DENTRO; }
   for (const k in OPC) {
     const f = $('ed-op-' + k); f.innerHTML = '';
     for (const [v, n] of OPC[k]) {
-      const b = document.createElement('button'), no = (k === 'dim' && v !== DENTRO && (g.fisica === 'suelto' || (g.comp && !(g.comp === 'repisa' && v === ATRAS)))) || (k === 'fisica' && v === 'suelto' && esPuerta(g));
+      if (v === 'tuberia' && !/[MÀ-ÿ]/.test(g.r.d)) continue; // solo con metal
+      const b = document.createElement('button'), no = (k === 'dim' && v !== DENTRO && (g.fisica === 'suelto' || (g.comp && !(g.comp === 'repisa' && v === ATRAS)))) || (k === 'fisica' && v === 'suelto' && (esPuerta(g) || esTuberia(g)));
       b.textContent = n; b.className = 'ed-op' + (g[k] === v ? ' sel' : '') + (no ? ' no' : '');
-      b.addEventListener('click', () => { if (no) { SFX.no(); return; } g[k] = v; SFX.bip(); pintarGuardar(); });
+      b.addEventListener('click', () => { if (no) { SFX.no(); return; } if (v === 'tuberia') { SFX.bip(); elegirBocas(); return; } g[k] = v; SFX.bip(); pintarGuardar(); });
       f.appendChild(b);
     }
   }
@@ -378,7 +385,9 @@ function guardarPlano() {
   if (g.comp === 'cerradura' && g.r.h < ALTO_MICHI) { SFX.no(); $('ed-nota').textContent = `Una puerta debe medir al menos ${ALTO_MICHI} píxeles de alto, como el michi.`; return; }
   if (g.comp === 'escotilla' && g.r.w < ANCHO_ESCOTILLA) { SFX.no(); $('ed-nota').textContent = `Una escotilla debe medir al menos ${ANCHO_ESCOTILLA} píxeles de ancho para que pase el michi.`; return; }
   if (g.comp === 'recostable' && camaDe(g.r).n < 8) { SFX.no(); $('ed-nota').textContent = 'Para recostarse necesita una superficie pareja de 8 píxeles o más de ancho.'; return; }
+  if (g.comp === 'tuberia') { const no = porQueNoTubo(MESA_W, MESA_H, metalMesa, g.bocas); if (no) { SFX.no(); $('ed-nota').textContent = no + '.'; return; } }
   const p = { n, w: g.r.w, h: g.r.h, d: g.r.d, suelto: g.fisica === 'suelto', dim: g.dim, comp: g.comp };
+  if (g.comp === 'tuberia') p.bocas = g.bocas.map(q => (((q / MESA_W) | 0) - g.r.y0) * g.r.w + q % MESA_W - g.r.x0);
   const k = ed.plano ? mapa.planos.indexOf(ed.plano) : -1;
   if (k >= 0) mapa.planos[k] = p; else mapa.planos.push(p);
   $('ed-nombre').blur(); SFX.comprar(); cerrarEditor(); guardarPartida(); abrirPlano(p);
@@ -401,7 +410,7 @@ function botonEd(donde, { icono, texto, titulo, sel, no, clase }, f) {
 }
 function armarBotones() {
   for (const id of ['ed-izq', 'ed-capas', 'ed-fin']) $(id).innerHTML = '';
-  const dibuja = ed.modo === 'paredes' || ed.modo === 'dibujo';
+  const dibuja = (ed.modo === 'paredes' || ed.modo === 'dibujo') && !ed.eligeBocas;
   if (dibuja) {
     for (const k in HERRAMIENTAS) botonEd('ed-izq', { icono: k, titulo: HERRAMIENTAS[k], sel: ed.h === k }, () => { ed.h = k; SFX.bip(); decirEd(HERRAMIENTAS[k], 1.2); armarBotones(); });
     botonEd('ed-izq', { icono: 'deshacer', titulo: 'Deshacer' }, () => deshacer(true));
@@ -412,6 +421,12 @@ function armarBotones() {
   botonEd('ed-izq', { icono: 'menos', titulo: 'Alejar' }, () => zoomEd(ed.cam.z - 1));
   if (ed.modo === 'paredes') for (const k of [FRENTE, DENTRO, ATRAS]) botonEd('ed-capas', { texto: NOMBRE_CAPA[k], sel: ed.capa === k }, () => { ed.capa = k; SFX.bip(); decirEd(['La pared del fondo', 'Paredes de los lados y techo: el michi choca con ellas', 'La fachada: desaparece cuando el michi entra'][k], 2.5); armarBotones(); });
   if (ed.modo === 'mover' && ed.sel) { botonEd('ed-capas', { texto: 'Mover' }, moverElegido); botonEd('ed-capas', { texto: 'Invertir' }, invertirElegido); botonEd('ed-capas', { texto: 'Recoger' }, recogerElegido); botonEd('ed-capas', { texto: 'Desarmar' }, desarmarElegido); }
+  if (ed.eligeBocas) {
+    botonEd('ed-fin', { texto: 'Volver', clase: 'rojo' }, () => terminarBocas(false));
+    botonEd('ed-fin', { texto: 'Usar estas bocas', clase: 'verde', no: ed.eligeBocas.length !== 2 }, () => terminarBocas(true));
+    pintarMateriales(); pintarTextoEd();
+    return;
+  }
   botonEd('ed-fin', { texto: ed.modo === 'mover' ? 'Listo' : 'Cancelar', clase: 'rojo' }, () => { SFX.bip(); cancelarEd(); });
   if (ed.modo === 'colocar' && ed.accion) botonEd('ed-fin', { texto: ed.accion, clase: 'verde' }, hacerAccionEd); // baldes y botellas (liquidos.js)
   if (ed.modo === 'colocar' && !RECIPIENTES[ed.o.item]) botonEd('ed-fin', { texto: 'Invertir' }, () => { invertirMueble(ed.o); SFX.bip(); pintarTextoEd(); });
@@ -420,7 +435,7 @@ function armarBotones() {
 }
 function pintarMateriales() {
   const c = $('ed-der');
-  c.classList.toggle('oculto', !(ed.modo === 'paredes' || ed.modo === 'dibujo'));
+  c.classList.toggle('oculto', !(ed.modo === 'paredes' || ed.modo === 'dibujo') || !!ed.eligeBocas);
   const y = c.scrollTop;
   c.innerHTML = '';
   const chip = (col, texto, sel, f, no) => {
@@ -442,7 +457,8 @@ function pintarTextoEd() {
   let t = ed.msgT > 0 ? ed.msg : '';
   const ac = ed.modo === 'colocar' ? accionRecipiente(ed.o) : null, ofrece = ac && ac.n || '';
   if (ofrece !== (ed.accion || '')) { ed.accion = ofrece; armarBotones(); return; } // el botón aparece solo donde hay algo que guardar o vaciar
-  if (ed.modo === 'colocar') { const no = porQueNo(ed.o); t = ac && ac.txt || no || (ed.msgT > 0 && ed.msg) || (ed.o.suelto ? 'Al soltarlo caerá hasta el suelo' : 'Aquí queda bien'); }
+  if (ed.modo === 'colocar') { const no = porQueNo(ed.o); t = ac && ac.txt || no || (ed.msgT > 0 && ed.msg) || (ed.o.suelto ? 'Al soltarlo caerá hasta el suelo' : esTuberia(ed.o) ? textoTubo(ed.o) : 'Aquí queda bien'); }
+  if (!t && ed.eligeBocas) t = `Bocas de la tubería: ${ed.eligeBocas.length} de 2`;
   if (!t && ed.modo === 'dibujo') { const r = recorteMesa(); t = r ? `${r.w} × ${r.h} · ${textoCosto(costoDibujo(r.d))}` : 'Mesa de dibujo: el michi está de referencia'; }
   if (!t && ed.modo === 'paredes') { const p = [1, 2, 3].filter(m => ed.neto[m]).map(m => `${ed.neto[m] > 0 ? 'usas' : 'recuperas'} ${Math.abs(ed.neto[m])} ${MAT[m].nombre}`); t = p.join(' · ') || NOMBRE_CAPA[ed.capa]; }
   $('ed-texto').textContent = t;
@@ -455,7 +471,7 @@ function actualizarEditor(dt) {
   const paso = 60 * dt; // teclado y mando: mover la vista o el objeto
   if (ed.modo === 'colocar') { if (pulsado.arriba) ed.o.y--; if (pulsado.abajo) ed.o.y++; const l = Math.abs(ent.x) > 0.5 ? Math.sign(ent.x) : 0; if (l && l !== ed.lx) ed.o.x = envolverX(ed.o.x + l); ed.lx = l; if (l || pulsado.arriba || pulsado.abajo) pintarTextoEd(); if (pulsado.a && ed.accion) { hacerAccionEd(); return; } }
   else if (ent.x || ent.y) moverVista(-ent.x * paso * 2, -ent.y * paso * 2);
-  if (pulsado.pausa) { cancelarEd(); return; }
+  if (pulsado.pausa) { if (ed.eligeBocas) terminarBocas(false); else cancelarEd(); return; }
   if (!enMesa()) { camara.x = Math.round(ed.cam.x * ed.cam.z) / ed.cam.z; camara.y = Math.round(ed.cam.y * ed.cam.z) / ed.cam.z; camara.z = ed.cam.z; camara.ang = 0; }
 }
 
@@ -498,5 +514,6 @@ function dibujarEditorPantalla() { // la mesa de dibujo tapa el mundo
   for (let i = 0; i < ed.m.length; i++) if (ed.m[i]) { ctx.globalAlpha = ed.m[i] === 3 ? 0.7 : 1; ctx.fillStyle = hexConstr(ed.m[i], ed.c[i], FRENTE); ctx.fillRect(i % MESA_W, (i / MESA_W) | 0, 1, 1); }
   ctx.globalAlpha = 1;
   if (ed.malla) mallaEd(0, 0, MESA_W, MESA_H);
+  dibujarBocasMesa(); // (tuberias.js)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
