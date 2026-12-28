@@ -1773,6 +1773,7 @@ function dibujar() {
     return;
   }
   repintarAgua(); // (liquidos.js)
+  repintarSombras(); // (construccion.js)
   if (sucio) { mctx.putImageData(imgMundo, 0, 0); sucio = false; }
   let tx = 0, ty = 0;
   if (camara.temblor > 0) { camara.temblor -= 1 / 60; tx = (Math.random() - 0.5) * 4; ty = (Math.random() - 0.5) * 4; }

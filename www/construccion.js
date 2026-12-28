@@ -42,10 +42,12 @@ function hexConstr(m, c, k) { // color de un píxel según material, tinte y cap
   return rgbAHex(rgb.map((v, q) => (gris ? v * 0.8 + gris[q] * 0.2 : v) * SOMBRA_CAPA[k]));
 }
 const cacheConstr = new Map();
-function pxConstr(m, c, k) {
-  const q = m + c * 4 + k * 1024;
+// n: luz del píxel, de 0 (muy oscuro) a 15; 8 es el color tal cual
+function luzHex(hex, n) { return n === 8 ? hex : rgbAHex(hexARgb(hex).map(v => Math.min(255, v * (0.6 + n * 0.05)))); }
+function pxConstr(m, c, k, n = 8) {
+  const q = m + c * 4 + k * 1024 + n * 4096;
   let v = cacheConstr.get(q);
-  if (v === undefined) { v = empacar(hexConstr(m, c, k)); if (m === 3) v = ((v & 0xffffff) | (140 << 24)) >>> 0; cacheConstr.set(q, v); }
+  if (v === undefined) { v = empacar(luzHex(hexConstr(m, c, k), n)); if (m === 3) v = ((v & 0xffffff) | (140 << 24)) >>> 0; cacheConstr.set(q, v); }
   return v;
 }
 function mezclarPx(a, b) { // el vidrio (a, transparente) sobre otro color
@@ -58,25 +60,56 @@ let capas = null;   // { m: [atrás, dentro, frente], c: [...] } o null si aquí
 let muebles = [];   // objetos colocados
 let fuegos = new Map(); // celdas de madera ardiendo: capa * N + i -> segundos
 const cvMueble = new WeakMap();
-function soltarConstrucciones() { capas = null; muebles = []; fuegos = new Map(); fachada = null; if (typeof gato !== 'undefined') gato.sentado = null; }
+function soltarConstrucciones() { capas = null; muebles = []; fuegos = new Map(); sombraSucia.clear(); fachada = null; if (typeof gato !== 'undefined') gato.sentado = null; }
 function asegurarCapas() {
   if (!capas) capas = { m: [0, 1, 2].map(() => new Uint8Array(N)), c: [0, 1, 2].map(() => new Uint8Array(N)) };
   return capas;
 }
 const hayConstr = (k, i) => capas ? capas.m[k][i] : 0;
+// el sombreado: luz arriba y a la izquierda, sombra abajo y a la derecha, vetas en la madera, brillos en
+// el metal y el vidrio. hay(dx, dy): ¿hay pared al lado?
+function luzConstr(m, x, y, hay) {
+  const arr = !hay(0, -1), aba = !hay(0, 1), izq = !hay(-1, 0), der = !hay(1, 0), h = hash2((x + ((y * 7) & 15)) >> 2, y);
+  let n = 8;
+  if (m === 1) n += h < 0.18 ? -1 : h > 0.88 ? 1 : 0; else if (m === 2) n += h > 0.93 ? 1 : 0; else n += (x + y) % 9 < 2 ? 2 : 0;
+  if (arr && aba) n += 1; else if (arr) n += 3; else if (aba) n -= 3; else if (!hay(0, 2)) n -= 1;
+  if (izq && !der) n += 1; else if (der && !izq) n -= 2;
+  return n;
+}
+function luzCelda(k, i) {
+  const L = capas.m[k], x = i % W, y = (i / W) | 0;
+  let n = luzConstr(L[i], x, y, (a, b) => y + b >= H || y + b >= 0 && L[idx(x + a, y + b)] > 0);
+  if (k === ATRAS) { // el techo y las paredes de dentro dan sombra sobre la del fondo
+    for (let d = 1; d <= 5; d++) if (y >= d && capas.m[DENTRO][i - d * W]) { n -= 6 - d; break; }
+    for (let d = 1; d <= 2; d++) if (capas.m[DENTRO][idx(x - d, y)] || capas.m[DENTRO][idx(x + d, y)]) { n -= 3 - d; break; }
+  }
+  return clamp(n, 0, 15);
+}
+const sombraSucia = new Set(); // celdas (capa * N + i) cuyas vecinas cambiaron: se repintan una vez, antes de dibujar
+function ensuciarSombra(k, i) {
+  const x = i % W, y = (i / W) | 0, s = (q, a, b) => { if (y + b < 0 || y + b >= H) return; const j = idx(x + a, y + b); if (capas.m[q][j]) sombraSucia.add(q * N + j); };
+  s(k, 1, 0); s(k, -1, 0); s(k, 0, 1); s(k, 0, -1); s(k, 0, -2);
+  if (k === DENTRO) { for (let d = 0; d <= 5; d++) s(ATRAS, 0, d); for (const a of [-2, -1, 1, 2]) s(ATRAS, a, 0); }
+}
+function repintarSombras() { // la llama dibujar (juego.js)
+  if (!sombraSucia.size) return;
+  if (capas) for (const q of sombraSucia) { const k = Math.floor(q / N), i = q % N; if (k === FRENTE) pintarFrente(i); else pintar(i); }
+  sombraSucia.clear();
+}
 // el color que muestra el terreno donde hay algo construido (lo llama pintar, en juego.js); null = nada construido
 function pxConstruido(i, t) {
   if (t < T_MADERA && t !== VACIO && t !== TUNEL) return null;
-  const at = capas && capas.m[ATRAS][i] ? pxConstr(capas.m[ATRAS][i], capas.c[ATRAS][i], ATRAS) : 0;
+  const at = capas && capas.m[ATRAS][i] ? pxConstr(capas.m[ATRAS][i], capas.c[ATRAS][i], ATRAS, luzCelda(ATRAS, i)) : 0;
   const suelo = dentro[i] ? RAMP_PX.tierra[0] : 0;
   const fondo = at ? ((at >>> 24) < 255 && suelo ? mezclarPx(at, suelo) : at) : suelo;
   if (t < T_MADERA) return at ? fondo : null;
-  const d = capas && capas.m[DENTRO][i] ? pxConstr(capas.m[DENTRO][i], capas.c[DENTRO][i], DENTRO) : colExtra[i]; // si no es pared, es una puerta cerrada
+  const d = capas && capas.m[DENTRO][i] ? pxConstr(capas.m[DENTRO][i], capas.c[DENTRO][i], DENTRO, luzCelda(DENTRO, i)) : colExtra[i]; // si no es pared, es una puerta cerrada
   return (d >>> 24) < 255 && fondo ? mezclarPx(d, fondo) : d;
 }
 function ponerCelda(k, i, m, c) {
   asegurarCapas();
   capas.m[k][i] = m; capas.c[k][i] = sePinta(m) ? c : 0;
+  ensuciarSombra(k, i);
   if (k === FRENTE) { pintarFrente(i); return; }
   if (k === DENTRO) { T[i] = m ? 17 + m : dentro[i] ? TUNEL : VACIO; if (!m && MUNDO !== 3) despertarAgua(i); }
   vis[i] = 1;
@@ -84,7 +117,7 @@ function ponerCelda(k, i, m, c) {
 }
 // una celda sólida de construcción desapareció (la aplastó una roca, una explosión...): la llama quitarCelda
 function olvidarCelda(i) {
-  if (capas && capas.m[DENTRO][i]) { capas.m[DENTRO][i] = 0; capas.c[DENTRO][i] = 0; return; }
+  if (capas && capas.m[DENTRO][i]) { capas.m[DENTRO][i] = 0; capas.c[DENTRO][i] = 0; ensuciarSombra(DENTRO, i); return; }
   const o = puertaEn(i);
   if (o) romperPixel(o, i % W, (i / W) | 0);
 }
@@ -101,7 +134,7 @@ function asegurarFachada() {
 }
 function pintarFrente(i) {
   const f = asegurarFachada(), m = hayConstr(FRENTE, i), o = f.encima.get(i);
-  f.px[i] = o !== undefined ? o : m ? pxConstr(m, capas.c[FRENTE][i], FRENTE) : 0; // un vidrio en la fachada deja ver el interior
+  f.px[i] = o !== undefined ? o : m ? pxConstr(m, capas.c[FRENTE][i], FRENTE, luzCelda(FRENTE, i)) : 0; // un vidrio en la fachada deja ver el interior
   const x = i % W, y = (i / W) | 0, s = f.sucio;
   if (!s) f.sucio = [x, y, x, y];
   else { if (x < s[0]) s[0] = x; if (y < s[1]) s[1] = y; if (x > s[2]) s[2] = x; if (y > s[3]) s[3] = y; }
@@ -175,19 +208,22 @@ function luzConstruccion(x, y) {
 // ============================================================
 //  OBJETOS
 //  { n: nombre, w, h, d: dibujo (una letra por píxel), suelto, comp, dim, x, y, flip, ab, cosas }
-//  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura'. dim: capa donde queda.
+//  comp: '' | 'montable' | 'recostable' | 'escalable' | 'repisa' | 'cerradura' | 'escotilla'. dim: capa donde queda.
 //  suelto = cae al suelo; si no, está anclado.
 // ============================================================
 // letras: '.' vacío, 'M' metal, 'V' vidrio, 'a' madera natural, 'b' tallada, 'c'... pigmentos; metal pintado: 'Â'... (192 + color)
 const letraPx = (m, c) => m === 0 ? '.' : m === 2 ? (c < 2 ? 'M' : String.fromCharCode(192 + c)) : m === 3 ? 'V' : String.fromCharCode(97 + c);
 const leerPx = ch => !ch || ch === '.' ? [0, 0] : ch === 'M' ? [2, 0] : ch === 'V' ? [3, 0] : ch >= '\u00c0' ? [2, ch.charCodeAt(0) - 192] : [1, ch.charCodeAt(0) - 97];
-const letraEn = (o, cx, cy) => cx < 0 || cy < 0 || cx >= o.w || cy >= o.h ? '.' : o.d[cy * o.w + (o.flip ? o.w - 1 - cx : cx)];
+const esEscotilla = o => o.comp === 'escotilla';
+// dónde está en el dibujo el píxel (cx, cy) del objeto; invertida, la escotilla se da vuelta de arriba abajo y lo demás de lado
+const indiceLetra = (o, cx, cy) => !o.flip ? cy * o.w + cx : esEscotilla(o) ? (o.h - 1 - cy) * o.w + cx : cy * o.w + o.w - 1 - cx;
+const letraEn = (o, cx, cy) => cx < 0 || cy < 0 || cx >= o.w || cy >= o.h ? '.' : o.d[indiceLetra(o, cx, cy)];
 function cadaPixel(o, f) {
   for (let cy = 0; cy < o.h; cy++) for (let cx = 0; cx < o.w; cx++) { const ch = letraEn(o, cx, cy); if (ch !== '.') { const [m, c] = leerPx(ch); f(envolverX(o.x + cx), o.y + cy, m, c, cx, cy); } }
 }
 const letraMundo = (o, x, y) => letraEn(o, Math.round(difX(x, o.x)), y - o.y);
 const tocaMueble = (o, x0, y0, w, h) => { const dx = difX(x0, o.x); return dx < o.w && dx + w > 0 && y0 < o.y + o.h && y0 + h > o.y; };
-const esPuerta = o => o.comp === 'cerradura';
+const esPuerta = o => o.comp === 'cerradura' || o.comp === 'escotilla'; // la escotilla es una puerta acostada, para techos y suelos
 const esTrepable = o => o.comp === 'escalable';
 const esAsiento = o => o.comp === 'montable' || o.comp === 'recostable';
 // antes se trepaba todo lo anclado en «dentro» sin uso: esas escaleras ahora son escalables
@@ -205,7 +241,7 @@ function imagenMueble(o) {
   for (let cy = 0; cy < o.h; cy++) for (let cx = 0; cx < o.w; cx++) {
     const [m, c] = leerPx(letraEn(o, cx, cy));
     if (!m) continue;
-    x.globalAlpha = m === 3 ? 0.6 : 1; x.fillStyle = hexConstr(m, c, k); x.fillRect(cx, cy, 1, 1);
+    x.globalAlpha = m === 3 ? 0.6 : 1; x.fillStyle = luzHex(hexConstr(m, c, k), clamp(luzConstr(m, cx, cy, (a, b) => letraEn(o, cx + a, cy + b) !== '.'), 0, 15)); x.fillRect(cx, cy, 1, 1);
   }
   cvMueble.set(o, { clave, cv });
   return cv;
@@ -241,8 +277,21 @@ function pagar(q) {
 }
 
 // ---------- puertas: dibujada de frente cuando está abierta; cerrada solo se ve su última línea ----------
+// la puerta cierra en su columna derecha; la escotilla, en su fila de abajo (invertidas, en la izquierda y en la de arriba)
 const colPuerta = o => envolverX(o.x + (o.flip ? 0 : o.w - 1));
-function celdasPuerta(o) { const r = []; for (let cy = 0; cy < o.h; cy++) { const [m, c] = leerPx(letraEn(o, o.flip ? 0 : o.w - 1, cy)); if (m) r.push([idx(colPuerta(o), o.y + cy), m, c]); } return r; }
+const filaPuerta = o => o.y + (o.flip ? 0 : o.h - 1);
+const enLineaPuerta = (o, x, y) => esEscotilla(o) ? y === filaPuerta(o) : x === colPuerta(o);
+function michiEstorba(o) { // está justo donde cierra
+  if (esEscotilla(o)) { const dx = difX(gato.x, o.x), dy = filaPuerta(o) - gato.y; return dx > -3 && dx < o.w + 3 && dy >= -8 && dy < 3; }
+  const dx = difX(colPuerta(o), gato.x);
+  return dx >= -4 && dx < 3.5 && gato.y > o.y - 3 && gato.y < o.y + o.h + 3;
+}
+function celdasPuerta(o) {
+  const r = [];
+  if (esEscotilla(o)) { const y = filaPuerta(o); for (let cx = 0; cx < o.w; cx++) { const [m, c] = leerPx(letraEn(o, cx, y - o.y)); if (m && enMundo(o.x + cx, y)) r.push([idx(o.x + cx, y), m, c]); } return r; }
+  for (let cy = 0; cy < o.h; cy++) { const [m, c] = leerPx(letraEn(o, o.flip ? 0 : o.w - 1, cy)); if (m) r.push([idx(colPuerta(o), o.y + cy), m, c]); }
+  return r;
+}
 function cerrarHoja(o) {
   o.ab = false;
   for (const [i, m, c] of celdasPuerta(o)) { if (T[i] !== VACIO && T[i] !== TUNEL) continue; T[i] = 17 + m; colExtra[i] = pxConstr(m, c, FRENTE); vis[i] = 1; pintar(i); }
@@ -251,11 +300,10 @@ function abrirHoja(o) {
   o.ab = true;
   for (const [i] of celdasPuerta(o)) if (T[i] >= T_MADERA && !hayConstr(DENTRO, i)) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); if (MUNDO !== 3) despertarAgua(i); }
 }
-function puertaEn(i) { const x = i % W, y = (i / W) | 0; return muebles.find(o => esPuerta(o) && !o.ab && colPuerta(o) === x && y >= o.y && y < o.y + o.h && letraMundo(o, x, y) !== '.'); }
+function puertaEn(i) { const x = i % W, y = (i / W) | 0; return muebles.find(o => esPuerta(o) && !o.ab && enLineaPuerta(o, x, y) && letraMundo(o, x, y) !== '.'); }
 function alternarPuerta(o) {
   if (o.ab) {
-    const dx = difX(colPuerta(o), gato.x);
-    if (dx >= -4 && dx < 3.5 && gato.y > o.y - 3 && gato.y < o.y + o.h + 3) { SFX.no(); aviso('Quítate de la puerta para cerrarla', 1.6); return; }
+    if (michiEstorba(o)) { SFX.no(); aviso(`Quítate de la ${esEscotilla(o) ? 'escotilla' : 'puerta'} para cerrarla`, 1.6); return; }
     cerrarHoja(o); tono(180, 0.08, 'square', 0.06, 120);
   } else { abrirHoja(o); tono(140, 0.12, 'square', 0.05, 240); }
   guardarPartida();
@@ -330,7 +378,7 @@ function ranurasDe(o) {
   }
   return r;
 }
-function invertirMueble(o) { // en espejo, de izquierda a derecha; lo guardado sigue en su hueco
+function invertirMueble(o) { // en espejo, de izquierda a derecha (la escotilla, de arriba abajo); lo guardado sigue en su hueco
   const antes = o.comp === 'repisa' ? ranurasDe(o) : [];
   o.flip = !o.flip;
   if (!antes.length) return;
@@ -412,18 +460,18 @@ function quitarLetra(o, k) {
 function romperPixel(o, x, y) {
   const cx = Math.round(difX(x, o.x)), cy = y - o.y;
   if (letraEn(o, cx, cy) === '.') return;
-  if (esPuerta(o) && !o.ab && x === colPuerta(o)) { const i = idx(x, y); if (T[i] >= T_MADERA) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); } }
-  quitarLetra(o, cy * o.w + (o.flip ? o.w - 1 - cx : cx));
+  if (esPuerta(o) && !o.ab && enLineaPuerta(o, x, y)) { const i = idx(x, y); if (T[i] >= T_MADERA) { T[i] = dentro[i] ? TUNEL : VACIO; pintar(i); } }
+  quitarLetra(o, indiceLetra(o, cx, cy));
 }
 
 // ============================================================
 //  ROTURAS Y FUEGO
-//  madera: se quema y se rompe con disparos y explosiones (el láser del michi siempre la prende)
+//  madera: se rompe con disparos y explosiones; se quema solo si la toca una llama (o una explosión)
 //  metal: solo se rompe con explosiones · vidrio: disparos y explosiones
 // ============================================================
 function esquirla(x, y, m, c) { particula(x, y, (Math.random() - 0.5) * 50, (Math.random() - 0.7) * 45, m === 3 ? '#cdf1fb' : hexConstr(m, c, FRENTE), 0.6); }
 function encender(k, i, t = 0.9 + Math.random()) { if (capas && capas.m[k][i] === 1 && !fuegos.has(k * N + i)) fuegos.set(k * N + i, t); }
-function impactoConstruccion(x, y, prende) { // un disparo dio en algo sólido; prende: es el láser del michi
+function impactoConstruccion(x, y) { // un disparo dio en algo sólido
   if (MUNDO === 3 || !PLANO) return;
   x = Math.floor(envolverX(x)); y = Math.floor(y);
   if (!enMundo(x, y)) return;
@@ -438,8 +486,6 @@ function impactoConstruccion(x, y, prende) { // un disparo dio en algo sólido; 
     esquirla(xx, yy, tt - 17, hayConstr(DENTRO, i) ? capas.c[DENTRO][i] : 0);
     quitarCelda(i);
   }
-  if (t === T_MADERA && prende) prenderDisparo(x, y); // (materiales.js)
-  else if (t === T_MADERA && Math.random() < 0.2) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) if (enMundo(x + dx, y + dy) && Math.random() < 0.5) encender(DENTRO, idx(x + dx, y + dy));
 }
 function disparoAMueble(l) { // los objetos de adentro también reciben los disparos (las puertas cerradas son sólidas y van aparte)
   if (!muebles.length || MUNDO === 3) return false;
@@ -452,7 +498,6 @@ function disparoAMueble(l) { // los objetos de adentro también reciben los disp
     if (m === 2) { tono(1800, 0.05, 'square', 0.03, 900); return true; }
     for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (leerPx(letraMundo(o, xx, yy))[0] !== 2) romperPixel(o, envolverX(xx), yy);
     esquirla(x, y, m, c); ruidoS(0.08, 0.08, 900);
-    if (m === 1 && l.prende && !(o.arde > 0)) o.arde = 2;
     return true;
   }
   return false;
@@ -612,6 +657,11 @@ function muebleCerca() { // el objeto con el que se puede hacer algo
     if (o.dim === FRENTE || !o.comp || esTrepable(o) || o.fuera) continue;
     if (o.comp === 'repisa' && !ranurasDe(o).length) continue;
     const cx = esPuerta(o) ? colPuerta(o) + 0.5 : o.x + o.w / 2, dx = Math.abs(difX(cx, gato.x)), dy = Math.max(0, Math.abs(o.y + o.h / 2 - gato.y) - o.h / 2 - 3);
+    if (esEscotilla(o)) { // se alcanza desde abajo, aunque esté en el techo, y desde encima
+      const f = filaPuerta(o) - gato.y, lx = Math.abs(difX(o.x + o.w / 2, gato.x)), d = lx + Math.abs(f) / 3;
+      if (lx <= o.w / 2 + 5 && f > -20 && f < 9 && d < dm) { dm = d; mejor = o; }
+      continue;
+    }
     if (dx > (esPuerta(o) ? 9 : o.w / 2 + 4) || dy > 3) continue;
     const d = dx + dy + (esPuerta(o) ? -2 : 0);
     if (d < dm) { dm = d; mejor = o; }
@@ -621,7 +671,7 @@ function muebleCerca() { // el objeto con el que se puede hacer algo
 function textoMueble() {
   const o = muebleCerca();
   if (!o) return '';
-  return esPuerta(o) ? (o.ab ? 'cerrar la puerta' : 'abrir la puerta') : esAsiento(o) ? (gato.sentado ? 'levantarse' : o.comp === 'montable' ? 'sentarse' : 'recostarse') : 'usar ' + o.n.toLowerCase();
+  return esPuerta(o) ? (o.ab ? 'cerrar la ' : 'abrir la ') + (esEscotilla(o) ? 'escotilla' : 'puerta') : esAsiento(o) ? (gato.sentado ? 'levantarse' : o.comp === 'montable' ? 'sentarse' : 'recostarse') : 'usar ' + o.n.toLowerCase();
 }
 function usarMueble() {
   const o = muebleCerca();

@@ -8,6 +8,7 @@
 //  Un dedo usa la herramienta; dos dedos mueven y acercan la vista.
 // ============================================================
 let ed = null;
+const ANCHO_ESCOTILLA = 7;
 const MESA_W = 40, MESA_H = 32, MAX_PLANOS = 40, ALCANCE_OBRA = 170;
 const HERRAMIENTAS = { lapiz: 'Lápiz', cubo: 'Cubo de pintura', goma: 'Goma', mano: 'Mover la vista' };
 const ICONOS = {
@@ -41,7 +42,7 @@ function abrirConstruir() {
   lista.foco = [gato.x, gato.y];
 }
 function abrirPlano(p) {
-  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp || 'decoración';
+  const q = costoDibujo(p.d), que = p.comp === 'cerradura' ? 'cerradura (puerta)' : p.comp === 'escotilla' ? 'escotilla (puerta de techo o suelo)' : p.comp || 'decoración';
   abrirLista('construir', `${p.n}: ${p.w} × ${p.h} píxeles, ${p.suelto ? 'suelto' : 'anclado ' + ['atrás', 'dentro', 'al frente'][p.dim]}, ${que}.`, () => [
     { n: 'Construir', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}. El Make-o-matic los hace con tablas, hierro y cristal.`, hacer: () => { cerrarLista(); abrirColocar(p, null); } },
     { n: 'Hacer y guardar en la mochila', coste: textoCosto(q), ok: () => !faltaPara(q), motivo: () => `Te faltan ${faltaPara(q)}.`, hacer: () => { pagar(q); aMochila({ n: p.n, w: p.w, h: p.h, d: p.d, suelto: p.suelto, comp: p.comp, dim: p.dim, x: 0, y: 0, cosas: {} }); guardarPartida(); decirEnPanel(`${p.n}: ya está en tu mochila. Llévalo en la mano y ponlo con ${tecla('X')}.`); } }, // (recoger.js)
@@ -277,7 +278,7 @@ function aceptarEd() {
     o.vy = 0; o.tRev = 0; muebles.push(o);
     if (esPuerta(o)) { if (o.ab === undefined) o.ab = true; if (!o.ab) cerrarHoja(o); }
     refrescarFrente(); SFX.comprar(); cerrarEditor(); guardarPartida();
-    aviso(o.comp === 'cerradura' ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.item === 'carbon' ? 'Dispárale con el láser para encenderlo. Apóyalo en metal' : o.item === 'queso' ? 'Dispárale con el láser para fundirlo' : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
+    aviso(esPuerta(o) ? `${o.n}: ábrela y ciérrala con ${tecla('A')}` : o.comp === 'montable' ? `Acércate y siéntate con ${tecla('A')}` : o.item === 'carbon' ? 'Dispárale con el láser para encenderlo. Apóyalo en metal' : o.item === 'queso' ? 'Dispárale con el láser para fundirlo' : o.comp === 'recostable' ? `Acércate y recuéstate con ${tecla('A')}` : o.comp === 'escalable' ? 'Sube y baja con el joystick' : o.comp === 'repisa' ? `Pon cosas en tu ${o.n.toLowerCase()} con ${tecla('A')}` : `¡Listo! ${o.n}`, 2.5);
   }
 }
 function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
@@ -292,7 +293,7 @@ function porQueNo(o) { // por qué no se puede poner ahí (o '' si se puede)
     if (hayConstr(ATRAS, i)) sujeto = true;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solidoGato(tipo(x + a, y + b))) sujeto = true;
   });
-  if (esPuerta(o)) { const hoja = celdasPuerta(o); if (!hoja.length || hoja.filter(([i]) => solidoGato(T[i])).length > hoja.length * 0.3) /* un escalón del suelo se perdona */ return 'La línea de cierre de la puerta choca con algo'; }
+  if (esPuerta(o)) { const hoja = celdasPuerta(o); if (!hoja.length || hoja.filter(([i]) => solidoGato(T[i])).length > hoja.length * 0.3) /* un escalón del suelo se perdona */ return `La línea de cierre de la ${esEscotilla(o) ? 'escotilla' : 'puerta'} choca con algo`; }
   if (choca) return 'Aquí choca con una pared o con el suelo';
   if (o.suelto) return '';
   if (o.dim === FRENTE) return enFrente > n * 0.4 ? '' : 'Va anclado al frente: ponlo sobre una fachada';
@@ -311,7 +312,7 @@ function invertirElegido() { // sin moverlo de su sitio; si en espejo no cabe, q
   invertirMueble(o);
   const no = porQueNo(o);
   if (no) invertirMueble(o);
-  if (cerrada) { const dx = difX(colPuerta(o), gato.x); if (no || !(dx >= -4 && dx < 3.5 && gato.y > o.y - 3 && gato.y < o.y + o.h + 3)) cerrarHoja(o); } // si el michi quedó en medio, queda abierta
+  if (cerrada && (no || !michiEstorba(o))) cerrarHoja(o); // si el michi quedó en medio, queda abierta
   refrescarFrente();
   if (no) { SFX.no(); decirEd('Invertido no cabe ahí: ' + no.charAt(0).toLowerCase() + no.slice(1)); return; }
   SFX.bip(); guardarPartida();
@@ -335,7 +336,7 @@ function desarmarElegido() {
 const OPC = {
   fisica: [['suelto', 'Suelto', 'Cae al suelo, como una silla'], ['anclado', 'Anclado', 'Queda fijo donde lo pongas, como un cuadro']],
   dim: [[ATRAS, 'Atrás', 'Colgado en la pared del fondo'], [DENTRO, 'Dentro', 'Junto al michi'], [FRENTE, 'Frente', 'En la fachada, como una ventana']],
-  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['recostable', 'Recostable', 'Una cama: el michi se acuesta y duerme'], ['escalable', 'Escalable', 'Se sube y se baja con el joystick, como un andamio'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha']],
+  comp: [['', 'Ninguno', ''], ['montable', 'Montable', 'El michi se sienta en él'], ['recostable', 'Recostable', 'Una cama: el michi se acuesta y duerme'], ['escalable', 'Escalable', 'Se sube y se baja con el joystick, como un andamio'], ['repisa', 'Repisa', 'Guarda cosas en sus huecos y encima'], ['cerradura', 'Cerradura', 'Es una puerta: cerrada se ve solo su última línea de la derecha'], ['escotilla', 'Escotilla', 'Una puerta para techos y suelos: cerrada se ve solo su última línea de abajo. Invertida, cierra arriba']],
 };
 function recorteMesa() {
   let x0 = 99, y0 = 99, x1 = -1, y1 = -1;
@@ -356,12 +357,12 @@ function abrirGuardar() {
 }
 function pintarGuardar() {
   const g = ed.g;
-  if (g.comp === 'cerradura') g.fisica = 'anclado';
+  if (esPuerta(g)) g.fisica = 'anclado';
   if (g.comp || g.fisica === 'suelto') { if (g.comp !== 'repisa' || g.fisica === 'suelto' || g.dim === FRENTE) g.dim = DENTRO; }
   for (const k in OPC) {
     const f = $('ed-op-' + k); f.innerHTML = '';
     for (const [v, n] of OPC[k]) {
-      const b = document.createElement('button'), no = (k === 'dim' && v !== DENTRO && (g.fisica === 'suelto' || (g.comp && !(g.comp === 'repisa' && v === ATRAS)))) || (k === 'fisica' && v === 'suelto' && g.comp === 'cerradura');
+      const b = document.createElement('button'), no = (k === 'dim' && v !== DENTRO && (g.fisica === 'suelto' || (g.comp && !(g.comp === 'repisa' && v === ATRAS)))) || (k === 'fisica' && v === 'suelto' && esPuerta(g));
       b.textContent = n; b.className = 'ed-op' + (g[k] === v ? ' sel' : '') + (no ? ' no' : '');
       b.addEventListener('click', () => { if (no) { SFX.no(); return; } g[k] = v; SFX.bip(); pintarGuardar(); });
       f.appendChild(b);
@@ -375,6 +376,7 @@ function guardarPlano() {
   if (!n) { SFX.no(); $('ed-nota').textContent = 'Ponle un nombre a tu objeto.'; $('ed-nombre').focus(); return; }
   if (g.comp === 'repisa' && !ranurasDe(g.r).length) { SFX.no(); $('ed-nota').textContent = 'Para ser repisa necesita una tabla de 4 píxeles o más, con 4 libres encima.'; return; }
   if (g.comp === 'cerradura' && g.r.h < ALTO_MICHI) { SFX.no(); $('ed-nota').textContent = `Una puerta debe medir al menos ${ALTO_MICHI} píxeles de alto, como el michi.`; return; }
+  if (g.comp === 'escotilla' && g.r.w < ANCHO_ESCOTILLA) { SFX.no(); $('ed-nota').textContent = `Una escotilla debe medir al menos ${ANCHO_ESCOTILLA} píxeles de ancho para que pase el michi.`; return; }
   if (g.comp === 'recostable' && camaDe(g.r).n < 8) { SFX.no(); $('ed-nota').textContent = 'Para recostarse necesita una superficie pareja de 8 píxeles o más de ancho.'; return; }
   const p = { n, w: g.r.w, h: g.r.h, d: g.r.d, suelto: g.fisica === 'suelto', dim: g.dim, comp: g.comp };
   const k = ed.plano ? mapa.planos.indexOf(ed.plano) : -1;
@@ -477,7 +479,9 @@ function dibujarEditorMundo() { // encima de la escena, con la cámara puesta
   if (ed.modo === 'colocar') {
     const o = ed.o, x = Math.round(cerca(o.x + o.w / 2) - o.w / 2), mal = !ed.accion && porQueNo(o), im = imagenMueble(o);
     ctx.globalAlpha = 0.9; ctx.drawImage(im, x, o.y); ctx.globalAlpha = 1;
-    if (esPuerta(o)) { ctx.fillStyle = '#ffec27'; ctx.globalAlpha = 0.6 + 0.3 * Math.sin(tiempo * 6); ctx.fillRect(o.flip ? x : x + o.w - 1, o.y, 1, o.h); ctx.globalAlpha = 1; } // la línea que queda al cerrar
+    if (esPuerta(o)) { ctx.fillStyle = '#ffec27'; ctx.globalAlpha = 0.6 + 0.3 * Math.sin(tiempo * 6); if (esEscotilla(o)) ctx.fillRect(x, filaPuerta(o), o.w, 1); else ctx.fillRect(o.flip ? x : x + o.w - 1, o.y, 1, o.h); ctx.globalAlpha = 1; } // la línea que queda al cerrar
+    const cubo = siluetaCubo(o); // el bloque de tierra que se va a sacar o a dejar (liquidos.js)
+    if (cubo) { ctx.fillStyle = '#ffec27'; ctx.globalAlpha = 0.35 + 0.1 * Math.sin(tiempo * 6); for (const [a, b] of cubo) ctx.fillRect(Math.round(cerca(a + 0.5) - 0.5), b, 1, 1); ctx.globalAlpha = 1; }
     ctx.strokeStyle = mal ? '#ff004d' : '#00e436'; ctx.lineWidth = 0.5; ctx.strokeRect(x - 0.5, o.y - 0.5, o.w + 1, o.h + 1);
   }
   if (ed.modo === 'mover') for (const o of muebles) { const x = Math.round(cerca(o.x + o.w / 2) - o.w / 2); ctx.strokeStyle = o === ed.sel ? '#ffec27' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 0.5; ctx.strokeRect(x - 0.5, o.y - 0.5, o.w + 1, o.h + 1); }
