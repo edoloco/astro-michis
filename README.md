@@ -371,6 +371,17 @@ catnip, 2 quesos o 2 pescados.
 - El litium-max también está en vetas escasas de asteroides de roca y algunas lunas (cada píxel vale 1).
 - Con **1000 de litium-max** el Make-o-matic mejora la batería: volar y disparar gastan 1,5 veces menos (la barra se ve verde).
 
+## Invasiones y miedo al fuego (`www/invasion.js`)
+
+- Cada 7 a 12 minutos de juego en planetas (después del tutorial) una nave de cucatrucas puede bajar del cielo a donde estás:
+  se posa y salen 3 a 5. No van al asteroide, a los planetas de los vecinos ni a los que ya tienen cucatrucas.
+- **Un planeta iluminado y con fuego se defiende solo**: la mitad de la protección es la luz (5 zonas alumbradas con botellas de
+  luciérnagas, torreta o fuego) y la otra mitad el fuego (2 hogueras). Con todo, el 85 % de las veces la nave mira y se va.
+- **Odian el fuego**: ninguna cucatruca se acerca a menos de 55 px de algo que arde; si lo enciendes a su lado, escapan, y si lo
+  tocan se queman.
+- Si te vas sin vencerlas, el planeta sigue invadido cuando vuelves (`mapa.invadidos`). Al vencerlas dejan el huevo y la nave
+  vacía: con 14 disparos (un explosivo vale por 10) se rompe y suelta el litium-max.
+
 ## Todo pasa a la vez (`www/convivencia.js` y `www/gravedad.js`)
 
 - Ningún encuentro espera a otro: con la nave detenida pueden estar enganchados el kiosko (a un lado) y el barco de las ratas
