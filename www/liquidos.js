@@ -252,7 +252,7 @@ const RECIPIENTES = {
   botella: { vacio: 'botella' }, botellaAgua: { vacio: 'botella', que: AGUA, n: 'agua' }, botellaLuci: { vacio: 'botella', bicho: true, n: 'luciérnagas' },
 };
 const NOMBRE_RECIPIENTE = { balde: 'Balde vacío', baldeAgua: 'Balde con agua', baldeLava: 'Balde con lava', baldeTierra: 'Balde con tierra', botella: 'Botella vacía', botellaAgua: 'Botella con agua', botellaLuci: 'Botella con luciérnagas' };
-const SIN_RECIPIENTES = () => { const r = { llenos: {} }; for (const k in RECIPIENTES) r[k] = 0; return r; };
+const SIN_RECIPIENTES = () => { const r = { llenos: {}, tonosTierra: [] }; for (const k in RECIPIENTES) r[k] = 0; return r; };
 const BALDE = c => ['..kkkkkkkk..', '.k........k.', 'k..kkkkkk..k', 'kkk' + c[0].repeat(6) + 'kkk', 'k5k' + c[1].repeat(6) + 'k2k', 'k44kkkkkk22k', '.k44333322k.', '.k44333322k.', '.k43333322k.', '..k433322k..', '..k433322k..', '...kkkkkk...'];
 const BALDE_MINI = c => ['.kkkkk.', 'k.....k', 'k' + c.repeat(5) + 'k', 'k54332k', '.k432k.', '.k432k.', '..kkk..'];
 const BOTELLA = c => ['...kkkk...', '...kDCk...', '...kkkk...', '...k5.k...', '..k5..4k..', '.k5' + c[0].repeat(4) + '4k.', 'k5' + c[1] + '4k', 'k5' + c[2] + '4k', 'k5' + c[3] + '3k', 'k4' + c[4] + '3k', '.k433333k.', '..kkkkkk..'].map(f => f.length < 10 ? f.padEnd(10, '.') : f);
@@ -275,7 +275,7 @@ for (const k in RECIPIENTES) {
 for (const k of ['botella', 'botellaAgua', 'botellaLuci']) COSAS_REPISA[k] = [k, NOMBRE_RECIPIENTE[k]];
 Object.assign(NOMBRE_ITEM, { balde: 'balde', botella: 'botellas' });
 Object.assign(USO_ITEM, {
-  balde: 'Lleva agua, lava o tierra.', baldeAgua: 'Vacíalo en un hoyo y tendrás una charca.', baldeLava: '¡Cuidado al vaciarlo!', baldeTierra: 'Sirve para rellenar y para llevar tierra a los asteroides de roca.',
+  balde: 'Lleva agua, lava o tierra.', baldeAgua: 'Vacíalo en un hoyo y tendrás una charca.', baldeLava: '¡Cuidado al vaciarlo!', baldeTierra: 'Un bloque entero: sirve para rellenar, para construir y para llevar tierra a los asteroides de roca.',
   botella: 'Lleva un poco de agua o luciérnagas.', botellaAgua: 'Vacíala en un hoyo para hacer una charca chica.', botellaLuci: 'Alumbra en la mano o donde la pongas.',
 });
 
@@ -336,7 +336,9 @@ function accionRecipiente(o) {
     const { celdas, duras } = tierraBajo(o);
     if (o.item === 'botella') return solidoGato(tipo(cx, cy)) ? { txt: 'En la botella solo caben agua y bichos pequeños' } : null;
     if (celdas.length < 40) return duras > 30 ? { txt: 'Es demasiado duro para el balde' } : null;
-    return { n: 'Guardar tierra', txt: '¿Guardar tierra en el balde?', hacer: () => {
+    return { n: 'Guardar tierra', txt: '¿Sacar este bloque de tierra?', hacer: () => {
+      const tonos = MUNDO === 2 ? celdas.filter(j => T[j] === TIERRA).filter((j, k, l) => k % Math.ceil(l.length / 4) === 0).map(j => colExtra[j]) : [];
+      (inv.tonosTierra = inv.tonosTierra || []).push(tonos.length ? tonos : null); // la arena sigue siendo arena donde la dejes
       for (const j of celdas) { vis[j] = 1; quitarCelda(j); }
       despertarRocas(cx, cy, 6 + CAPA_FINA + 3); limpiarMigas(cx - 9, cy - 9, cx + 9, cy + 9);
       SFX.cavar(); llenar('balde', 'baldeTierra', celdas.length);
@@ -345,9 +347,18 @@ function accionRecipiente(o) {
   if (solidoGato(tipo(cx, cy))) return { txt: 'Ahí no cabe: ponlo en un lugar libre' };
   if (R0.bicho) return { n: 'Soltarla', txt: 'Colócala como lámpara o suelta la luciérnaga', hacer: () => { vaciarRecipiente(o.item); soltarLuciernaga(cx, cy); aviso('¡La luciérnaga quedó libre!', 2); } };
   if (R0.que === LAVA && Math.hypot(difX(cx, gato.x), cy - gato.y) < 16) return { txt: '¡Muy cerca del michi! La lava lo quemaría' };
+  if (R0.que === TIERRA) {
+    const l = inv.llenos && inv.llenos.baldeTierra, sitio = sitioCubo(cx, cy, l && l.length ? l[l.length - 1] : CABE.balde);
+    if (!sitio) return { txt: 'El bloque de tierra no cabe ahí: busca un lugar más ancho' };
+    return { n: 'Poner bloque', txt: '¿Poner aquí el bloque de tierra?', hacer: () => {
+      vaciarRecipiente(o.item);
+      echarTierra(sitio, inv.tonosTierra && inv.tonosTierra.pop() || COL_TIERRA);
+      SFX.viga();
+    } };
+  }
   return { n: 'Vaciar aquí', txt: `¿Vaciar ${R0.n === 'agua' ? 'el agua' : 'la ' + R0.n} aquí?`, hacer: () => {
     const n = vaciarRecipiente(o.item);
-    if (R0.que === TIERRA) echarTierra(cx, cy, n); else chorros.push({ x: cx, y: cy, tf: R0.que, n, im: imagenCosa(R0.vacio), lado: difX(cx, gato.x) < 0 ? -1 : 1, t: 0 });
+    chorros.push({ x: cx, y: cy, tf: R0.que, n, im: imagenCosa(R0.vacio), lado: difX(cx, gato.x) < 0 ? -1 : 1, t: 0 });
     ruidoS(0.5, 0.1, R0.que === AGUA ? 1400 : 500);
   } };
 }
@@ -398,28 +409,42 @@ function verterChorros(dt) {
   chorros = chorros.filter(c => c.n > 0);
 }
 const COL_LAVA = ['#ff6a00', '#ffa300', '#ff004d', '#ffec27'].map(rgb), COL_TIERRA = ['#9a6a45', '#8f603e', '#a3714a'].map(rgb);
-function echarTierra(cx, cy, n) { // cae como arena suelta: hace un montoncito que se puede subir caminando
-  const cae = x => { let y = cy; while (y + 1 < H && !solidoGato(tipo(x, y + 1)) && tipo(x, y + 1) !== LAVA && tipo(x, y + 1) !== ANDAMIO) y++; return y; };
-  const enGato = (x, y) => Math.abs(difX(x + 0.5, gato.x)) < 5 && y > gato.y - 8 && y < gato.y + 4;
-  for (let k = 0; k < n; k++) {
-    let x = cx + Math.round((Math.random() + Math.random() - 1) * 5), y = -1;
-    if (solidoGato(tipo(x, cy))) x = cx;
-    if (solidoGato(tipo(x, cy))) { // se llenó hasta la boca: el resto vuelve al balde
-      inv.balde--; inv.baldeTierra = (inv.baldeTierra || 0) + 1; inv.sel = 'baldeTierra'; (inv.llenos.baldeTierra = inv.llenos.baldeTierra || []).push(n - k);
-      break;
-    }
-    y = cae(x);
-    for (let paso = 0; paso < 40; paso++) { // rueda hacia el lado más bajo
-      const s = Math.random() < 0.5 ? 1 : -1, d = [s, -s].find(q => !solidoGato(tipo(x + q, y)) && !solidoGato(tipo(x + q, y + 1)) && y + 1 < H);
-      if (!d) break;
-      x += d; while (y + 1 < H && !solidoGato(tipo(x, y + 1))) y++;
-    }
-    if (enGato(x, y)) { x = cx; y = cae(x); if (enGato(x, y)) continue; }
+// La tierra sale y entra como un bloque entero: cuadrado, y si es menos tierra, más chico
+const LADO_CUBO = 12;
+function formaCubo(n) { // celdas del bloque con el centro en (0, 0), llenas de abajo arriba
+  const l = clamp(Math.ceil(Math.sqrt(n)), 1, LADO_CUBO), alto = Math.ceil(n / l), r = [];
+  for (let k = 0; k < n; k++) r.push([(k % l) - (l >> 1), (alto >> 1) - 1 - Math.floor(k / l)]);
+  return r;
+}
+function sitioCubo(cx, cy, n) { // dónde queda el bloque: cae entero hasta apoyarse; null si no cabe
+  const f = formaCubo(n);
+  const cabe = (x, y) => f.every(([a, b]) => {
+    if (!enMundo(x + a, y + b)) return false;
+    const t = tipo(x + a, y + b);
+    return !solidoGato(t) && t !== LAVA && t !== ANDAMIO && !(Math.abs(difX(x + a + 0.5, gato.x)) < 4 && y + b > gato.y - 8 && y + b < gato.y + 4);
+  });
+  for (let r = 0; r <= 9; r++) for (const [a, b] of r ? [[0, -r], [r, 0], [-r, 0], [r, -r], [-r, -r]] : [[0, 0]]) {
+    const x = cx + a;
+    let y = cy + b;
+    if (!cabe(x, y)) continue;
+    while (cabe(x, y + 1)) y++;
+    return f.map(([p, q]) => [envolverX(x + p), y + q]);
+  }
+  return null;
+}
+function siluetaCubo(o) { // lo que se marca en la vista de colocar (editor.js)
+  if (o.item === 'baldeTierra') { const l = inv.llenos && inv.llenos.baldeTierra, [cx, cy] = bocaDe(o); return ed.accion ? sitioCubo(cx, cy, l && l.length ? l[l.length - 1] : CABE.balde) : null; }
+  return o.item === 'balde' && ed.accion === 'Guardar tierra' ? tierraBajo(o).celdas.map(i => [i % W, (i / W) | 0]) : null;
+}
+function echarTierra(sitio, tonos) {
+  for (const [x, y] of sitio) {
     const i = idx(x, y), agua = T[i] === AGUA;
-    T[i] = TIERRA; colExtra[i] = COL_TIERRA[(Math.random() * 3) | 0]; vis[i] = 1; pintar(i); repintarVecinas(i); aguaSucia.add(i);
-    if (agua) { let j = i - W; while (j >= 0 && T[j] === AGUA) j -= W; if (j >= 0 && esHueco(T[j])) { T[j] = AGUA; vis[j] = 1; pintar(j); aguaAct.add(j); porNivelar[AGUA].add(j); aguaSucia.add(j); } } // el agua sube
+    T[i] = TIERRA; colExtra[i] = tonos[(Math.random() * tonos.length) | 0]; vis[i] = 1; aguaSucia.add(i);
+    if (agua) { let j = i - W; while (j >= 0 && T[j] === AGUA) j -= W; if (j >= 0 && esHueco(T[j]) && !sitio.some(([a, b]) => idx(a, b) === j)) { T[j] = AGUA; vis[j] = 1; pintar(j); aguaAct.add(j); porNivelar[AGUA].add(j); aguaSucia.add(j); } } // el agua sube
     despertarAgua(i);
   }
-  for (let k = 0; k < 10; k++) particula(cx, cy, (Math.random() - 0.5) * 30, -Math.random() * 15, '#8f603e', 0.5);
+  for (const [x, y] of sitio) { pintar(idx(x, y)); repintarVecinas(idx(x, y)); }
+  const [x, y] = sitio[0];
+  for (let k = 0; k < 10; k++) particula(x + k, y, (Math.random() - 0.5) * 30, -Math.random() * 15, '#8f603e', 0.5);
 }
 if (window.AM) Object.defineProperties(window.AM, Object.getOwnPropertyDescriptors({ RECIPIENTES, accionRecipiente, hacerAccionEd, get ed() { return ed; }, get lavaAct() { return lavaAct; }, get chorros() { return chorros; }, asentarFluidos, AGUA, LAVA, TIERRA, PASTO }));

@@ -301,7 +301,8 @@ catnip, 2 quesos o 2 pescados.
 - No se puede encerrar un espacio: siempre queda un paso para el michi. Solo las puertas cierran.
 - **Objetos**: *sueltos* (caen al suelo) o *anclados* (se fijan atrás, dentro o al frente). Usos: *montable* (sentarse), *recostable* (cama: duerme
   y recupera vitalidad hasta 30 %), *escalable* (se trepa como un andamio),
-  *repisa* (guardar cosas en los huecos y encima) y *cerradura* (puerta: cerrada se ve su última línea de la derecha).
+  *repisa* (guardar cosas en los huecos y encima) y *cerradura* (puerta: cerrada se ve su última línea de la derecha) y *escotilla* (una puerta
+  para techos y suelos: cierra en su línea de abajo o, invertida, en la de arriba).
   Se guardan como planos y se arman solos si alcanza el material;
   al desarmarlos se recupera.
 - **Invertir**: al colocar un objeto (o en *Mover, invertir o desarmar*) se da vuelta en espejo, y así queda guardado.
@@ -310,13 +311,16 @@ catnip, 2 quesos o 2 pescados.
 - Constructo Cat conversa en el cuadro de diálogo (`decir` acepta respuestas para elegir) delante de su pizarra.
 - **Materiales y comida** (`www/materiales.js`) también se colocan: se eligen en la mochila y se ponen con **X** (la comida se
   come con un toque y se coloca manteniendo **X**). Un disparo funde el queso, cocina el pez y la fruta, enciende el carbón y hace
-  explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. El láser del michi también
-  prende la madera de las paredes y de los objetos. Se apaga
+  explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. Los disparos rompen la
+  madera pero no la prenden. Se apaga
   manteniendo **A**.
-- La llama sube unos 10 píxeles y quema la madera que alcanza, en cualquier capa y en los objetos; una plancha de metal la
+- El fuego quema al contacto: la llama prende la madera que toca (sube unos 6 píxeles sobre el carbón), en cualquier capa y en los objetos; una plancha de metal la
   tapa. Dentro de un refugio, la pared de atrás y la fachada no se prenden solas.
 - **Cocinar** (`www/cocina.js`): la comida puesta cerca del fuego, también en una repisa, se cocina en 8 segundos y se quema 16
   después: queso fundido, pescado asado, manzana asada, durazno asado y plátano frito. El limón solo se quema.
+- **Sombreado**: `luzConstr` y `luzCelda` dan luz arriba, sombra abajo, vetas y la sombra del techo sobre la pared del fondo. No
+  cambia lo dibujado ni lo que se guarda.
+- El balde saca la tierra como un bloque entero de hasta 12 × 12 y así la deja (`sitioCubo` en `www/liquidos.js`).
 - Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 

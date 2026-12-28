@@ -42,6 +42,15 @@ for (const k in PLATOS) LISTO[k] = PLATOS[k].listo;
 const avisoCocido = k => aviso(LISTO[k], 1.8);
 const sePasa = k => k === 'pezCocido' || k === 'quesoFundido' || k in PLATOS;
 
+// lo cocinado también tiñe (Picto-Miau); siempre al final de la lista: lo ya pintado guarda el número del color
+for (const [k, plural, nombre, hex, n] of [
+  ['quesoFundido', 'queso fundido', 'Dorado fundido', '#f2a62e', 1], ['manzanaAsada', 'manzanas asadas', 'Granate asado', '#8c3a2b', 3], ['duraznoAsado', 'duraznos asados', 'Caramelo', '#c97f3f', 3],
+  ['platanoFrito', 'plátanos fritos', 'Dorado tostado', '#dcae62', 3], ['quemado', 'comida quemada', 'Ceniza', '#4a4450', 3]]) {
+  NOMBRE_INSUMO[k] = plural;
+  PIGMENTOS.push({ id: k, nombre, hex, cuesta: { [k]: n } });
+  USO_ITEM[k] += ` Con ${n}, Picto-Miau hace pigmento.`;
+}
+
 // ---------- ¿hay fuego cerca? (también sirve para otras cosas que buscan o evitan el fuego) ----------
 function calorEn(x, y, w = 1, h = 1) { // rectángulo de la comida, en celdas
   for (const p of muebles) if (p.item && p.fuego > 0 && !p.fuera && tocaMueble(p, x - CALOR.lado, y - CALOR.abajo, w + CALOR.lado * 2, h + CALOR.abajo + CALOR.arriba)) return true;
