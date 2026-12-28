@@ -25,7 +25,7 @@ SPR.quesoFundido = dibujarItem(DIBUJO_COSA.quesoFundido[0], DIBUJO_COSA.quesoFun
 SPR_ITEM.quesoFundido = 'quesoFundido';
 const COMIBLES = ['queso', 'quesoFundido', 'pescado', 'pezCocido', 'leche', 'catnip'];
 const ARDE = { carbon: 180, ramas: 12, hojas: 5, papel: 4, fibra: 5, cuerda: 6, polvora: 0.25 }; // segundos encendido
-const CON_CALOR = { queso: 'quesoFundido', pescado: 'pezCocido' }; // en qué se convierte con un disparo o junto al fuego
+const CON_CALOR = { queso: 'quesoFundido', pescado: 'pezCocido' }; // en qué se convierte con un disparo o junto al fuego (las frutas, en cocina.js)
 
 // ---------- en la mano y en la mochila ----------
 COMIDAS.quesoFundido = { nombre: 'queso fundido', vit: 45, frase: '¡Queso fundido! Estira y estira...' };
@@ -94,8 +94,7 @@ function calentarCosa(o) { // un disparo, una explosión o el fuego de al lado; 
 function golpearCosa(o) { // un disparo
   const antes = o.item;
   if (!calentarCosa(o)) { if (!o.fuego) tono(1500, 0.05, 'square', 0.03, 800); return; }
-  if (antes === 'queso') aviso('¡El queso se fundió!', 1.8);
-  else if (antes === 'pescado') aviso('¡Pez cocinado!', 1.8);
+  if (CON_CALOR[antes]) avisoCocido(o.item); // (cocina.js)
   else if (antes === 'carbon') aviso('¡El carbón se encendió! Quema la madera que toca: apóyalo en metal', 3);
 }
 function disparoACosa(x, y) { // lo que se colocó y lo que está en las repisas
@@ -106,7 +105,7 @@ function disparoACosa(x, y) { // lo que se colocó y lo que está en las repisas
     const r = ranurasDe(o);
     for (const k in o.cosas) {
       if (!r[k] || !CON_CALOR[o.cosas[k]] || Math.abs(difX(x, o.x + r[k][0])) > 3.5 || y > o.y + r[k][1] || y < o.y + r[k][1] - 5) continue;
-      o.cosas[k] = CON_CALOR[o.cosas[k]]; tono(300, 0.2, 'sawtooth', 0.04, 120); aviso(o.cosas[k] === 'quesoFundido' ? '¡El queso se fundió!' : '¡Pez cocinado!', 1.8);
+      o.cosas[k] = CON_CALOR[o.cosas[k]]; tono(300, 0.2, 'sawtooth', 0.04, 120); avisoCocido(o.cosas[k]);
       return true;
     }
   }
@@ -129,7 +128,7 @@ function actualizarCosas(dt) {
   for (const o of muebles) {
     if (!o.item || o.fuera) continue;
     const [cx, cy] = centroCosa(o);
-    if (!(o.fuego > 0)) { if (toca && fuegoAlLado(o)) calentarCosa(o); continue; }
+    if (!(o.fuego > 0)) { if (toca && !CON_CALOR[o.item] && fuegoAlLado(o)) calentarCosa(o); continue; }
     o.fuego -= dt;
     if (o.fuego <= 0) {
       o.fuera = true;
@@ -146,18 +145,38 @@ function actualizarCosas(dt) {
   for (const [x, y] of explotan) explotar(x, y, 8);
 }
 function bajoTecho(x, y) { for (let yy = Math.floor(y) - 1; yy >= 0; yy--) if (solidoGato(tipo(Math.floor(x), yy))) return true; return false; }
-function fuegoAlLado(o) { // llamas de la construcción pegadas, o algo encendido a menos de 3 píxeles
+function fuegoAlLado(o) { // llamas de la construcción pegadas, o algo encendido a menos de 3 píxeles o justo debajo
   for (const p of muebles) if (p !== o && p.item && p.fuego > 0 && tocaMueble(p, o.x - 3, o.y - 3, o.w + 6, o.h + 6)) return true;
+  for (const p of muebles) if (p !== o && p.item && p.fuego > 0 && tocaMueble(o, p.x, p.y - ALTO_LLAMA, p.w, ALTO_LLAMA)) return true;
   if (fuegos.size) for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) if (enMundo(x, y) && fuegos.has(DENTRO * N + idx(x, y))) return true;
   return false;
 }
-function prenderLoQueToca(o) { // la madera de «dentro» y los muebles donde se apoya; ni la pared de atrás ni el metal
+const ALTO_LLAMA = 10; // píxeles que sube la llama por encima de lo que arde
+function prenderLoQueToca(o) { // la madera donde se apoya y la que alcanzan las llamas; nunca el metal
   const madera = [];
   cadaPixel(o, (x, y) => {
     for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) if (enMundo(x + a, y + b) && tipo(x + a, y + b) === T_MADERA) madera.push(idx(x + a, y + b));
     for (const p of muebles) if (!p.item && p.dim !== FRENTE && !p.fuera && !(p.arde > 0) && leerPx(letraMundo(p, x, y + 1))[0] === 1 && Math.random() < 0.2) p.arde = 1.5;
   });
-  for (let k = 0; k < 2 && madera.length; k++) { const i = madera[Math.floor(Math.random() * madera.length)]; if (hayConstr(DENTRO, i)) { encender(DENTRO, i); fuegoVivo.add(DENTRO * N + i); } else { const q = puertaEn(i); if (q && !(q.arde > 0)) q.arde = 1.5; } }
+  // la llama sube: quema la madera que tiene encima, sea pared u objeto, hasta que la tapa algo que no arde
+  const llama = [];
+  for (let cx = 0; cx < o.w; cx++) for (let y = o.y; y >= o.y - ALTO_LLAMA; y--) {
+    const x = envolverX(o.x + cx);
+    if (!enMundo(x, y)) break;
+    const i = idx(x, y), t = T[i];
+    if (solidoGato(t) && t !== T_MADERA) break;
+    let tapa = false;
+    for (const p of muebles) {
+      if (p.item || p.fuera || p.dim === FRENTE && bajoTecho(x, y)) continue;
+      const m = leerPx(letraMundo(p, x, y))[0];
+      if (m === 1 && !(p.arde > 0)) p.arde = 1.5; else if (m > 1 && p.dim === DENTRO) tapa = true;
+    }
+    if (tapa) break;
+    if (t === T_MADERA) madera.push(i);
+    for (const k of [ATRAS, FRENTE]) if (hayConstr(k, i) === 1 && !bajoTecho(x, y)) llama.push([k, i]); // dentro de un refugio, la pared de atrás y la fachada no se prenden solas
+  }
+  for (let q = 0; q < 3 && llama.length; q++) { const [k, i] = llama[Math.floor(Math.random() * llama.length)]; prenderVivo(k, i, FUERZA_CARBON); }
+  for (let k = 0; k < 3 && madera.length; k++) { const i = madera[Math.floor(Math.random() * madera.length)]; if (hayConstr(DENTRO, i)) prenderVivo(DENTRO, i, FUERZA_CARBON); else { const q = puertaEn(i); if (q && !(q.arde > 0)) q.arde = 1.5; } }
 }
 let focosCosas = [];
 function quitarFocosCosas() { for (const q of focosCosas) fuegos.delete(q); focosCosas = []; }
@@ -180,19 +199,21 @@ function dibujarFuegoCosas() { // llamas sobre lo encendido, y su luz
 }
 
 // ---------- la pared de atrás se quema en la misma proporción que lo de dentro ----------
-const P_VIVO = 0.58; // el fuego del carbón y del láser se extiende más que el de una explosión
-let fuegoVivo = new Set();
+// cuánto se extiende el fuego: el del carbón se lleva casi todo lo que alcanza, el del láser solo una parte
+const FUERZA_CARBON = 0.72, FUERZA_LASER = 0.58;
+let fuegoVivo = new Map(); // celda (como en fuegos) -> fuerza
+function prenderVivo(k, i, f) { encender(k, i); const q = k * N + i; if (fuegos.has(q)) fuegoVivo.set(q, Math.max(f, fuegoVivo.get(q) || 0)); }
 function prenderDisparo(x, y) { // el borde del hoyo que dejó el láser queda en llamas
   for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
     if (!enMundo(x + a, y + b)) continue;
     const i = idx(x + a, y + b);
-    if (hayConstr(DENTRO, i) === 1) { encender(DENTRO, i); fuegoVivo.add(DENTRO * N + i); }
+    if (hayConstr(DENTRO, i) === 1) prenderVivo(DENTRO, i, FUERZA_LASER);
     else { const p = T[i] === T_MADERA && puertaEn(i); if (p && !(p.arde > 0)) p.arde = 2; }
   }
 }
-function extenderVivo(i) {
+function extenderVivo(k, i, f) {
   const x = i % W, y = (i / W) | 0;
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (enMundo(x + a, y + b) && Math.random() < P_VIVO) { const j = idx(x + a, y + b); if (capas.m[DENTRO][j] === 1) { encender(DENTRO, j); fuegoVivo.add(DENTRO * N + j); } }
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (enMundo(x + a, y + b) && Math.random() < f - b * 0.12 && (k === DENTRO || !bajoTecho(x + a, y + b))) { const j = idx(x + a, y + b); if (capas.m[k][j] === 1) prenderVivo(k, j, f); } // hacia arriba prende más
 }
 let fondos = [], deFondo = new Set(); // zonas en llamas { x, y, razon, debe } y celdas que arden por esto (no contagian)
 function quemarFondo(x, y) { // se quemó una celda de «dentro»

@@ -41,7 +41,7 @@ const DIBUJO_FRUTA = {
   platano: { chico: ['33.', '443', '.23'], cosa: [['oro', 'madera'], ['.kk....', 'kBk....', 'k43k...', 'k443kk.', '.k3443k', '..kkkk.']],
     item: [['oro', 'madera'], ['..kk........', '.kBAk.......', '.k43kk......', 'k4333k......', 'k44333k.....', 'k444333kk...', '.k444333kkk.', '.k54443333Ak', '..k5444433k.', '...kk4433k..', '.....kkkk...']] },
 };
-const inventarioFrutas = () => { const r = {}; for (const e in ESPECIES) { r[e] = 0; r[claveSemilla(e)] = 0; } return r; }; // para una partida nueva o una guardada antes de que hubiera fruta
+const inventarioFrutas = () => { const r = {}; for (const k of COMIBLES) r[k] = 0; for (const e in ESPECIES) { r[e] = 0; r[claveSemilla(e)] = 0; } return r; }; // para una partida nueva o una guardada antes de que hubiera fruta
 {
   const rampaSemilla = { limon: ['hueso', 'hierba'], durazno: ['madera', 'hierba'], manzana: ['tierra', 'hierba'], platano: ['gris', 'hierba'] };
   for (const e in ESPECIES) {

@@ -309,10 +309,14 @@ catnip, 2 quesos o 2 pescados.
   vigas y la torreta que tenga al lado. Los objetos quedan en la mochila y se vuelven a poner con **X** sin gastar material.
 - Constructo Cat conversa en el cuadro de diálogo (`decir` acepta respuestas para elegir) delante de su pizarra.
 - **Materiales y comida** (`www/materiales.js`) también se colocan: se eligen en la mochila y se ponen con **X** (la comida se
-  come con un toque y se coloca manteniendo **X**). Un disparo funde el queso, cocina el pez, enciende el carbón y hace
+  come con un toque y se coloca manteniendo **X**). Un disparo funde el queso, cocina el pez y la fruta, enciende el carbón y hace
   explotar la pólvora. El carbón ilumina 3 minutos y prende la madera donde se apoya; sobre metal es seguro. El láser del michi también
   prende la madera de las paredes y de los objetos. Se apaga
   manteniendo **A**.
+- La llama sube unos 10 píxeles y quema la madera que alcanza, en cualquier capa y en los objetos; una plancha de metal la
+  tapa. Dentro de un refugio, la pared de atrás y la fachada no se prenden solas.
+- **Cocinar** (`www/cocina.js`): la comida puesta cerca del fuego, también en una repisa, se cocina en 8 segundos y se quema 16
+  después: queso fundido, pescado asado, manzana asada, durazno asado y plátano frito. El limón solo se quema.
 - Si se quema parte de lo de dentro, se quema la misma proporción de la pared de atrás.
 - La madera se quema y se rompe con disparos y explosiones, el metal solo con explosiones y el vidrio con ambos.
 
