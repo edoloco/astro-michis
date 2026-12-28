@@ -2,7 +2,8 @@
 // ============================================================
 //  LA LLUVIA MOJA
 //  - Lo construido (madera, metal o vidrio) no absorbe: si es hueco y no
-//    tiene techo, se llena de agua. Un piso de tierra no la retiene.
+//    tiene techo, se llena de agua. El suelo de una construcción (con pared
+//    atrás o al frente, o entre dos paredes) tampoco la deja pasar.
 //  - La tierra absorbe la lluvia, que se junta en napas: pozos de agua
 //    escondidos en el interior del planeta, solo donde llueve.
 //  Se guarda en mapa.napas[id] = [[x, y, rx, ry, nivel, abierta]...]. Una napa
@@ -44,13 +45,13 @@ function llenarConstrucciones(seg) {
     while (y < H && (esHueco(T[idx(x, y)]) || T[idx(x, y)] === ANDAMIO)) y++;
     if (y === 0 || y >= H) continue;
     const i = idx(x, y), arriba = i - W;
-    if (!esHueco(T[arriba]) || (T[i] !== AGUA && !esConstruido(T[i])) || !quedaRetenida(arriba, retenidas)) continue;
+    if (!esHueco(T[arriba]) || (T[i] !== AGUA && !esConstruido(T[i]) && !sueloSellado(arriba)) || !quedaRetenida(arriba, retenidas)) continue;
     T[arriba] = AGUA; vis[arriba] = 1; pintar(arriba);
     aguaSucia.add(arriba); aguaAct.add(arriba); porNivelar[AGUA].add(arriba);
   }
 }
 // Sigue la gota hacia abajo y hacia los lados. Si en algún punto llega al suelo, la tierra se la bebe: por eso un
-// estanque se llena justo hasta el borde, y los lagos, los techos y las paredes sin piso no juntan agua.
+// estanque se llena justo hasta el borde, y los lagos, los techos y los hoyos sin construir no juntan agua.
 function quedaRetenida(i0, retenidas) {
   if (retenidas.has(i0)) return true;
   const pasa = t => t === AGUA || esHueco(t), vistas = new Set([i0]), pila = [i0];
@@ -59,11 +60,32 @@ function quedaRetenida(i0, retenidas) {
     const i = pila.pop(), x = i % W, y = (i / W) | 0, abajo = i + W;
     if (abajo >= N || vistas.size > MAX_CUERPO) return false;
     const t = T[abajo];
-    if (!pasa(t) && !esConstruido(t) && t !== ANDAMIO) return false;
+    if (!pasa(t) && !esConstruido(t) && t !== ANDAMIO && !sueloSellado(i)) return false;
     if (!esHueco(t)) { ir(idx(x - 1, y)); ir(idx(x + 1, y)); }
     ir(abajo);
   }
   for (const j of vistas) retenidas.add(j);
+  return true;
+}
+
+// ¿la celda está dentro de una construcción aunque pise tierra?
+const conFondo = i => hayConstr(ATRAS, i) || hayConstr(FRENTE, i);
+const ANCHO_CAJA = 80;
+function sueloSellado(i) {
+  if (!capas) return false;
+  if (conFondo(i)) return true;
+  const x = i % W, y0 = (i / W) | 0, suelto = t => esHueco(t) || t === AGUA;
+  let ancho = 0;
+  for (const d of [-1, 1]) { // sin pared de fondo: hace falta una pared a cada lado (el suelo puede ser disparejo)
+    let k = 1, y = y0;
+    for (; k < ANCHO_CAJA; k++) {
+      while (y > y0 - 5 && y > 0 && !suelto(T[idx(x + d * k, y)]) && !esConstruido(T[idx(x + d * k, y)])) y--;
+      if (!suelto(T[idx(x + d * k, y)])) break;
+    }
+    if (!esConstruido(T[idx(x + d * k, y)]) || (ancho += k) > ANCHO_CAJA) return false;
+    while (k < ANCHO_CAJA * 2 && esConstruido(T[idx(x + d * k, y)])) k++;
+    if (conFondo(idx(x + d * k, y))) return false; // es la pared de afuera de una casa: esto es la calle
+  }
   return true;
 }
 
