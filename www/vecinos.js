@@ -199,7 +199,7 @@ function conversarConstructo(dice, tema = 0) {
 //  PICTO-MIAU Y SU TIENDA DE PIGMENTOS
 // ============================================================
 const ORO_PIGMENTO = 3;
-const NOMBRE_INSUMO = { pescado: 'pescado crudo', pezCocido: 'pez cocinado', hojas: 'hojas', catnip: 'catnip', hierro: 'hierro', cristal: 'cristal', carbon: 'carbón', polvora: 'pólvora', queso: 'queso', leche: 'botella de leche', huevo: 'huevo de cucatruca' };
+const NOMBRE_INSUMO = { pescado: 'pescado crudo', pezCocido: 'pescado asado', hojas: 'hojas', catnip: 'catnip', hierro: 'hierro', cristal: 'cristal', carbon: 'carbón', polvora: 'pólvora', queso: 'queso', leche: 'botella de leche', huevo: 'huevo de cucatruca' };
 function hablarPicto() {
   if (mapa.picto) { tiendaPicto(); return; }
   decir([

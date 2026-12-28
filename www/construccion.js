@@ -316,7 +316,7 @@ function sigueSentado() {
 
 // ---------- repisas: guardan cosas en sus huecos y encima ----------
 SPRITES.quesito = ['..YY', 'YYoY', 'YYYY']; SPRITES.hojita = ['.vv.', 'vvvv', '.Vv.', '..V.'];
-const COSAS_REPISA = { pescado: ['pez', 'Pescado'], pezCocido: ['pezCocido', 'Pez cocinado'], queso: ['quesito', 'Queso'], leche: ['leche', 'Botella de leche'], catnip: ['hojita', 'Catnip'], huevo: ['huevoCuca', 'Huevo de cucatruca'], bombas: ['bomba', 'Explosivo'] };
+const COSAS_REPISA = { pescado: ['pez', 'Pescado'], pezCocido: ['pezCocido', 'Pescado asado'], queso: ['quesito', 'Queso'], leche: ['leche', 'Botella de leche'], catnip: ['hojita', 'Catnip'], huevo: ['huevoCuca', 'Huevo de cucatruca'], bombas: ['bomba', 'Explosivo'] };
 for (const k of ['quesito', 'hojita']) SPR[k] = hacerSprite(SPRITES[k]);
 function ranurasDe(o) {
   const r = [];
@@ -497,7 +497,8 @@ function actualizarFuego(dt) {
     ponerCelda(k, i, 0, 0);
     if (k === DENTRO) { encender(FRENTE, i, 0.2 + Math.random() * 0.5); quemarFondo(x, y); } // la fachada se quema donde tapa la pared; el fondo, en proporción (materiales.js)
     if (deFondo.delete(q)) continue;
-    if (fuegoVivo.delete(q)) extenderVivo(i);
+    const vivo = fuegoVivo.get(q);
+    if (vivo) { fuegoVivo.delete(q); extenderVivo(k, i, vivo); }
     prenderVecinas(i, 0.21, 0.03, k); // casi siempre se apaga solo: deja un hoyo, no se lleva la casa entera
     for (const o of muebles) if (!o.item && !o.arde && Math.random() < 0.05 && letraMundo(o, x, y) !== '.') o.arde = 1.5;
   }
@@ -632,7 +633,7 @@ function usarMueble() {
 function actualizarConstruccion(dt) {
   if (MUNDO === 3) return;
   quitarFocosCosas(); // (materiales.js)
-  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarCosas(dt); actualizarFachada(dt);
+  actualizarMuebles(dt); descansar(dt); actualizarFuego(dt); actualizarCosas(dt); actualizarCocina(dt); actualizarFachada(dt);
 }
 // el michi se agacha si el techo está muy bajo para su cabeza
 Object.assign(SPRITES, {

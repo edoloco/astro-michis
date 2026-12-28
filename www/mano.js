@@ -90,7 +90,7 @@ function actualizarComidasSueltas(dt) {
     }
     if (gato.vivo && Math.hypot(c.x - gato.x, c.y - gato.y) < 8) {
       c.fuera = true; inv.pezCocido = (inv.pezCocido || 0) + 1; SFX.comprar();
-      aviso('+1 pez cocinado: cómelo desde la mano (da más vida que el crudo)', 2.5);
+      aviso('+1 pescado asado: cómelo desde la mano (da más vida que el crudo)', 2.5);
     }
     if (c.t > 120) c.fuera = true;
   }

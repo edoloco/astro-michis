@@ -908,7 +908,7 @@ const OBJETOS = {
   laser: { nombre: 'Pistola láser', cant: () => MUNDO === 3 || inv.laser ? 1 : 0, usar: () => { if (MUNDO !== 3) gato.apunta = null; dispararLaser(); }, sinCantidad: true },
   queso: { nombre: 'Queso', cant: () => inv.queso || 0, usar: () => MUNDO === 3 ? lanzarQueso() : comerDeLaMano('queso') },
   pescado: { nombre: 'Pescado', cant: () => inv.pescado || 0, usar: () => comerDeLaMano('pescado') },
-  pezCocido: { nombre: 'Pez cocinado', cant: () => inv.pezCocido || 0, usar: () => comerDeLaMano('pezCocido') },
+  pezCocido: { nombre: 'Pescado asado', cant: () => inv.pezCocido || 0, usar: () => comerDeLaMano('pezCocido') },
   torreta: { nombre: 'Torreta de regeneración', cant: () => inv.torretas || 0, usar: () => ponerTorreta(), aqui: () => MUNDO !== 3 },
   leche: { nombre: 'Botella de leche', cant: () => inv.leche || 0, usar: () => comerDeLaMano('leche') },
   catnip: { nombre: 'Catnip', cant: () => inv.catnip || 0, usar: () => { if (inv.catnip > 0) { inv.catnip--; usarCatnip(); } } },
@@ -924,7 +924,7 @@ function comerDeLaMano(k) {
 // si lo de la mano se acabó, se toma otra cosa útil (en la nave varada primero el láser)
 function asegurarMano() {
   if (objetoUsable(inv.sel)) return true;
-  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pezCocido', 'pescado', 'catnip', ...Object.keys(ESPECIES)] : ['andamio', 'viga', 'bomba', 'laser', 'pezCocido', 'pescado', 'queso', 'catnip', ...Object.keys(ESPECIES)];
+  const orden = MUNDO === 3 ? ['laser', 'bomba', 'queso', 'pezCocido', 'pescado', 'catnip', ...COCINADOS, ...Object.keys(ESPECIES)] : ['andamio', 'viga', 'bomba', 'laser', 'pezCocido', 'pescado', 'queso', 'catnip', ...COCINADOS, ...Object.keys(ESPECIES)];
   const otro = orden.find(objetoUsable);
   if (!otro) return false;
   inv.sel = otro;
