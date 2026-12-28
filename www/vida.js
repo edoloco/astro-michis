@@ -58,7 +58,7 @@ function actualizarVida(dt) {
 const COMIDAS = {
   pescado: { nombre: 'pescado', vit: 35, frase: '¡Ñam! Pescado del espacio.' },
   queso: { nombre: 'queso', vit: 25, frase: '¡Queso lunar! Delicioso.' },
-  pezCocido: { nombre: 'pez cocinado', vit: 60, frase: '¡Pez asado al láser! ¡Riquísimo!' },
+  pezCocido: { nombre: 'pescado asado', vit: 60, frase: '¡Pescado asado! ¡Riquísimo!' },
   leche: { nombre: 'botella de leche', vit: 100, cura: SALUD_MAX, frase: '¡Leche fresquita! Hambre y vida al 100 %.' },
 };
 function opcionesComida() {
