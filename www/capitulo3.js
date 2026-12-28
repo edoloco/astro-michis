@@ -272,7 +272,7 @@ function hacerCampo() {
 }
 function liberarTerreno() {
   anotarCambios(); // el planeta recuerda lo que le hiciste (regen.js)
-  comidasSueltas = []; humos = []; cucas = []; balasCuca = []; huevos = [];
+  comidasSueltas = []; humos = []; cucas = []; balasCuca = []; huevos = []; invasion = null;
   W = H = N = 0;
   T = new Uint8Array(0); vis = new Uint8Array(0); dentro = new Uint8Array(0); ruido = new Uint8Array(0);
   colExtra = new Uint32Array(0); bid = new Int16Array(0);

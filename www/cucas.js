@@ -32,7 +32,7 @@ function tieneCucas(id) {
   h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
   return h % 100 < 28;
 }
-function cucasVivasEn(id) { return tieneCucas(id) && !(mapa.cucasVencidas && mapa.cucasVencidas[id]); }
+function cucasVivasEn(id) { return (tieneCucas(id) && !(mapa.cucasVencidas && mapa.cucasVencidas[id])) || !!(mapa.invadidos && mapa.invadidos[id] && mapa.invadidos[id].n > 0); } // (invasion.js)
 
 // ---------- en el planeta ----------
 const envX = x => ((x % W) + W) % W;
@@ -42,7 +42,8 @@ function prepararCucas(id) {
   cucas = []; balasCuca = []; huevos = []; ratasP = [];
   if (!PLANO || MUNDO !== 2) return;
   prepararRatasNaufragas();
-  if (!cucasVivasEn(id)) return;
+  prepararInvasion(id); // (invasion.js)
+  if (invasion || !cucasVivasEn(id)) return;
   // el nido queda lejos de donde está la nave, del otro lado del planeta
   const base = naveCaida ? naveCaida.x : W / 2, nx = envX(base + W / 2 + (Math.random() - 0.5) * W * 0.3);
   const n = 4 + Math.floor(Math.random() * 3);
@@ -54,6 +55,7 @@ function prepararCucas(id) {
 }
 function actualizarCucas(dt) {
   actualizarRatasP(dt);
+  actualizarInvasion(dt); // (invasion.js)
   if (!cucas.length && !balasCuca.length && !huevos.length) return;
   const vivo = gato.vivo && estado === 'juego';
   for (const c of cucas) {
@@ -66,9 +68,13 @@ function actualizarCucas(dt) {
       for (const o of cucas) if (!o.muerta) o.estado = 'caza';
       if (!cucas.avisadas) { cucas.avisadas = true; aviso('¡Cucatrucas! Bichos invasores que disparan láser. ¡Cuidado!', 3.5); tono(900, 0.15, 'square', 0.05, 1400); }
     }
-    if (c.estado === 'caza' && (!bl || dist > 280)) c.estado = 'nido';
+    if (c.estado === 'caza' && (!bl || dist > (c.invasora ? 450 : 280))) c.estado = 'nido';
     let vel = 0;
-    if (c.estado === 'nido') { // dan vueltas cerca del nido
+    const huye = c.tSalta > 0 ? c.mira : miedoAlFuego(c, dt); // odian el fuego (invasion.js)
+    if (c.muerta) continue;
+    if (c.tSalta > 0) c.tSalta -= dt;
+    if (huye) { c.mira = huye; vel = c.tSalta > 0 ? 22 : 58; c.pose = 'corre'; }
+    else if (c.estado === 'nido') { // dan vueltas cerca del nido
       const dn = difX(cucas.nido, c.x);
       if (Math.abs(dn) > 30) c.mira = Math.sign(dn);
       else if (Math.random() < dt * 0.4) c.mira = -c.mira;
@@ -76,16 +82,20 @@ function actualizarCucas(dt) {
       c.pose = vel ? 'camina' : 'parada'; // pasean de pie
     } else {
       c.mira = Math.sign(dx) || c.mira;
-      if (Math.abs(dx) > 55 + (c.anim % 1) * 25) { vel = 58; c.pose = 'corre'; } // acostadas, en cuatro patas, corren rápido
+      if (Math.abs(dx) > (c.sitio || 55 + (c.anim % 1) * 25)) { vel = 58; c.pose = 'corre'; } // acostadas, en cuatro patas, corren rápido
       else {
         c.pose = c.tDisparo > 0 ? 'dispara' : 'parada';
         if (c.cd <= 0) dispararCuca(c, dx, dy);
+        separarCuca(c, dt); // (invasion.js)
       }
     }
     c.tDisparo = (c.tDisparo || 0) - dt;
     if (vel) {
       const nx = c.x + c.mira * vel * dt, ny = sueloEn(nx);
-      if (ny - c.y > -6) { c.x = envX(nx); } else c.mira = -c.mira; // una pared muy alta: da la vuelta
+      if (!huye && frenaElFuego(c, nx, ny)) { // hasta ahí llega: el fuego no la deja pasar
+        if (c.estado === 'nido') c.mira = -c.mira;
+        else { c.pose = c.tDisparo > 0 ? 'dispara' : 'parada'; if (c.cd <= 0 && dist < 100) { dispararCuca(c, dx, dy); c.cd += 2; } separarCuca(c, dt); }
+      } else if (ny - c.y > -6) { c.x = envX(nx); } else c.mira = -c.mira; // una pared muy alta: da la vuelta
       c.anim += dt * (vel / 10);
     }
     const suelo = sueloEn(c.x); // cae o se apoya en el suelo
@@ -145,33 +155,36 @@ function laserACucas(l) {
     else { c.x = envX(c.x + Math.sign(l.vx || 1) * 3); c.vy = -40; c.y -= 1; }
     return true;
   }
-  return false;
+  return laserANaveInvasora(l); // (invasion.js)
 }
 function matarCuca(c) {
   if (c.muerta) return;
   c.muerta = true;
   ruidoS(0.3, 0.15, 800); tono(250, 0.25, 'sawtooth', 0.05, 60);
   for (let k = 0; k < 16; k++) particula(c.x, c.y - 4, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60 - 15, k % 3 ? '#6b3e26' : '#ffec27', 0.8);
-  if (cucas.some(o => !o.muerta)) return;
+  if (c.invasora && invasion && invasion.d) invasion.d.n--; // (invasion.js)
+  if (cucas.some(o => !o.muerta) || invasoras()) return;
   // ¡grupo vencido! dejan un huevo
-  (mapa.cucasVencidas = mapa.cucasVencidas || {})[cucas.lugar] = true;
   huevos.push({ x: c.x, y: c.y - 6, vy: -50 });
-  aviso('¡Venciste a las cucatrucas! Dejaron un huevo...', 3);
+  if (c.invasora && invasion) finInvasion();
+  else { (mapa.cucasVencidas = mapa.cucasVencidas || {})[cucas.lugar] = true; aviso('¡Venciste a las cucatrucas! Dejaron un huevo...', 3); }
   balasCuca = [];
+}
+function dibujarCuca(c) {
+  const im = c.pose === 'dispara' ? SPR.cucaDispara : c.pose === 'corre' ? (Math.floor(c.anim * 4) % 2 ? SPR.cucaCorreA : SPR.cucaCorreB) : c.pose === 'camina' ? (Math.floor(c.anim * 3) % 2 ? SPR.cucaA : SPR.cucaB) : SPR.cucaA;
+  ctx.save();
+  ctx.translate(Math.round(c.x), Math.round(c.y) + 1);
+  if (c.mira < 0) ctx.scale(-1, 1);
+  if (c.golpeT > 0 && Math.floor(tiempo * 20) % 2) ctx.globalAlpha = 0.4;
+  ctx.drawImage(im, -4, -im.height);
+  ctx.restore();
 }
 function dibujarCucas() {
   dibujarCruces();
   if (MUNDO !== 2) return;
-  for (const c of cucas) {
-    if (c.muerta) continue;
-    const im = c.pose === 'dispara' ? SPR.cucaDispara : c.pose === 'corre' ? (Math.floor(c.anim * 4) % 2 ? SPR.cucaCorreA : SPR.cucaCorreB) : c.pose === 'camina' ? (Math.floor(c.anim * 3) % 2 ? SPR.cucaA : SPR.cucaB) : SPR.cucaA;
-    ctx.save();
-    ctx.translate(Math.round(c.x), Math.round(c.y) + 1);
-    if (c.mira < 0) ctx.scale(-1, 1);
-    if (c.golpeT > 0 && Math.floor(tiempo * 20) % 2) ctx.globalAlpha = 0.4;
-    ctx.drawImage(im, -4, -im.height);
-    ctx.restore();
-  }
+  for (const c of cucas) if (!c.muerta && c.tSalta > 0) dibujarCuca(c); // las que van saliendo, detrás de su nave
+  dibujarNaveInvasora(); // (invasion.js)
+  for (const c of cucas) if (!c.muerta && !(c.tSalta > 0)) dibujarCuca(c);
   dibujarRatasP();
   for (const b of balasCuca) {
     const s = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / s, uy = b.vy / s;
@@ -304,6 +317,7 @@ function dibujarBalasRata() {
 
 // un explosivo mata a las cucatrucas y ratas del naufragio que estén cerca
 function explosionBichos(bx, by, rad) {
+  explosionNaveInvasora(bx, by, rad); // (invasion.js)
   if (MUNDO !== 2) return;
   for (const c of cucas) if (!c.muerta && Math.hypot(difX(c.x, bx), c.y - 4 - by) < rad + 6) matarCuca(c);
   for (const r of ratasP) if (!r.muerta && Math.hypot(difX(r.x, bx), r.y - 4 - by) < rad + 6) { r.hp = 1; golpearRataP(r, r.x - bx); }

@@ -1635,11 +1635,12 @@ function actualizar(dt) {
       seguirCamara(dt, gato.x, gato.y);
       actualizarRocas(dt); actualizarParticulas(dt); actualizarBombas(dt); actualizarPepitas(dt);
       if (MUNDO !== 3) { actualizarAgua(dt); actualizarPeces(dt); }
-      if (MUNDO === 3) actualizarVarado(dt);
+      if (MUNDO === 3) actualizarVarado(dt); else moverInvasion(dt); // (invasion.js)
       if (muerteT <= 0) { if (reiniciarTrasCucas()) break; aparecerEnBase(); estado = 'juego'; trasRevivir(); } // (cucas.js)
       break;
     case 'vuelo':
       if (pulsado.pausa && mapa.gps) { abrirGps(); return; } // en vuelo, II abre el mapa
+      moverInvasion(dt); // la nave que venía bajando sigue su camino (invasion.js)
       actualizarVuelo(dt);
       return;
     case 'editor':
@@ -1652,7 +1653,7 @@ function actualizar(dt) {
       actualizarSueno(dt);
       break;
     case 'despegue':
-      actualizarDespegue(dt); actualizarParticulas(dt);
+      actualizarDespegue(dt); actualizarParticulas(dt); moverInvasion(dt);
       camara.z = lerp(camara.z, PLANO ? ZOOM_CAMBIO : 1, Math.min(1, dt * 1.5));
       girarCamara(dt, 0, 2);
       camara.x = lerp(camara.x, despegue.x, Math.min(1, dt * 3));
