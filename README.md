@@ -328,8 +328,8 @@ catnip, 2 quesos o 2 pescados.
 
 ## Lluvia y napas (`www/lluvia.js`)
 
-- La lluvia llena lo construido (madera, metal o vidrio) que sea hueco, no tenga techo y tenga piso, justo hasta el borde.
-  Si el piso es de tierra, la tierra se bebe el agua. Los lagos no suben.
+- La lluvia llena lo construido (madera, metal o vidrio) que sea hueco y no tenga techo, justo hasta el borde. También si el
+  piso es de tierra, cuando hay pared atrás o al frente, o una pared a cada lado. Un hoyo sin construir y los lagos no suben.
 - La tierra absorbe la lluvia y la junta en **napas**: pozos de agua escondidos en el interior, solo donde llueve. Crecen con
   cada lluvia hasta que alguien los abre. Se guardan en `mapa.napas`.
 - Peces: 4 como máximo por planeta y uno por charca nueva. Al sacar uno, tarda 5 minutos de juego en volver.
