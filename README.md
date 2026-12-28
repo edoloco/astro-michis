@@ -305,6 +305,11 @@ catnip, 2 quesos o 2 pescados.
   para techos y suelos: cierra en su línea de abajo o, invertida, en la de arriba).
   Se guardan como planos y se arman solos si alcanza el material;
   al desarmarlos se recupera.
+- **Tuberías** (`www/tuberias.js`): un dibujo con metal ofrece el uso *tubería*. Al elegirlo se vuelve al dibujo para marcar dos
+  bocas: cada una es un solo píxel en una punta del tubo, y tienen que estar unidas por metal. El agua pasa gota a gota y solo por
+  gravedad: entra si su superficie está tan alta como lo más alto del tubo y sale si la otra boca queda más abajo (dos estanques
+  unidos por abajo se nivelan). Cada gota es un píxel de agua que cambia de lugar. Boca con boca, los tramos se empalman, y el
+  tubo tapa el agujero de un píxel por donde cruza una pared.
 - **Invertir**: al colocar un objeto (o en *Mover, invertir o desarmar*) se da vuelta en espejo, y así queda guardado.
 - **Recoger** (`www/recoger.js`): con **A** mantenido y sin mover el joystick, el michi guarda enteros los objetos, andamios,
   vigas y la torreta que tenga al lado. Los objetos quedan en la mochila y se vuelven a poner con **X** sin gastar material.

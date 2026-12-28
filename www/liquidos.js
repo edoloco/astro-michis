@@ -146,6 +146,7 @@ function juntarSobra(tf, altos) {
       if (T[i] !== tf) continue;
       while (T[idx(x0 + libre, y)] === tf) libre++;
       moverFluido(i, idx(x0 + libre, y), tf);
+      if (!asentando) despertarAgua(i); // lo que estaba encima baja al hueco que quedó
     }
   }
 }
@@ -163,6 +164,7 @@ function secarCharquitos() {
   for (const i of charquitos) {
     const suelo = T[i + W];
     if (T[i] === AGUA && llueveAgua() && (esConstruido(suelo) || sueloSellado(i))) continue; // mientras llueve no se seca lo que cae sobre lo construido (lluvia.js)
+    if (T[i] === AGUA && llenandose(i)) continue; // lo está llenando una tubería (tuberias.js)
     if (++n > 300) break;
     if (!esPelicula(i)) { charquitos.delete(i); continue; }
     if (Math.random() > (T[i] === AGUA && ES_TIERRA(suelo) ? 0.4 : 0.14)) continue; // la tierra la absorbe más rápido
