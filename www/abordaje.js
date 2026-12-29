@@ -61,7 +61,7 @@ function llegarACasa(r) {
 // ---------- el timón ----------
 const TIMON = [43, 36]; // en el dibujo del barco, de pie en la cubierta detrás de la rueda
 function timonel() { return ratas.find(r => r.estado === 'timon' && !r.fuera && !r.derrotada); }
-function puntoTimon(B) { return [mx(B.x + B.w / 2 + (TIMON[0] - B.w / 2) * (B.cara === undefined ? 1 : B.cara)), B.y + TIMON[1]]; }
+function puntoTimon(B) { return [mx(B.x + B.w / 2 + (TIMON[0] - B.w / 2) * ladoDe(B.cara)), B.y + TIMON[1]]; }
 function tomarTimon(r) {
   r.estado = 'timon'; r.tTimon = 0; r.huye = true; r.fuera = false; r.escapo = false;
   r.desde = [r.x, r.y]; r.vx = r.vy = r.vu = 0;
@@ -73,7 +73,7 @@ function moverTimonel(r, dt) {
   r.tTimon += dt; r.anim += dt * 0.5;
   const [tx, ty] = puntoTimon(B), k = suave(r.tTimon / 0.7);
   r.x = lerp(r.desde[0], tx, k); r.y = lerp(r.desde[1], ty, k);
-  r.mira = (B.cara === undefined ? 1 : Math.sign(B.cara) || 1) * (espejoVarado ? -1 : 1);
+  r.mira = ladoDe(B.cara) * (espejoVarado ? -1 : 1);
 }
 // con el barco atracado: ¿se van, los vencimos, o siguen peleando?
 function decidirAbordaje(V, B) {
@@ -103,7 +103,7 @@ function pintarRueda(c, cx, cy, g) {
 }
 for (const im of [BARCO_HD, BARCO_MASTILES_HD]) pintarRueda(im.cv.getContext('2d'), TIMON[0] + 6, TIMON[1] - 2, 0);
 function dibujarTimon(B) {
-  const [x, y] = puntoTimon(B), lado = (espejoVarado ? -1 : 1) * (B.cara === undefined ? 1 : B.cara);
+  const [x, y] = puntoTimon(B), lado = (espejoVarado ? -1 : 1) * ladoDe(B.cara);
   pintarRueda(ctx, Math.round(x + 6 * lado), Math.round(y - 2), Math.sin(tiempo * 5) * 1.2);
 }
 
