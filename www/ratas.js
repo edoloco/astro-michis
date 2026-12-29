@@ -454,7 +454,7 @@ function traerBarcoDeVuelo(V, b, dur, cuerda = false) {
   const [lx, ly] = aLocal(b.x, b.y), im = SPR.barcoRatas;
   const B = ponerBarcoQueLlega(V, mx(lx) - im.width, ly - im.height, dur);
   mismaNave(b, B); // si el michi venía encima, sigue encima (gravedad.js)
-  B.voltear = (caraDeBarco(b) < 0) !== espejoVarado; // venía mirando al otro lado: se da vuelta mientras se acerca
+  B.voltear = (caraDeBarco(b) < 0) !== espejoVarado; // venía mirando al otro lado: se da vuelta a medio camino
   B.cuerda = cuerda; // el arpón nos sigue teniendo enganchados
   B.golpes = b.golpes || 0; B.semGrietas = b.semGrietas; // y conserva sus grietas
   V.emboscada = false; V.llegaYa = false;
@@ -834,13 +834,7 @@ function dibujarBarcoLocal(B) {
   const im2 = B.fase === 'atracado' ? BARCO_MASTILES_HD.cv : BARCO_HD.cv; // atracado, el casco son celdas (se pueden romper); detallado (nave.js)
   const llega = B.fase === 'llega', cx = B.x + B.w / 2;
   ctx.save();
-  if (llega && B.voltear) { // se da vuelta de a poco al acercarse
-    const s = -Math.cos(Math.min(1, B.t / B.dur) * Math.PI);
-    ctx.translate(mx(cx), 0); ctx.scale(Math.abs(s) < 0.08 ? 0.08 : s, 1); ctx.translate(-mx(cx), 0);
-  }
-  if (B.cara !== undefined) { // se da vuelta para ir por el kiosko (abordaje.js)
-    ctx.translate(mx(cx), 0); ctx.scale(Math.abs(B.cara) < 0.08 ? 0.08 : B.cara, 1); ctx.translate(-mx(cx), 0);
-  }
+  if (ladoDeBarco(B) < 0) { ctx.translate(mx(cx), 0); ctx.scale(-1, 1); ctx.translate(-mx(cx), 0); } // mira al otro lado (gravedad.js)
   dibujarEspejado(im2, B.x, B.y, im.width * BARCO_ESC, im.height * BARCO_ESC);
   if (llega && B.golpes > 0) dibujarGrietas((u, w) => [mx(B.x + u * BARCO_ESC), B.y + w * BARCO_ESC], B.golpes / GOLPES_EXPLOTAR, B.semGrietas || (B.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
   ctx.restore();
@@ -1161,7 +1155,7 @@ function dibujarBarcosVuelo(v, cuales = () => true, conTodo = true) {
     if (b.blanco > 0 && Math.floor(tiempo * 30) % 2) continue;
     ctx.save();
     ctx.translate(Math.round(b.x), Math.round(b.y));
-    ctx.scale(anchoDeCara(caraDeBarco(b)), 1); // se da vuelta de a poco (convivencia.js)
+    ctx.scale(ladoDe(caraDeBarco(b)), 1); // de un lado al otro, sin deformarse (gravedad.js)
     ctx.drawImage(BARCO_HD.cv, -im.width, -im.height, im.width * BARCO_ESC, im.height * BARCO_ESC); // al doble, como atracado (detallado, nave.js)
     if (b.golpes > 0) dibujarGrietas((u, w) => [-im.width + u * BARCO_ESC, -im.height + w * BARCO_ESC], b.golpes / GOLPES_EXPLOTAR, b.semGrietas || (b.semGrietas = 1 + Math.floor(Math.random() * 1e6)));
     ctx.restore();

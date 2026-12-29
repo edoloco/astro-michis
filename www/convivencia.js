@@ -13,7 +13,7 @@ const cucanaveViva = c => !c.fuera && c.fase !== 'vacia';
 const barcoConRatas = b => !b.fuera && !b.abandonado && !b.huye && !b.cae;
 
 function convivir(v, dt, detenida) {
-  for (const b of v.barcos || []) { // se dan vuelta de a poco
+  for (const b of v.barcos || []) { // hacia dónde miran (se ve solo el signo: gravedad.js)
     if (b.cara === undefined) b.cara = b.vx < 0 ? -1 : 1;
     if (Math.abs(b.vx) > 2) b.cara = clamp(b.cara + Math.sign(b.vx) * 3 * dt, -1, 1);
     else b.cara = clamp(b.cara + (b.cara < 0 ? -3 : 3) * dt, -1, 1);

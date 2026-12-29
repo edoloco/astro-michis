@@ -53,24 +53,23 @@ function formaNave(tipoNave) {
 }
 
 // ---------- dónde está cada nave, en coordenadas de la nave varada ----------
-// { x, y: su centro, rot: su giro, s: -1 a 1, hacia qué lado mira (pasa por 0 mientras se da vuelta), F: su forma }
-function caraDeBarcoLocal(B) {
-  let s = espejoVarado ? -1 : 1;
-  if (B.fase === 'llega' && B.voltear) s *= -Math.cos(Math.min(1, B.t / B.dur) * Math.PI);
-  if (B.cara !== undefined) s *= B.cara;
-  return s;
+// { x, y: su centro, rot: su giro, s: 1 o -1, hacia qué lado mira, F: su forma }
+// El barco de las ratas se da vuelta de una vez, de un lado al otro: nunca se aplasta ni se estira.
+// 'cara' va de a poco de -1 a 1 solo para que no parpadee si cambia de rumbo a cada rato; lo que se ve es su signo.
+const ladoDe = s => s < 0 ? -1 : 1;
+function ladoDeBarco(B) { // respecto de su dibujo atracado, sin contar el espejo de nuestra nave
+  return (B.fase === 'llega' && B.voltear && B.t < B.dur / 2 ? -1 : 1) * ladoDe(B.cara); // el que venía al revés se da vuelta a medio camino
 }
-const anchoDeCara = s => Math.abs(s) < 0.08 ? (s < 0 ? -0.08 : 0.08) : s;
 function posNave(o) {
   const V = varado, v = V && V.vuelo;
   if (!o || !V || o.fuera) return null;
-  if (o === V.barco) return { x: mx(o.x + o.w / 2), y: o.y + o.h / 2, rot: 0, s: anchoDeCara(caraDeBarcoLocal(o)), F: formaNave('barco') };
+  if (o === V.barco) return { x: mx(o.x + o.w / 2), y: o.y + o.h / 2, rot: 0, s: ladoDeBarco(o) * (espejoVarado ? -1 : 1), F: formaNave('barco') };
   if (o === V.comerciante) return { x: mx(o.x + o.w / 2), y: o.y + o.h / 2, rot: 0, s: 1, F: formaNave('kiosko') };
   if (!v) return null;
   const F = (v.cucanaves || []).includes(o) ? 'cuca' : (v.barcos || []).includes(o) ? 'barco' : (v.kioscos || []).includes(o) ? 'kiosko' : null;
   if (!F) return null;
   const [x, y] = aLocal(o.x, o.y);
-  return { x, y, rot: F === 'cuca' ? o.ang + Math.PI / 2 : 0, s: F === 'barco' ? anchoDeCara(caraDeBarco(o)) : 1, F: formaNave(F) };
+  return { x, y, rot: F === 'cuca' ? o.ang + Math.PI / 2 : 0, s: F === 'barco' ? ladoDe(caraDeBarco(o)) : 1, F: formaNave(F) };
 }
 // las que se mueven (las enganchadas ya son parte del mundo)
 function navesSueltas() {
@@ -141,13 +140,25 @@ function mismaNave(vieja, nueva) {
   if (posAnterior.has(vieja)) posAnterior.set(nueva, posAnterior.get(vieja));
   if (pasanPorEncima.has(vieja)) pasanPorEncima.add(nueva);
 }
+// el barco se dio vuelta con el michi encima: si el casco quedó donde estaba él, pasa al hueco más cercano
+function salirDelCasco(p) {
+  const { x, y } = gato;
+  for (let r = 0; r <= 40; r++) for (let k = 0, n = r ? 16 : 1; k < n; k++) {
+    const a = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r; // primero hacia arriba
+    if (!chocaConNave(p, nx, ny)) { gato.x = nx; gato.y = ny; return; }
+  }
+}
 // después de mover las naves: la que lleva al michi lo arrastra, y se decide cuál lo atrae ahora
 function michiEntreNaves() {
   if (!varado) { navesCerca = []; gato.nave = null; return; }
   const viaja = gato.nave, p1 = posNave(viaja), p0 = viaja && posAnterior.get(viaja);
   if (p1 && p0) {
     const [u, w] = aNave(p0, gato.x, gato.y), m = ALCANCE_GRAVEDAD + 8; // más lejos es que lo trajeron de vuelta a casa
-    if (Math.abs(u * p0.s) < p1.F.w0 / 2 + m && Math.abs(w) < p1.F.h0 / 2 + m) { const l = p1.F.w0 / 2 + 6; [gato.x, gato.y] = deNave(p1, p1.s === p0.s ? u : clamp(u, -l, l), w); }
+    if (Math.abs(u * p0.s) < p1.F.w0 / 2 + m && Math.abs(w) < p1.F.h0 / 2 + m) {
+      const gira = p1.s !== p0.s;
+      [gato.x, gato.y] = deNave(p1, gira ? -u : u, w); // si el barco se da vuelta, el michi se queda donde estaba
+      if (gira) salirDelCasco(p1);
+    }
   }
   navesCerca = [];
   const sueltas = navesSueltas();
